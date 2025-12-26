@@ -1,0 +1,16 @@
+type UserItem = {
+  id: number;
+  userCode: string;
+  pwd: string;
+  mobile: string;
+};
+
+type UserInfo = {
+  id: number;
+  name: string; // 用户姓名
+  nickname: string; //呢称
+  phone: string; // 用户手机号
+  userId: string; // 身份证
+  avatar: string; // 头像
+  pid: string; //用户关联id
+};
