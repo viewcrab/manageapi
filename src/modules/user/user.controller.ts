@@ -1,21 +1,27 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  UseGuards,
+  Request,
+  Post,
+  Body,
+} from '@nestjs/common';
 import { UserService } from './user.service';
-
+import { AuthGuard } from '@nestjs/passport';
 
 @Controller('/api/user')
 export class UserController {
-  constructor(
-    private readonly userService: UserService,
-  ) {}
-
+  constructor(private readonly userService: UserService) { }
+  @UseGuards(AuthGuard('jwt'))
   @Get('/query')
-  getHello(): string {
+  getHello(@Request() req): string {
+    // req.user 获取jwt.strategy vailate返回的值;
     return this.userService.getUserList();
   }
 
   @Get('/admin')
-  async getAdmin(): Promise<ApiResult<string | null>> {
-    const res = await this.userService.findUserCode('admin');
+  async getAdmin(): Promise<ApiResult<UserLoginToken | null>> {
+    const res = await this.userService.loginUserCode('admin', '123456789');
     if (res) {
       return {
         code: 0,
@@ -33,7 +39,7 @@ export class UserController {
   }
 
   @Get('/login')
-  async login(): Promise<ApiResult<string | null | undefined>> {
+  async login(): Promise<ApiResult<UserLoginToken | null | undefined>> {
     const res = await this.userService.findUserCode('admin');
     if (res) {
       return {
@@ -47,6 +53,16 @@ export class UserController {
       code: 1,
       data: null,
       msg: '失败',
+      timestamp: new Date().getTime(),
+    };
+  }
+
+  @Post('/register')
+  async register(@Body() data: UserRegisterParams) {
+    return {
+      code: 0,
+      data: await this.userService.register(data), //this.jwtService.sign(res) process.env.JWT_SECRET,
+      msg: '成功',
       timestamp: new Date().getTime(),
     };
   }

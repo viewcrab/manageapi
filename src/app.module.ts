@@ -1,0 +1,50 @@
+import { ConsoleLogger, Module } from '@nestjs/common';
+import { AppController } from './controller/app.controller';
+import { AppService } from './service/app.service';
+import { AboutController } from './controller/about.controller';
+import { AboutService } from './service/about.service';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { UserModule } from './modules/user/user.module';
+import { CategoryModule } from './modules/category/category.module';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtStrategy } from './modules/user/jwt.strategy';
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }), // 全局可用
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        console.log(__dirname + '/**/*.entity{.ts,.js}');
+        return {
+          type: 'mysql',
+          host: config.get('DB_HOST', 'localhost'),
+          port: config.get('DB_PORT', 3306),
+          username: config.get('DB_USERNAME'),
+          password: config.get('DB_PASSWORD'),
+          database: config.get('DB_DATABASE'),
+          entities: [__dirname + '/**/*.entity{.ts,.js}'],
+          synchronize: process.env.NODE_ENV !== 'production', // 仅开发环境自动建表
+          logging: process.env.NODE_ENV === 'development',
+        };
+      },
+    }),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        return {
+          secret: config.get<string>('JWT_SECRET'),
+          signOptions: { expiresIn: config.get('JWT_EXPIRES_IN', '3600s') },
+        };
+      },
+    }),
+    UserModule,
+    CategoryModule,
+  ],
+  controllers: [AppController, AboutController],
+  providers: [AppService, AboutService, JwtStrategy],
+})
+export class AppModule {}

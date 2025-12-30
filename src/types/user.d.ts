@@ -14,3 +14,12 @@ type UserInfo = {
   avatar: string; // 头像
   pid: string; //用户关联id
 };
+
+type UserLoginToken = {
+  refershToken: string;
+  token: string;
+  userCode: string;
+  mobile: string;
+};
+
+type UserRegisterParams = { userCode: string; mobile: string; pwd: string };

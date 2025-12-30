@@ -21,5 +21,9 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false
-  }
+  },
+  "include": [
+      "src/**/*",        // ✅ 包含 src 下所有 .ts 和 .d.ts
+      "src/types/*.d.ts" // ✅ 显式包含（可选，如果上面已覆盖则不需要）
+    ],
 }
