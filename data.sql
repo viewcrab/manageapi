@@ -21,33 +21,33 @@ USE `itv_all`;
 
 -- 导出  表 itv_all.category 结构
 CREATE TABLE IF NOT EXISTS `category` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `pid` int(11) DEFAULT NULL,
-  `label` varchar(100) NOT NULL,
-  `value` varchar(100) NOT NULL,
-  `path` varchar(255) DEFAULT NULL,
-  `icon` varchar(50) DEFAULT NULL,
-  `desc` varchar(255) DEFAULT NULL,
-  `create_time` datetime(6) NOT NULL DEFAULT current_timestamp(6),
-  `update_time` datetime(6) NOT NULL DEFAULT current_timestamp(6) ON UPDATE current_timestamp(6),
+  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'id',
+  `pid` int(11) DEFAULT NULL COMMENT '父id',
+  `label` varchar(100) NOT NULL COMMENT '分类名',
+  `value` varchar(100) NOT NULL COMMENT '分类值',
+  `icon` varchar(50) DEFAULT NULL COMMENT '图标路径',
+  `desc` varchar(255) DEFAULT NULL COMMENT '描述',
+  `create_time` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '创建时间',
+  `update_time` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '更新时间',
+  `path` varchar(255) DEFAULT NULL COMMENT '路径',
+  `sort` int(10) unsigned zerofill DEFAULT NULL COMMENT '排序',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `value` (`value`),
-  KEY `idx_pid` (`pid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  UNIQUE KEY `IDX_4f0f3ecd39f846b48c0f7596f0` (`value`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4;
 
 -- 正在导出表  itv_all.category 的数据：~4 rows (大约)
-INSERT IGNORE INTO `category` (`id`, `pid`, `label`, `value`, `path`, `icon`, `desc`, `create_time`, `update_time`) VALUES
-	(1, NULL, '集团', 'company', 'company', NULL, NULL, '0', '0'),
-	(2, 1, '广东子公司', 'gdcompany', 'company/gdcompany', NULL, NULL, '0', '0'),
-	(3, 1, '北京子公司', 'bjcompany', 'company/bjcompany', NULL, NULL, '0', '0'),
-	(4, NULL, '大连集团', 'companydy', 'companydy', NULL, NULL, '0', '0');
+INSERT IGNORE INTO `category` (`id`, `pid`, `label`, `value`, `icon`, `desc`, `create_time`, `update_time`, `path`) VALUES
+	(1, NULL, '集团', 'company', NULL, NULL, 0, 0, NULL),
+	(2, 1, '广东子公司', 'gdcompany', NULL, NULL, 0, 0, NULL),
+	(3, 1, '北京子公司', 'bjcompany', NULL, NULL, 0, 0, NULL),
+	(4, NULL, '大连集团', 'companydy', NULL, NULL, 0, 0, NULL);
 
 -- 导出  表 itv_all.user 结构
 CREATE TABLE IF NOT EXISTS `user` (
   `user_code` char(50) NOT NULL,
   `mobile` char(16) NOT NULL,
   `create_time` int(10) unsigned NOT NULL DEFAULT 0,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 0,
+  `update_time` int(10) unsigned NOT NULL,
   `pwd` varchar(255) NOT NULL,
   `enabled` varchar(255) NOT NULL,
   `id` varchar(36) NOT NULL,

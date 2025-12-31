@@ -15,23 +15,29 @@ export class CreateCategoryDto {
 
   @IsString()
   @IsNotEmpty({ message: '分类名称不能为空' })
-  @MaxLength(100)
+  @MaxLength(100, { message: '分类名称文本长度不能大于100' })
   label: string;
 
   @IsString()
   @IsNotEmpty({ message: '分类值不能为空' })
-  @MaxLength(100)
+  @MaxLength(100, { message: '分类值文本长度不能大于100' })
   value: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @MaxLength(100)
   icon?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(255)
+  @MaxLength(255, { message: '描述文本长度不能大于255' })
   desc?: string;
+
+  @IsOptional()
+  createTime?: number; // 现在是 number
+
+  @IsOptional()
+  updateTime?: number; // 现在是 number
 };
 
 export class CategoryTreeItem {

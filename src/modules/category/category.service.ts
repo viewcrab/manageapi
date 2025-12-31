@@ -4,8 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, Like, Not } from 'typeorm';
 import { Category } from 'src/entities/category.entity';
+import moment from 'moment';
 
 @Injectable()
 export class CategoryService {
@@ -56,6 +57,8 @@ export class CategoryService {
       ...dto,
       pid: dto.pid || null,
       path: '', // 临时空
+      createTime: moment().unix() as number,
+      updateTime: moment().unix() as number,
     });
 
     const saved = await this.categoryRepository.save(category);
@@ -114,5 +117,106 @@ export class CategoryService {
 
     removeEmptyChildren(root);
     return root;
+  }
+
+  // 搜索路径开头的数据
+  async findPathCategories(path: string) {
+    return this.categoryRepository.find({
+      where: {
+        path: Like(`${path}%`), // ✅ 匹配以 "company" 开头的 path
+      },
+    });
+  }
+  /**
+   * 更新分类（支持修改 value、pid、label 等）
+   */
+  async update(id: number, updateDto: Partial<Category>): Promise<Category> {
+    // 1. 获取原分类
+    const existing = await this.categoryRepository.findOneBy({ id });
+    if (!existing) {
+      throw new NotFoundException(`分类 ID ${id} 不存在`);
+    }
+
+    // 2. 如果 value 被修改，检查唯一性（排除自己）
+    if (updateDto.value !== undefined && updateDto.value !== existing.value) {
+      const duplicate = await this.categoryRepository.findOne({
+        where: {
+          value: updateDto.value,
+          id: Not(id),
+        },
+      });
+      if (duplicate) {
+        throw new BadRequestException(`分类值 "${updateDto.value}" 已存在`);
+      }
+    }
+
+    // 3. 如果 pid 被修改，校验新父级是否存在
+    let newPid = existing.pid;
+    if (updateDto.pid !== undefined && updateDto.pid !== existing.pid) {
+      if (updateDto.pid === null || updateDto.pid === 0) {
+        newPid = null;
+      } else {
+        const parent = await this.categoryRepository.findOneBy({
+          id: updateDto.pid,
+        });
+        if (!parent) {
+          throw new BadRequestException('指定的父级分类不存在');
+        }
+        newPid = parent.id;
+      }
+    }
+
+    // 4. 合并更新数据（保留未传字段）
+    const updatedData = {
+      ...existing,
+      ...updateDto,
+      pid: newPid, // 使用校验后的 pid
+      value: existing?.value, // value不能修改
+    };
+
+    // 5. 先保存基础信息（获取最新状态）
+    const saved = await this.categoryRepository.save(updatedData);
+
+    // 6. 【关键】如果 value 或 pid 改变，必须重建当前节点及所有子节点的 path
+    if (updateDto.pid !== undefined && updateDto.pid !== existing.pid) {
+      await this.rebuildPathAndChildren(saved);
+    }
+
+    return saved;
+  }
+
+  
+
+  private async rebuildPathAndChildren(category: Category): Promise<void> {
+    // Step 1: 重新计算当前节点的 path
+    let newPath = '';
+    if (category.pid) {
+      const parent = await this.categoryRepository.findOneBy({
+        id: category.pid,
+      });
+      if (parent) {
+        newPath = `${parent.path}/${category.value}`;
+      } else {
+        newPath = `/${category.value}`; // 父级被删？降级为根
+      }
+    } else {
+      newPath = `/${category.value}`;
+    }
+
+    // Step 2: 更新当前节点 path
+    await this.categoryRepository.update(category.id, { path: newPath });
+
+    // Step 3: 递归更新所有子节点
+    const children = await this.categoryRepository.find({
+      where: { pid: category.id },
+    });
+
+    for (const child of children) {
+      // 临时更新 child 的 path（基于新父 path）
+      child.path = `${newPath}/${child.value}`;
+      await this.categoryRepository.save(child);
+      // 递归处理孙子
+      await this.rebuildPathAndChildren(child);
+    }
   }
 }
