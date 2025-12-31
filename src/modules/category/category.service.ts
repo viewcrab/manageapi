@@ -6,7 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, Not } from 'typeorm';
 import { Category } from 'src/entities/category.entity';
-import moment from 'moment';
+import { getTimeInt } from '../../utils/index';
 
 @Injectable()
 export class CategoryService {
@@ -57,10 +57,11 @@ export class CategoryService {
       ...dto,
       pid: dto.pid || null,
       path: '', // 临时空
-      createTime: moment().unix() as number,
-      updateTime: moment().unix() as number,
+      createTime: getTimeInt(),
+      updateTime: getTimeInt(),
     });
 
+    console.log(category);
     const saved = await this.categoryRepository.save(category);
 
     // 4. 用真实 id 更新 path
@@ -184,8 +185,6 @@ export class CategoryService {
 
     return saved;
   }
-
-  
 
   private async rebuildPathAndChildren(category: Category): Promise<void> {
     // Step 1: 重新计算当前节点的 path

@@ -27,6 +27,7 @@ export class CategoryController {
     };
   }
 
+  @UseGuards(AuthGuard('jwt'))
   @Post('/create')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async create(@Body() data: CreateCategoryDto) {

@@ -23,9 +23,9 @@ export class Category {
   @Column({ nullable: true, length: 255 })
   desc?: string;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: 0 })
+  @Column({ name: 'create_time', type: 'int', unsigned: true })
   createTime: number;
 
-  @Column({ name: 'update_time', type: 'int', unsigned: true, default: 0 })
+  @Column({ name: 'update_time', type: 'int', unsigned: true })
   updateTime: number;
-};
+}
