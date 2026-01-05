@@ -21,33 +21,70 @@ USE `itv_all`;
 
 -- 导出  表 itv_all.category 结构
 CREATE TABLE IF NOT EXISTS `category` (
-  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'id',
-  `pid` int(11) DEFAULT NULL COMMENT '父id',
-  `label` varchar(100) NOT NULL COMMENT '分类名',
-  `value` varchar(100) NOT NULL COMMENT '分类值',
-  `icon` varchar(50) DEFAULT NULL COMMENT '图标路径',
-  `desc` varchar(255) DEFAULT NULL COMMENT '描述',
-  `create_time` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '创建时间',
-  `update_time` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '更新时间',
-  `path` varchar(255) DEFAULT NULL COMMENT '路径',
-  `sort` int(10) unsigned zerofill DEFAULT NULL COMMENT '排序',
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pid` int(11) DEFAULT NULL,
+  `label` varchar(100) NOT NULL,
+  `value` varchar(100) NOT NULL,
+  `icon` varchar(50) DEFAULT NULL,
+  `desc` varchar(255) DEFAULT NULL,
+  `create_time` int(10) unsigned NOT NULL,
+  `update_time` int(10) unsigned NOT NULL,
+  `path` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_4f0f3ecd39f846b48c0f7596f0` (`value`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4;
 
--- 正在导出表  itv_all.category 的数据：~4 rows (大约)
+-- 正在导出表  itv_all.category 的数据：~6 rows (大约)
 INSERT IGNORE INTO `category` (`id`, `pid`, `label`, `value`, `icon`, `desc`, `create_time`, `update_time`, `path`) VALUES
 	(1, NULL, '集团', 'company', NULL, NULL, 0, 0, NULL),
 	(2, 1, '广东子公司', 'gdcompany', NULL, NULL, 0, 0, NULL),
 	(3, 1, '北京子公司', 'bjcompany', NULL, NULL, 0, 0, NULL),
-	(4, NULL, '大连集团', 'companydy', NULL, NULL, 0, 0, NULL);
+	(4, NULL, '大连集团', 'companydy', NULL, NULL, 0, 0, NULL),
+	(5, NULL, '小集团', 'companyxie', NULL, '小集团', 0, 0, 'companyxie'),
+	(6, NULL, '宇宙集团', 'companyday', NULL, '宇宙集团', 0, 0, 'companyday'),
+	(7, NULL, '星辰未来集团', 'XF-Group', NULL, '宇宙集团', 0, 0, 'XF-Group'),
+	(8, NULL, '鸿图伟业集团', 'HW-Group', NULL, '鸿图伟业集团', 1767163658, 1767163658, 'HW-Group');
+
+-- 导出  表 itv_all.quick_code 结构
+CREATE TABLE IF NOT EXISTS `quick_code` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pid` int(11) DEFAULT NULL,
+  `label` varchar(100) NOT NULL,
+  `value` varchar(100) NOT NULL,
+  `path` varchar(255) DEFAULT NULL,
+  `icon` varchar(50) DEFAULT NULL,
+  `desc` varchar(255) DEFAULT NULL,
+  `create_time` int(10) unsigned NOT NULL,
+  `update_time` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `IDX_a69fdd371cac15da9dfb32ca57` (`value`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 正在导出表  itv_all.quick_code 的数据：~0 rows (大约)
+
+-- 导出  表 itv_all.quick_code_group 结构
+CREATE TABLE IF NOT EXISTS `quick_code_group` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `group_label` varchar(100) NOT NULL,
+  `group_value` varchar(100) NOT NULL,
+  `icon` varchar(50) DEFAULT NULL,
+  `desc` varchar(255) DEFAULT NULL,
+  `create_time` int(10) unsigned NOT NULL,
+  `update_time` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `IDX_7b08450bfbe8cc7e8ced4c3b22` (`group_value`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4;
+
+-- 正在导出表  itv_all.quick_code_group 的数据：~1 rows (大约)
+INSERT IGNORE INTO `quick_code_group` (`id`, `group_label`, `group_value`, `icon`, `desc`, `create_time`, `update_time`) VALUES
+	(5, '记帐分类', 'billing', NULL, NULL, 1767608018, 1767608018);
 
 -- 导出  表 itv_all.user 结构
 CREATE TABLE IF NOT EXISTS `user` (
   `user_code` char(50) NOT NULL,
   `mobile` char(16) NOT NULL,
   `create_time` int(10) unsigned NOT NULL DEFAULT 0,
-  `update_time` int(10) unsigned NOT NULL,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 0,
   `pwd` varchar(255) NOT NULL,
   `enabled` varchar(255) NOT NULL,
   `id` varchar(36) NOT NULL,
