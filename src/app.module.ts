@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UserModule } from './modules/user/user.module';
 import { CategoryModule } from './modules/category/category.module';
+import { QuickCodeModule } from './modules/quickCode/quickCode.module';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './modules/user/jwt.strategy';
 @Module({
@@ -43,6 +44,7 @@ import { JwtStrategy } from './modules/user/jwt.strategy';
     }),
     UserModule,
     CategoryModule,
+    QuickCodeModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
