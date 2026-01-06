@@ -33,6 +33,9 @@ export class QuickCode {
   pid: number | null; // 父级 ID，根节点为 null
 
   @Column({ length: 100 })
+  groupCode: string;
+
+  @Column({ length: 100 })
   label: string;
 
   @Column({ length: 100, unique: true })
