@@ -1,4 +1,4 @@
-import { ConsoleLogger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AppController } from './controller/app.controller';
 import { AppService } from './service/app.service';
 import { AboutController } from './controller/about.controller';
@@ -19,7 +19,6 @@ import { JwtStrategy } from './modules/user/jwt.strategy';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        console.log(__dirname + '/**/*.entity{.ts,.js}');
         return {
           type: 'mysql',
           host: config.get('DB_HOST', 'localhost'),

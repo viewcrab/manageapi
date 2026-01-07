@@ -96,3 +96,62 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+```
+src/
+├── app.controller.ts
+├── app.module.ts
+├── main.ts                     # 应用入口
+│
+├── common/                     # 公共模块（跨领域复用）
+│   ├── decorators/             # 自定义装饰器（@Public(), @Roles() 等）
+│   ├── filters/                # 全局异常过滤器
+│   ├── guards/                 # 全局守卫（AuthGuard, RolesGuard）
+│   ├── interceptors/           # 日志、转换、缓存拦截器
+│   ├── pipes/                  # 验证管道（ValidationPipe 扩展）
+│   ├── interfaces/             # TypeScript 接口
+│   ├── dtos/                   # 全局 DTO（如分页请求）
+│   └── constants/              # 常量（Redis Key、错误码等）
+│
+├── modules/                    # 业务模块（每个模块独立封装）
+│   │
+│   ├── auth/                   # 认证模块
+│   │   ├── dto/
+│   │   │   ├── login.dto.ts
+│   │   │   └── register.dto.ts
+│   │   ├── entities/           # （若使用 TypeORM）
+│   │   ├── auth.controller.ts
+│   │   ├── auth.service.ts
+│   │   └── auth.module.ts
+│   │
+│   ├── user/                   # 用户模块
+│   │   ├── dto/
+│   │   ├── entities/
+│   │   ├── user.controller.ts
+│   │   ├── user.service.ts
+│   │   └── user.module.ts
+│   │
+│   └── product/                # 商品模块（示例）
+│       ├── ...
+│
+├── core/                       # 核心基础设施（数据库、缓存、邮件等）
+│   ├── database/
+│   │   ├── database.module.ts
+│   │   └── database.providers.ts
+│   ├── redis/
+│   │   ├── redis.module.ts
+│   │   └── redis.service.ts
+│   └── mail/
+│       ├── mail.module.ts
+│       └── mail.service.ts
+│
+├── shared/                     # 跨模块共享服务（谨慎使用）
+│   └── file-upload.service.ts
+│
+├── config/                     # 配置管理
+│   ├── app.config.ts           # 使用 ConfigModule + .env
+│   └── validation.ts           # Joi / class-validator 全局配置
+│
+└── types/                      # 全局 TypeScript 类型
+    └── index.ts
+```

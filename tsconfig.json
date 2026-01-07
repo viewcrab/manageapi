@@ -20,7 +20,13 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
     "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@app/*": ["src/*"],
+      "@modules/*": ["src/modules/*"],
+      "@common/*": ["src/common/*"],
+      "@services/*": ["src/services/*"]
+    }
   },
   "include": [
       "src/**/*",        // ✅ 包含 src 下所有 .ts 和 .d.ts
