@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { AuthGuard } from '@nestjs/passport';
-
+import { generateRsaKeyPair } from '@app/utils/rsa.utils';
 @Controller('/api/user')
 export class UserController {
   constructor(private readonly userService: UserService) { }
@@ -66,4 +66,14 @@ export class UserController {
       timestamp: new Date().getTime(),
     };
   }
+  @Get('/rsa')
+  getRsaKey(@Body() data: UserRegisterParams) {
+    return {
+      code: 0,
+      data: generateRsaKeyPair(), //this.jwtService.sign(res) process.env.JWT_SECRET,
+      msg: '成功',
+      timestamp: new Date().getTime(),
+    };
+  }
+  
 }
