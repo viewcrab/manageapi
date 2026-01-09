@@ -41,7 +41,6 @@ export class CreateQuickCodeDto {
 }
 
 export class CreateQuickCodeGroupDto {
-
   @IsString()
   @IsNotEmpty({ message: '快码组名称不能为空' })
   @MaxLength(100, { message: '快码组名称文本长度不能大于100' })

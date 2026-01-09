@@ -13,7 +13,6 @@ interface ErrorResponse {
   success: false;
   message: string;
   timestamp: string;
-  path: string;
 }
 
 
@@ -28,7 +27,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
+    // const request = ctx.getRequest<Request>();
     let status: number;
     let message: string;
 
@@ -60,7 +59,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       success: false,
       message,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      // path: request.url,
     };
 
     response.status(status).json(errorResponse);

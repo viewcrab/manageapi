@@ -9,6 +9,8 @@ import {
 import { UserService } from './user.service';
 import { AuthGuard } from '@nestjs/passport';
 import { generateRsaKeyPair } from '@app/utils/rsa.utils';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+@ApiTags('用户');
 @Controller('/api/user')
 export class UserController {
   constructor(private readonly userService: UserService) { }
