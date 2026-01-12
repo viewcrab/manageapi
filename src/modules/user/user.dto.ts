@@ -9,3 +9,13 @@ export class LoginDto {
   @Length(8, 32)
   pwd: string;
 }
+
+export class LoginBackDto {
+  @IsNotEmpty()
+  @IsString()
+  refershToken: string; // user_id 或 mobile
+
+  @IsNotEmpty()
+  @IsString()
+  token: string;
+}

@@ -10,7 +10,10 @@ import { UserService } from './user.service';
 import { AuthGuard } from '@nestjs/passport';
 import { generateRsaKeyPair } from '@app/utils/rsa.utils';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-@ApiTags('用户');
+import { LoginDto, LoginBackDto } from './user.dto';
+import { decryptWithPrivateKey }  from '@app/utils/rsa.utils';
+import { privateKey, publicKey }  from '@app/config/rsaKey';
+@ApiTags('用户')
 @Controller('/api/user')
 export class UserController {
   constructor(private readonly userService: UserService) { }
@@ -40,23 +43,13 @@ export class UserController {
     };
   }
 
-  @Get('/login')
-  async login(): Promise<ApiResult<UserLoginToken | null | undefined>> {
-    const res = await this.userService.findUserCode('admin');
+  @Post('/login')
+  async login(@Body() data: LoginDto): Promise<LoginBackDto | undefined> {
+    const pwd = decryptWithPrivateKey(data.userCode, publicKey);
+    const res = await this.userService.findUserCode(data.userCode);
     if (res) {
-      return {
-        code: 0,
-        data: res, //this.jwtService.sign(res) process.env.JWT_SECRET,
-        msg: '成功',
-        timestamp: new Date().getTime(),
-      };
+      return res;
     }
-    return {
-      code: 1,
-      data: null,
-      msg: '失败',
-      timestamp: new Date().getTime(),
-    };
   }
 
   @Post('/register')
@@ -77,5 +70,4 @@ export class UserController {
       timestamp: new Date().getTime(),
     };
   }
-  
 }

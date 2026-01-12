@@ -45,8 +45,15 @@ export class UserService {
 
   async findUserCode(
     userCode: string,
+    pwd: string,
   ): Promise<UserLoginToken | null | undefined> {
     const res = await this.userRepository.findOneBy({ userCode });
+    if (!res) {
+      throw new BadRequestException(`帐号不存在`);
+    }
+    if (pwd && pwd !== res.pwd) {
+      throw new BadRequestException(`密码错误`);
+    }
     if (res) {
       const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
       return {
@@ -61,7 +68,7 @@ export class UserService {
         userCode: res.userCode,
         mobile: res.mobile,
       };
-    }
+    } 
     return null;
   }
   findUserMobile(mobile: string): Promise<User | null> {
