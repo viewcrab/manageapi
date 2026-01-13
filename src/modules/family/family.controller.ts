@@ -22,6 +22,9 @@ export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}
   @UseGuards(AuthGuard('jwt'))
   @Post('/create')
+  @ApiOperation({ summary: '创建家庭' })
+  @ApiResponse({ status: 0, description: '用户创建成功' })
+  @ApiResponse({ status: 400, description: '请求参数错误' })
   async createFamily(@Body() data: CreateFamilyDto, @Req() req: AnyObject) {
     const ownerId = (req.user as AnyObject).userId as string;
     data.ownerId = ownerId;

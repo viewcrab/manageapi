@@ -1,6 +1,10 @@
 import { IsNotEmpty, IsString, MaxLength, IsOptional, IsInt, Min, Length } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 export class CreateFamilyDto {
+  @ApiProperty({
+    description: '家庭名称',
+  })
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)

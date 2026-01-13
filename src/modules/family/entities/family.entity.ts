@@ -18,6 +18,7 @@ export class Family {
   @Column({ length: 100, name: 'family_name' })
   familyName: string;
 
+
   @Column()
   ownerId: string; // 家主 ID
 
