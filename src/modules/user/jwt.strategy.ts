@@ -27,7 +27,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     // 返回你希望注入到 req.user 的数据，包括 token 本身
     return {
-      userId: payload.userCode,
+      userCode: payload.userCode,
+      userId: payload.id,
       mobile: payload.mobile,
       token, // 👈 把原始 token 也返回
     };

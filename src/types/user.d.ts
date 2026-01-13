@@ -23,3 +23,7 @@ type UserLoginToken = {
 };
 
 type UserRegisterParams = { userCode: string; mobile: string; pwd: string };
+
+type AnyObject = {
+  [x: string]: any;
+};

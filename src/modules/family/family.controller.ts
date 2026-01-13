@@ -1,0 +1,60 @@
+import {
+  Controller,
+  Get,
+  UseGuards,
+  Request,
+  Post,
+  Body,
+  Req,
+  Query,
+  ParseIntPipe,
+  ValidationPipe,
+} from '@nestjs/common';
+import { FamilyService } from './family.service';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, ApplyFamilyMemberDto } from './dto/family.dto';
+import type { Request as RequestReq } from 'express';
+
+@ApiTags('家庭')
+@Controller('/api/family')
+export class FamilyController {
+  constructor(private readonly familyService: FamilyService) {}
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/create')
+  async createFamily(@Body() data: CreateFamilyDto, @Req() req: AnyObject) {
+    const ownerId = (req.user as AnyObject).userId as string;
+    data.ownerId = ownerId;
+    return await this.familyService.create(data);
+  }
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/query')
+  async findAll(
+    @Query('page', new ParseIntPipe({ optional: true })) page = 1,
+    @Query('pageSize', new ParseIntPipe({ optional: true })) pageSize = 10,
+    @Query('keyword') keyword?: string, // 👈 新增搜索关键词
+  ) {
+    return this.familyService.findAllWithOwner(page, pageSize, keyword);
+  }
+  @ApiTags('邀请用户加入家庭')
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/invite')
+  async inviteUser(
+    @Body(new ValidationPipe({ transform: true })) data: InviteFamilyMemberDto,
+  ) {
+    return await this.familyService.inviteToFamily(data.uesrId, data.familyId);
+  }
+
+  @ApiTags('用户申请加入家庭')
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/apply')
+  async applyUser(
+    @Body(new ValidationPipe({ transform: true })) data: ApplyFamilyMemberDto,
+    @Req() req: RequestReq,
+  ) {
+    const userId = req.user?.userId;
+    if (userId) {
+      return await this.familyService.applyToFamily(userId, data.familyId);
+    }
+  }
+}

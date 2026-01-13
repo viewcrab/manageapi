@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './filter/http.exception.filter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
+import { ValidationPipe } from '@nestjs/common';
 
 const allowedOrigins = [
   'https://example.com',
@@ -44,6 +45,15 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // 自动过滤掉 DTO 中未定义的字段
+      forbidNonWhitelisted: true, // 如果有未定义字段，直接报错
+      transform: true, // 自动将 payload 转为 DTO 类实例
+      disableErrorMessages: false, // 开发时建议保留错误信息
+    }),
+  );
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();

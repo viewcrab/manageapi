@@ -1,16 +1,14 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { User } from '../../entities/user.entity';
-import { UserInfo } from '../../entities/user.info.entity';
+import { User } from '@app/entities/user.entity';
 import { JwtService } from '@nestjs/jwt';
+import { getTimeInt } from '@app/utils';
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
-    @InjectRepository(UserInfo)
-    private userInfoRepository: Repository<UserInfo>,
     private jwtService: JwtService,
     private dataSource: DataSource,
     // 👈 注入
@@ -68,7 +66,7 @@ export class UserService {
         userCode: res.userCode,
         mobile: res.mobile,
       };
-    } 
+    }
     return null;
   }
   findUserMobile(mobile: string): Promise<User | null> {
@@ -105,16 +103,10 @@ export class UserService {
         mobile: params.mobile,
         pwd: params.pwd,
         enabled: 'Y',
+        createTime: getTimeInt(),
+        updateTime: getTimeInt(),
       });
       const savedUser = await queryRunner.manager.save(user);
-      // 2. 创建用户副表（用户信息）
-      const profile = this.userInfoRepository.create({
-        userCode: params.userCode,
-        userPhone: params.mobile,
-        avatar: '',
-        userId: savedUser.id, // 关联主表 ID
-      });
-      await queryRunner.manager.save(profile);
       await queryRunner.commitTransaction();
       return savedUser;
     } catch (error) {

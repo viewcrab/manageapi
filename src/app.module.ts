@@ -10,6 +10,8 @@ import { CategoryModule } from './modules/category/category.module';
 import { QuickCodeModule } from './modules/quickCode/quickCode.module';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './modules/user/jwt.strategy';
+import { FamilyModule } from './modules/family/family.module';
+import { Family } from '@app/modules/family/entities/family.entity';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -44,6 +46,7 @@ import { JwtStrategy } from './modules/user/jwt.strategy';
     UserModule,
     CategoryModule,
     QuickCodeModule,
+    FamilyModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
