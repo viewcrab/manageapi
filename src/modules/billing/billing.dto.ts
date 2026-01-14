@@ -119,11 +119,18 @@ export class QueryBillingDto {
   pageSize: number = 10;
 }
 
-export class SummaryByPlatformDto {
+export class BillingSummaryDto {
   @ApiProperty({ example: 'user-123', description: '用户ID' })
   @IsOptional()
   @IsString()
   userId?: string;
+
+  @ApiPropertyOptional({
+    example: 'platform',
+    description: '汇总类型',
+  })
+  @IsString()
+  type: 'type' | 'platform';
 
   @ApiPropertyOptional({
     example: 1768362335,
@@ -141,4 +148,3 @@ export class SummaryByPlatformDto {
   @IsOptional()
   endTime?: number;
 }
-

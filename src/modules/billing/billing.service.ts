@@ -11,19 +11,16 @@ import {
   CreateBillingDto,
   QueryBillingDto,
   UpdateBillingDto,
-  SummaryByPlatformDto,
+  BillingSummaryDto,
 } from './billing.dto';
 import { getTimeInt } from '@app/utils';
 
 export interface PlatformSummary {
-  platform: string;
+  name: string;
   totalValue: number;
 }
 
-export interface TypeSummary {
-  type: string;
-  totalValue: number;
-}
+
 @Injectable()
 export class BillingService {
   constructor(
@@ -135,13 +132,13 @@ export class BillingService {
   }
 
   async getSummaryByPlatform(
-    query: SummaryByPlatformDto,
+    query: BillingSummaryDto,
   ): Promise<PlatformSummary[]> {
-    const { userId, startTime, endTime } = query;
+    const { userId, startTime, endTime, type } = query;
 
     let qb = this.billingRepository
       .createQueryBuilder('billing')
-      .select('billing.platform', 'platform')
+      .select(`billing.${type}`, `${type}`)
       .addSelect('SUM(billing.value)', 'totalValue')
       .where('billing.userId = :userId', { userId })
       .andWhere('billing.enabled = :enabled', { enabled: 'Y' });
@@ -158,50 +155,13 @@ export class BillingService {
       });
     }
 
-    qb.groupBy('billing.platform');
+    qb.groupBy(`billing.${type}`);
 
     const rawResults = await qb.getRawMany();
 
     // 转换 totalValue 为 number（TypeORM 返回字符串）
     return rawResults.map((row) => ({
-      platform: row.platform,
-      totalValue: parseFloat(row.totalValue) || 0,
-    }));
-  }
-  /**
-   * 按类型汇总
-   * @param query 参数
-   * @returns 汇总内容
-   */
-  async getSummaryByType(query: SummaryByPlatformDto): Promise<TypeSummary[]> {
-    const { userId, startTime, endTime } = query;
-
-    let qb = this.billingRepository
-      .createQueryBuilder('billing')
-      .select('billing.type', 'type')
-      .addSelect('SUM(billing.value)', 'totalValue')
-      .where('billing.userId = :userId', { userId })
-      .andWhere('billing.enabled = :enabled', { enabled: 'Y' });
-
-    // 时间过滤
-    if (startTime) {
-      qb = qb.andWhere('billing.billingTime >= :startTime', {
-        startTime,
-      });
-    }
-    if (endTime) {
-      qb = qb.andWhere('billing.billingTime <= :endTime', {
-        endTime,
-      });
-    }
-
-    qb.groupBy('billing.type');
-
-    const rawResults = await qb.getRawMany();
-
-    // 转换 totalValue 为 number（TypeORM 返回字符串）
-    return rawResults.map((row) => ({
-      type: row.type,
+      name: row.type || row.platform,
       totalValue: parseFloat(row.totalValue) || 0,
     }));
   }
