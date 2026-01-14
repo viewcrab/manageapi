@@ -1,0 +1,53 @@
+import { getTimeInt } from '@app/utils';
+import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+
+export type EnabledStatus = 'Y' | 'N';
+
+@Entity('billing')
+export class Billing {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  value: number; // 花费金额
+
+  @Column({ length: 50 })
+  platform: string; // 平台：京东、超市等
+
+  @Column({ length: 50 })
+  type: string; // 分类：教育、医疗等
+
+  @Column({ nullable: true, length: 255 })
+  address?: string; // 花费地址
+
+  @Column({ nullable: true, type: 'double' }) // MySQL 用 double，PostgreSQL 用 float8
+  lng?: number; // 经度
+
+  @Column({ nullable: true, type: 'double' })
+  lat?: number; // 纬度
+
+  @Column({ name: 'user_id' })
+  userId: string; // 所属用户 ID（假设是 UUID）
+
+  @Column({
+    name: 'billing_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
+  billingTime: number; // 账单发生时间
+
+  @Column({ nullable: true, length: 500, name: 'billing_desc' })
+  billingDesc?: string; // 账单说明
+
+  @Column({ default: 'Y' })
+  enabled: EnabledStatus; // 'Y' = 正常, 'N' = 软删除
+
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
+  updateTime: number;
+}

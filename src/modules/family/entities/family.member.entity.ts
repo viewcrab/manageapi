@@ -35,6 +35,12 @@ export class FamilyMember {
   @Column({ default: 'member' })
   role: 'member' | 'admin' | 'owner';
 
+  @Column({ default: 'Y', length: 10 })
+  enabled: 'Y' | 'N';
+
+  @Column({ nullable: true })
+  desc: string; // 拒绝原因， 审核通过的原因等
+
   @Column({
     name: 'applied_time',
     type: 'int',
@@ -49,7 +55,7 @@ export class FamilyMember {
     unsigned: true,
     nullable: true,
   })
-  approvedTime: Date;
+  approvedTime: number;
 
   @Column({
     name: 'rejected_time',
@@ -57,5 +63,5 @@ export class FamilyMember {
     unsigned: true,
     nullable: true,
   })
-  rejectedTime: Date;
+  rejectedTime: number;
 }

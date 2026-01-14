@@ -1,0 +1,120 @@
+
+import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+export class CreateBillingDto {
+  @ApiProperty({ example: 128.5, description: '账单金额' })
+  @IsNumber()
+  value: number;
+
+  @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等' })
+  @IsString()
+  @MaxLength(50)
+  platform: string;
+
+  @ApiProperty({ example: '日用品', description: '消费分类，如：教育、医疗、食品、日用品等' })
+  @IsString()
+  @MaxLength(50)
+  type: string;
+
+  @ApiPropertyOptional({ example: '北京市朝阳区三里屯', description: '消费地址' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  address?: string;
+
+  @ApiPropertyOptional({ example: 116.407526, description: '经度 (lng)' })
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
+
+  @ApiPropertyOptional({ example: 39.90403, description: '纬度 (lat)' })
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @ApiProperty({
+    example: 1768362335,
+    description: '账单发生时间,时间戳(秒)',
+  })
+  @IsNumber()
+  billingTime: number; // 接收 ISO 字符串，如 "2026-01-14T10:00:00Z"
+
+  @ApiPropertyOptional({ example: '购买洗发水和牙膏', description: '账单备注说明' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  billingDesc?: string;
+}
+
+export class UpdateBillingDto extends CreateBillingDto {
+  @ApiProperty({
+    example: 'uuid',
+    description: '帐单id',
+  })
+  @IsString()
+  id: string;
+}
+
+
+// 分页查询
+export class QueryBillingDto {
+  @ApiPropertyOptional({
+    example: 1768362335,
+    description: '账单时间起始,时间戳(秒)',
+  })
+  @IsOptional()
+  @IsDateString()
+  startTime?: number; // billingTime 起始
+
+  @ApiPropertyOptional({
+    example: 1768362335,
+    description: '账单时间结束, 时间戳(秒)',
+  })
+  @IsOptional()
+  @IsDateString()
+  endTime?: number; // billingTime 结束
+
+  @ApiPropertyOptional({
+    example: ['京东', '超市'],
+    description: '平台列表，精确匹配（多个）',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  platform?: string[]; // 多个平台精确匹配
+
+  @ApiPropertyOptional({
+    example: ['日用品', '食品'],
+    description: '分类列表，精确匹配（多个）',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  type?: string[]; // 多个分类精确匹配
+
+  @ApiPropertyOptional({
+    example: '北京',
+    description: '地址模糊搜索关键词',
+  })
+  @IsOptional()
+  @IsString()
+  address?: string; // 地址模糊搜索
+
+  @ApiProperty({ example: 'user-123', description: '用户id可以不用传，会从登录中获取' })
+  @IsString()
+  @IsOptional()
+  userId?: string; // 必须传用户 ID（前端从 token 获取）
+
+  @ApiPropertyOptional({ example: 1, default: 1, description: '页码' })
+  @IsOptional()
+  @Type(() => Number)
+  page: number = 1;
+
+  @ApiPropertyOptional({ example: 10, default: 10, description: '每页数量' })
+  @IsOptional()
+  @Type(() => Number)
+  pageSize: number = 10;
+}
