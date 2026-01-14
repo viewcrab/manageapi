@@ -22,7 +22,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { BillingService } from './billing.service';
-import type { PlatformSummary } from './billing.service';
+import type { PlatformSummary, TypeSummary } from './billing.service';
 import { CreateBillingDto, QueryBillingDto, UpdateBillingDto, SummaryByPlatformDto } from './billing.dto';
 import { Billing } from './billing.entity';
 import { AuthGuard } from '@nestjs/passport';
@@ -105,5 +105,36 @@ export class BillingController {
       query.userId = userId;
     }
     return this.billingService.getSummaryByPlatform(query);
+  }
+
+  @Get('/summary/type')
+  @ApiOperation({ summary: '按平台汇总账单金额' })
+  @ApiQuery({ name: 'userId', required: true, type: String })
+  @ApiQuery({ name: 'startTime', required: false, type: String })
+  @ApiQuery({ name: 'endTime', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: '汇总成功',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          platform: { type: 'string', example: '京东' },
+          totalValue: { type: 'number', example: 256.8 },
+        },
+      },
+    },
+  })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async getSummaryByType(
+    @Query() query: SummaryByPlatformDto,
+    @Req() req: AnyObject,
+  ): Promise<TypeSummary[]> {
+    const userId = (req.user as AnyObject).userId as string;
+    if (!query.userId) {
+      query.userId = userId;
+    }
+    return this.billingService.getSummaryByType(query);
   }
 }
