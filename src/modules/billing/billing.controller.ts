@@ -104,13 +104,6 @@ export class BillingController {
     if (!query.userId) {
       query.userId = userId;
     }
-
-    if (query.endTime) {
-      query.endTime = parseInt(String(query.endTime));
-    }
-    if (query.startTime) {
-      query.startTime = parseInt(String(query.startTime));
-    }
     return this.billingService.getSummaryByPlatform(query);
   }
 }

@@ -129,6 +129,7 @@ export class SummaryByPlatformDto {
     example: 1768362335,
     description: '开始时间（包含）时间戳(秒)',
   })
+  @Type(() => Number)
   @IsOptional()
   startTime?: number;
 
@@ -136,6 +137,7 @@ export class SummaryByPlatformDto {
     example: 1768362335,
     description: '结束时间（包含）时间戳(秒)',
   })
+  @Type(() => Number)
   @IsOptional()
   endTime?: number;
 }

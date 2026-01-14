@@ -142,7 +142,6 @@ export class BillingService {
       .andWhere('billing.enabled = :enabled', { enabled: 'Y' });
 
     // 时间过滤
-    console.log(startTime);
     if (startTime) {
       qb = qb.andWhere('billing.billingTime >= :startTime', {
         startTime,
