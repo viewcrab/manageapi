@@ -1,5 +1,5 @@
 
-import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray } from 'class-validator';
+import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsInt } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 export class CreateBillingDto {
@@ -117,4 +117,25 @@ export class QueryBillingDto {
   @IsOptional()
   @Type(() => Number)
   pageSize: number = 10;
+}
+
+export class SummaryByPlatformDto {
+  @ApiProperty({ example: 'user-123', description: '用户ID' })
+  @IsOptional()
+  @IsString()
+  userId?: string;
+
+  @ApiPropertyOptional({
+    example: 1768362335,
+    description: '开始时间（包含）时间戳(秒)',
+  })
+  @IsOptional()
+  startTime?: number;
+
+  @ApiPropertyOptional({
+    example: 1768362335,
+    description: '结束时间（包含）时间戳(秒)',
+  })
+  @IsOptional()
+  endTime?: number;
 }

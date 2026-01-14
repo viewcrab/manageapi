@@ -11,8 +11,14 @@ import {
   CreateBillingDto,
   QueryBillingDto,
   UpdateBillingDto,
+  SummaryByPlatformDto,
 } from './billing.dto';
 import { getTimeInt } from '@app/utils';
+
+export interface PlatformSummary {
+  platform: string;
+  totalValue: number;
+}
 @Injectable()
 export class BillingService {
   constructor(
@@ -121,5 +127,41 @@ export class BillingService {
       page,
       pageSize,
     };
+  }
+
+  async getSummaryByPlatform(
+    query: SummaryByPlatformDto,
+  ): Promise<PlatformSummary[]> {
+    const { userId, startTime, endTime } = query;
+
+    let qb = this.billingRepository
+      .createQueryBuilder('billing')
+      .select('billing.platform', 'platform')
+      .addSelect('SUM(billing.value)', 'totalValue')
+      .where('billing.userId = :userId', { userId })
+      .andWhere('billing.enabled = :enabled', { enabled: 'Y' });
+
+    // 时间过滤
+    console.log(startTime);
+    if (startTime) {
+      qb = qb.andWhere('billing.billingTime >= :startTime', {
+        startTime,
+      });
+    }
+    if (endTime) {
+      qb = qb.andWhere('billing.billingTime <= :endTime', {
+        endTime,
+      });
+    }
+
+    qb.groupBy('billing.platform');
+
+    const rawResults = await qb.getRawMany();
+
+    // 转换 totalValue 为 number（TypeORM 返回字符串）
+    return rawResults.map((row) => ({
+      platform: row.platform,
+      totalValue: parseFloat(row.totalValue) || 0,
+    }));
   }
 }
