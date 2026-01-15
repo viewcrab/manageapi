@@ -1,0 +1,448 @@
+{
+	"info": {
+		"_postman_id": "57558fb1-c02f-4107-b362-9148edfc1128",
+		"name": "itv",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "分类",
+			"item": [
+				{
+					"name": "添加分类",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiJZIiwiY3JlYXRlVGltZSI6MTc2NjcxMTc5MSwidXBkYXRlVGltZSI6MTc2NjcxMjM1NCwiaWF0IjoxNzY3NjA2NjAyLCJleHAiOjE3OTg3MTA2MDJ9.uXSGKu4oGn5_koux9BfUWK6dTwCNIe0EgeF_OKdH5Ys",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"label\": \"鸿图伟业集团\",\r\n    \"value\": \"HW-Group\",\r\n    \"desc\": \"鸿图伟业集团\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/category/create",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"category",
+								"create"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "获取分类树形",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiJZIiwiY3JlYXRlVGltZSI6MTc2NjcxMTc5MSwidXBkYXRlVGltZSI6MTc2NjcxMjM1NCwiaWF0IjoxNzY3MDg4MzAxLCJleHAiOjE3OTgxOTIzMDF9.ox7nSkc6LBtzwtxnZHYqWNwatZJskNI0ExjKVY27IO8",
+								"type": "default"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/api/category/tree",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"category",
+								"tree"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "快码",
+			"item": [
+				{
+					"name": "添加快码组",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiJZIiwiY3JlYXRlVGltZSI6MTc2NjcxMTc5MSwidXBkYXRlVGltZSI6MTc2NjcxMjM1NCwiaWF0IjoxNzY3NjA2NjAyLCJleHAiOjE3OTg3MTA2MDJ9.uXSGKu4oGn5_koux9BfUWK6dTwCNIe0EgeF_OKdH5Ys",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"groupLabel\": \"记帐分类\",\r\n    \"groupValue\": \"billing\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/quickCode/group/create",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"quickCode",
+								"group",
+								"create"
+							],
+							"query": [
+								{
+									"key": "x-access-token",
+									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiJZIiwiY3JlYXRlVGltZSI6MTc2NjcxMTc5MSwidXBkYXRlVGltZSI6MTc2NjcxMjM1NCwiaWF0IjoxNzY3NjA2NjAyLCJleHAiOjE3OTg3MTA2MDJ9.uXSGKu4oGn5_koux9BfUWK6dTwCNIe0EgeF_OKdH5Ys",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "家庭",
+			"item": [
+				{
+					"name": "创建家庭",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Imo1d3dBcmlNRGlLQ0JkaFciLCJ1c2VyQ29kZSI6ImFkbWluIiwibW9iaWxlIjoiMTUwMTg0OTk0NTUiLCJwd2QiOiJhZG1pbiIsImVuYWJsZWQiOiJZIiwiYXZhdGFyIjpudWxsLCJuYW1lIjpudWxsLCJuaWNrbmFtZSI6bnVsbCwiY3JlYXRlVGltZSI6MTc2ODIwMDgwMSwidXBkYXRlVGltZSI6MTc2ODIwMDgwMSwiaWF0IjoxNzY4MjcyOTkyLCJleHAiOjE3NjgyNzY1OTJ9.x3dwvGYqTVN7nLIciSzyl90wpcxMOTeVG8FRfvrTqxk",
+								"type": "default"
+							},
+							{
+								"key": "",
+								"value": "",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"familyName\": \"熊大之家\",\r\n    \"desc\": \"小家\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/family/create",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"family",
+								"create"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "家庭列表",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Imo1d3dBcmlNRGlLQ0JkaFciLCJ1c2VyQ29kZSI6ImFkbWluIiwibW9iaWxlIjoiMTUwMTg0OTk0NTUiLCJwd2QiOiJhZG1pbiIsImVuYWJsZWQiOiJZIiwiYXZhdGFyIjpudWxsLCJuYW1lIjpudWxsLCJuaWNrbmFtZSI6bnVsbCwiY3JlYXRlVGltZSI6MTc2ODIwMDgwMSwidXBkYXRlVGltZSI6MTc2ODIwMDgwMSwiaWF0IjoxNzY4MjcyOTkyLCJleHAiOjE3NjgyNzY1OTJ9.x3dwvGYqTVN7nLIciSzyl90wpcxMOTeVG8FRfvrTqxk",
+								"type": "default"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/api/family/query?page=1&pageSize=2&keyword=大象之家",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"family",
+								"query"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "2"
+								},
+								{
+									"key": "keyword",
+									"value": "大象之家"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "帐单",
+			"item": [
+				{
+					"name": "创建帐单",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Imo1d3dBcmlNRGlLQ0JkaFciLCJ1c2VyQ29kZSI6ImFkbWluIiwibW9iaWxlIjoiMTUwMTg0OTk0NTUiLCJwd2QiOiJhZG1pbiIsImVuYWJsZWQiOiJZIiwiYXZhdGFyIjpudWxsLCJuYW1lIjpudWxsLCJuaWNrbmFtZSI6bnVsbCwiY3JlYXRlVGltZSI6MTc2ODIwMDgwMSwidXBkYXRlVGltZSI6MTc2ODIwMDgwMSwiaWF0IjoxNzY4MzY0ODI1LCJleHAiOjE3NjgzNjg0MjV9.yNXuvZWv69EpeL-UB1HSw2Rw9rL3pEv0Jvq8Z-CqlM4",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"value\": 120.56,\r\n  \"platform\": \"淘宝\",\r\n  \"type\": \"食品\",\r\n  \"address\": \"北京市朝阳区三里屯\",\r\n  \"lng\": 116.407526,\r\n  \"lat\": 39.90403,\r\n  \"billingTime\": 1768361335,\r\n  \"billingDesc\": \"买水果\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/billings/create",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"billings",
+								"create"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "修改帐单",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Imo1d3dBcmlNRGlLQ0JkaFciLCJ1c2VyQ29kZSI6ImFkbWluIiwibW9iaWxlIjoiMTUwMTg0OTk0NTUiLCJwd2QiOiJhZG1pbiIsImVuYWJsZWQiOiJZIiwiYXZhdGFyIjpudWxsLCJuYW1lIjpudWxsLCJuaWNrbmFtZSI6bnVsbCwiY3JlYXRlVGltZSI6MTc2ODIwMDgwMSwidXBkYXRlVGltZSI6MTc2ODIwMDgwMSwiaWF0IjoxNzY4MzY0ODI1LCJleHAiOjE3NjgzNjg0MjV9.yNXuvZWv69EpeL-UB1HSw2Rw9rL3pEv0Jvq8Z-CqlM4",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n        \"id\": \"796bac19-6a9f-42cb-a51d-3fe6a49e5f0b\",\r\n        \"value\": 130.56,\r\n        \"platform\": \"淘宝\",\r\n        \"type\": \"食品\",\r\n        \"address\": \"北京市朝阳区三里屯\",\r\n        \"lng\": 116.407526,\r\n        \"lat\": 39.90403,\r\n        \"billingTime\": 1768361335,\r\n        \"billingDesc\": \"买水果\"\r\n    }",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/billings/update",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"billings",
+								"update"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "查询帐单",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-access-token",
+								"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Imo1d3dBcmlNRGlLQ0JkaFciLCJ1c2VyQ29kZSI6ImFkbWluIiwibW9iaWxlIjoiMTUwMTg0OTk0NTUiLCJwd2QiOiJhZG1pbiIsImVuYWJsZWQiOiJZIiwiYXZhdGFyIjpudWxsLCJuYW1lIjpudWxsLCJuaWNrbmFtZSI6bnVsbCwiY3JlYXRlVGltZSI6MTc2ODIwMDgwMSwidXBkYXRlVGltZSI6MTc2ODIwMDgwMSwiaWF0IjoxNzY4MzY0ODI1LCJleHAiOjE3NjgzNjg0MjV9.yNXuvZWv69EpeL-UB1HSw2Rw9rL3pEv0Jvq8Z-CqlM4",
+								"type": "default"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"page\": 1,\r\n    \"pageSize\": 10,\r\n    \"platform\": [\r\n        \"京东\"\r\n    ]\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/billings/query",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"billings",
+								"query"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1",
+									"disabled": true
+								},
+								{
+									"key": "pageSize",
+									"value": "10",
+									"disabled": true
+								},
+								{
+									"key": "platform",
+									"value": "京东",
+									"disabled": true
+								},
+								{
+									"key": "platform",
+									"value": "淘宝",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "汇总平台",
+					"request": {
+						"method": "GET",
+						"header": []
+					},
+					"response": []
+				},
+				{
+					"name": "汇总类型",
+					"request": {
+						"method": "GET",
+						"header": []
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "管理员登录测试接口",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/api/user/admin",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						"user",
+						"admin"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "用户查询",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "x-access-token",
+						"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiJZIiwiY3JlYXRlVGltZSI6MTc2NjcxMTc5MSwidXBkYXRlVGltZSI6MTc2NjcxMjM1NCwiaWF0IjoxNzY3MDg4MzAxLCJleHAiOjE3OTgxOTIzMDF9.ox7nSkc6LBtzwtxnZHYqWNwatZJskNI0ExjKVY27IO8",
+						"type": "default"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:3000/api/user/query",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						"user",
+						"query"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "注册",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "x-access-token",
+						"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IiIsInVzZXJDb2RlIjoiYWRtaW4iLCJtb2JpbGUiOiIxNTAxODQ5OTQ1NSIsInB3ZCI6IjEyMzQ1Njc4OSIsImVuYWJsZWQiOiIiLCJjcmVhdGVUaW1lIjoxNzY2NzExNzkxLCJ1cGRhdGVUaW1lIjoxNzY2NzEyMzU0LCJpYXQiOjE3NjcwNzg5MDEsImV4cCI6MTc2NzA4MjUwMX0.z5Tfc9Z6y0NE690vY1wgdSp7D7kfYnFaZFSXbwCTq9Q",
+						"type": "default"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"userCode\": \"admin\",\r\n    \"mobile\": \"15018499455\",\r\n    \"pwd\": \"amdin\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/user/register",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						"user",
+						"register"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}
