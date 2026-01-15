@@ -7,15 +7,20 @@ export class CreateBillingDto {
   @IsNumber()
   value: number;
 
-  @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等' })
+  @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等, 支出时必填' })
   @IsString()
   @MaxLength(50)
-  platform: string;
+  platform?: string;
 
-  @ApiProperty({ example: '日用品', description: '消费分类，如：教育、医疗、食品、日用品等' })
+  @ApiProperty({ example: '日用品', description: '消费分类，如：教育、医疗、食品、日用品等 支出时必填' })
   @IsString()
   @MaxLength(50)
-  type: string;
+  billingType?: string;
+
+  @ApiProperty({ example: 'output', description: '收入：input, 支出：output, 默认output' })
+  @IsString()
+  @MaxLength(50)
+  type?: string;
 
   @ApiPropertyOptional({ example: '北京市朝阳区三里屯', description: '消费地址' })
   @IsOptional()
@@ -45,6 +50,19 @@ export class CreateBillingDto {
   @IsString()
   @MaxLength(500)
   billingDesc?: string;
+}
+
+export class CreateInputDto {
+  @ApiProperty({ example: 128.5, description: '收入金额' })
+  @IsNumber()
+  value: number;
+
+  @ApiProperty({
+    example: 1768362335,
+    description: '收入时间,时间戳(秒)',
+  })
+  @IsNumber()
+  billingTime: number;
 }
 
 export class UpdateBillingDto extends CreateBillingDto {
@@ -93,7 +111,7 @@ export class QueryBillingDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  type?: string[]; // 多个分类精确匹配
+  billingType?: string[]; // 多个分类精确匹配
 
   @ApiPropertyOptional({
     example: '北京',
@@ -130,7 +148,7 @@ export class BillingSummaryDto {
     description: '汇总类型',
   })
   @IsString()
-  type: 'type' | 'platform';
+  type: 'billingType' | 'platform';
 
   @ApiPropertyOptional({
     example: 1768362335,

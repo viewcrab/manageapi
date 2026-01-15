@@ -4,3 +4,13 @@ type ApiResult<T> = {
   msg: string;
   timestamp: number;
 };
+
+type TokenData = {
+  mobile: string;
+  userCode: string;
+  tokenType: string;
+  userId: string;
+}
+type ReqContext = {
+  user: TokenData;
+}

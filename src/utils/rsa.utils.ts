@@ -23,13 +23,15 @@ export function encryptWithPublicKey(data: string, key: string): string {
   const publicKey = forge.pki.publicKeyFromPem(key);
   const encrypted = publicKey.encrypt(data, 'RSA-OAEP', {
     md: forge.md.sha256.create(),
-    mgf1: forge.mgf.mgf1,
+    mgf1: {
+      md: forge.md.sha1.create(),
+    },
   });
   return forge.util.encode64(encrypted);
 }
 
 /**
- * 使用公钥加密数据
+ * 使用私钥解密数据
  * @param data 要解密的密文
  * @param privateKeyPem PEM格式的私钥
  * @returns 解码和密文
@@ -38,11 +40,20 @@ export function decryptWithPrivateKey(
   encryptedBase64: string,
   privateKeyPem: string,
 ): string {
+  console.log('Input Base64 length:', encryptedBase64.length);
+  const cleanBase64 = encryptedBase64.trim().replace(/\s+/g, '');
+  const encrypted = forge.util.decode64(cleanBase64);
+  console.log('Decoded binary length:', encrypted.length);
+
   const privateKey = forge.pki.privateKeyFromPem(privateKeyPem);
-  const encrypted = forge.util.decode64(encryptedBase64);
+  // 检查私钥模长（单位：bit）
+  console.log('Private key modulus size (bits):', privateKey.n.bitLength());
+
   const decrypted = privateKey.decrypt(encrypted, 'RSA-OAEP', {
     md: forge.md.sha256.create(),
-    mgf1: forge.mgf.mgf1,
+    mgf1: {
+      md: forge.md.sha1.create(),
+    },
   });
   return decrypted;
 }

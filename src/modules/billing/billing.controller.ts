@@ -23,7 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { BillingService } from './billing.service';
 import type { PlatformSummary } from './billing.service';
-import { CreateBillingDto, QueryBillingDto, UpdateBillingDto, BillingSummaryDto } from './billing.dto';
+import { CreateBillingDto, QueryBillingDto, UpdateBillingDto, BillingSummaryDto, CreateInputDto } from './billing.dto';
 import { Billing } from './billing.entity';
 import { AuthGuard } from '@nestjs/passport';
 @Controller('/api/billings')
@@ -36,6 +36,16 @@ export class BillingController {
   @ApiResponse({ status: 400, description: '请求参数错误' })
   @UsePipes(new ValidationPipe({ transform: true }))
   create(@Body() dto: CreateBillingDto, @Req() req: AnyObject) {
+    const userId = (req.user as AnyObject).userId as string;
+    return this.billingService.create(dto, userId);
+  }
+
+  @Post('/create/input')
+  @ApiOperation({ summary: '创建收入' })
+  @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
+  @ApiResponse({ status: 400, description: '请求参数错误' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  createInput(@Body() dto: CreateInputDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).userId as string;
     return this.billingService.create(dto, userId);
   }

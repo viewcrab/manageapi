@@ -19,7 +19,7 @@ export class UserService {
   }
 
   // 帐号登录
-  async loginUserCode(
+  async loginPC(
     userCode: string,
     pwd: string,
   ): Promise<UserLoginToken | null | undefined> {
@@ -27,13 +27,9 @@ export class UserService {
     if (res) {
       const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
       return {
-        refershToken: this.jwtService.sign(jsonVal, {
-          secret: process.env.JWT_SECRET,
-          expiresIn: '360d',
-        }),
         token: this.jwtService.sign(jsonVal, {
           secret: process.env.JWT_SECRET,
-          expiresIn: '1h',
+          expiresIn: '12h',
         }),
         userCode: res.userCode,
         mobile: res.mobile,
@@ -55,14 +51,30 @@ export class UserService {
     if (res) {
       const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
       return {
-        refershToken: this.jwtService.sign(jsonVal, {
-          secret: process.env.JWT_SECRET,
-          expiresIn: '360d',
-        }),
-        token: this.jwtService.sign(jsonVal, {
-          secret: process.env.JWT_SECRET,
-          expiresIn: '1h',
-        }),
+        refershToken: this.jwtService.sign(
+          {
+            userId: jsonVal.id,
+            userCode: jsonVal.userCode,
+            mobile: jsonVal.userCode,
+            tokenType: 'refershToken',
+          },
+          {
+            secret: process.env.JWT_SECRET,
+            expiresIn: '360d',
+          },
+        ),
+        token: this.jwtService.sign(
+          {
+            userId: jsonVal.id,
+            userCode: jsonVal.userCode,
+            mobile: jsonVal.userCode,
+            tokenType: 'temp',
+          },
+          {
+            secret: process.env.JWT_SECRET,
+            expiresIn: '2h',
+          },
+        ),
         userCode: res.userCode,
         mobile: res.mobile,
       };

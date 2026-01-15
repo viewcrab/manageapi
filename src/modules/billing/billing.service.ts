@@ -73,7 +73,7 @@ export class BillingService {
       startTime,
       endTime,
       platform,
-      type,
+      billingType,
       address,
       page = 1,
       pageSize = 10,
@@ -106,8 +106,8 @@ export class BillingService {
     }
 
     // type 精确匹配（多个）
-    if (type?.length) {
-      qb.andWhere('billing.type IN (:...type)', { type });
+    if (billingType?.length) {
+      qb.andWhere('billing.type IN (:...billingType)', { billingType });
     }
 
     // address 模糊搜索
@@ -141,7 +141,8 @@ export class BillingService {
       .select(`billing.${type}`, `${type}`)
       .addSelect('SUM(billing.value)', 'totalValue')
       .where('billing.userId = :userId', { userId })
-      .andWhere('billing.enabled = :enabled', { enabled: 'Y' });
+      .andWhere('billing.enabled = :enabled', { enabled: 'Y' })
+      .andWhere('billing.type = :type', { type: 'output' });
 
     // 时间过滤
     if (startTime) {

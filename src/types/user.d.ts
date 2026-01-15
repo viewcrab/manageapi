@@ -16,7 +16,7 @@ type UserInfo = {
 };
 
 type UserLoginToken = {
-  refershToken: string;
+  refershToken?: string;
   token: string;
   userCode: string;
   mobile: string;
