@@ -30,6 +30,17 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       "prettier/prettier": ["error", { endOfLine: "auto" }],
+      'max-len': [
+        'warn', // 或 'error'
+        {
+          code: 160,
+          ignoreUrls: true,
+          ignoreComments: true,
+          ignoreRegExpLiterals: true,
+          ignoreStrings: true, // 可选：忽略长字符串
+          ignoreTemplateLiterals: true, // 可选
+        }
+      ]
     },
   },
 );

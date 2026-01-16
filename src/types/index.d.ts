@@ -14,3 +14,6 @@ type TokenData = {
 type ReqContext = {
   user: TokenData;
 }
+
+
+type terminalType = 'WEB' | 'APP' | 'MINI_PROGRAM';

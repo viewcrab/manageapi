@@ -5,13 +5,14 @@ import { AboutController } from './controller/about.controller';
 import { AboutService } from './service/about.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { UserModule } from './modules/user/user.module';
-import { CategoryModule } from './modules/category/category.module';
-import { QuickCodeModule } from './modules/quickCode/quickCode.module';
+import { UserModule } from '@modules/user/user.module';
+import { CategoryModule } from '@modules/category/category.module';
+import { QuickCodeModule } from '@modules/quickCode/quickCode.module';
 import { JwtModule } from '@nestjs/jwt';
-import { JwtStrategy } from './modules/user/jwt.strategy';
-import { FamilyModule } from './modules/family/family.module';
-import { BillingModule } from './modules/billing/billing.module';
+import { JwtStrategy } from '@modules/user/jwt.strategy';
+import { FamilyModule } from '@modules/family/family.module';
+import { BillingModule } from '@modules/billing/billing.module';
+import { ResourceModule } from '@modules/resource/resource.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -48,6 +49,7 @@ import { BillingModule } from './modules/billing/billing.module';
     QuickCodeModule,
     FamilyModule,
     BillingModule,
+    ResourceModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
