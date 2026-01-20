@@ -203,6 +203,7 @@ export class ResourceTreeVo {
   @ApiPropertyOptional({ example: 'icon-user' })
   icon?: string;
 
+
   @Expose()
   @ApiPropertyOptional({ type: () => Object })
   extend?: Record<string, any>;

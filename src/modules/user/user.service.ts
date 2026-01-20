@@ -25,14 +25,22 @@ export class UserService {
   ): Promise<UserLoginToken | null | undefined> {
     const res = await this.userRepository.findOneBy({ userCode, pwd });
     if (res) {
-      const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
       return {
-        token: this.jwtService.sign(jsonVal, {
-          secret: process.env.JWT_SECRET,
-          expiresIn: '12h',
-        }),
+        token: this.jwtService.sign(
+          {
+            userId: res.id,
+            userCode: res.userCode,
+            mobile: res.userCode,
+            tokenType: 'temp',
+          },
+          {
+            secret: process.env.JWT_SECRET,
+            expiresIn: '12h',
+          },
+        ),
         userCode: res.userCode,
         mobile: res.mobile,
+        nickName: res.nickname,
       };
     }
   }
@@ -77,6 +85,7 @@ export class UserService {
         ),
         userCode: res.userCode,
         mobile: res.mobile,
+        nickName: res.nickname,
       };
     }
     return null;

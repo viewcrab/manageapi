@@ -30,13 +30,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!payload.tokenType) {
       throw new UnauthorizedException('token无效');
     }
-    
     if (payload.tokenType === 'refershToken' && req.url !== '/api/user/login/token') {
       throw new UnauthorizedException('token无效');
     }
 
     // 你可以在这里做额外校验，比如检查 token 是否在黑名单中
-
     // 返回你希望注入到 req.user 的数据，包括 token 本身
     return {
       userCode: payload.userCode,

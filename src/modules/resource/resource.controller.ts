@@ -10,8 +10,9 @@ import {
   Patch,
   Delete,
   Param,
-  Get, 
-  Query
+  Get,
+  Query,
+  UseGuards
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -31,9 +32,10 @@ import {
   ResourceTreeQueryDto,
 } from './dto/resource.dto';
 import { Resource } from './entities/resource.entity';
-
+import { AuthGuard } from '@nestjs/passport';
 @ApiTags('资源管理')
 @Controller('/api/resource')
+@UseGuards(AuthGuard('jwt'))
 export class ResourceController {
   constructor(private readonly resourceService: ResourceService) { }
 

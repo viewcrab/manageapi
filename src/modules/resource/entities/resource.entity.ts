@@ -99,6 +99,18 @@ export class Resource {
   createTime: number;
 
   @ApiProperty({
+    example: 1,
+    description: '排序',
+  })
+  @Column({
+    name: 'sort',
+    type: 'int',
+    unsigned: true,
+    default: 1,
+  })
+  sort?: number;
+
+  @ApiProperty({
     example: 171451751,
     description: '最后更新时间 时间戳(秒)',
   })

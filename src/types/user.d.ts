@@ -3,6 +3,7 @@ type UserItem = {
   userCode: string;
   pwd: string;
   mobile: string;
+  nickName: string | null
 };
 
 type UserInfo = {
@@ -20,6 +21,7 @@ type UserLoginToken = {
   token: string;
   userCode: string;
   mobile: string;
+  nickName: string | null; 
 };
 
 type UserRegisterParams = { userCode: string; mobile: string; pwd: string };
