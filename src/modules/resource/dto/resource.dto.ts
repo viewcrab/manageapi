@@ -63,13 +63,20 @@ export class CreateResourceDto {
   @IsString()
   resourceName: string;
 
+  @ApiProperty({ example: 'code', description: '自定义编码' })
+  @IsNotEmpty()
+  @IsString()
+  @IsOptional()
+  resourceCode?: string;
+
   @ApiProperty({
     example: 'btn:user:delete',
     description: '权限标识或路由路径\n• 页面：`/user/list`\n• 按钮：`btn:user:delete`（建议与后端接口权限一致）',
   })
   @IsNotEmpty()
   @IsString()
-  resourcePath: string;
+  @IsOptional()
+  resourcePath?: string;
 
   @ApiProperty({
     enum: ResourceType,
@@ -77,7 +84,7 @@ export class CreateResourceDto {
     description: '资源类型',
   })
   @IsEnum(ResourceType)
-  type: ResourceType;
+  type?: ResourceType;
 
   @ApiProperty({
     isArray: true,
@@ -87,6 +94,7 @@ export class CreateResourceDto {
   })
   @IsArray()
   @IsEnum(TerminalType, { each: true })
+  @IsOptional()
   resourceType: TerminalType[];
 
   @ApiProperty({
@@ -198,7 +206,7 @@ export class ResourceTreeVo {
   @Expose()
   @ApiProperty({ example: 'ADMIN' })
   system: string;
-
+  
   @Expose()
   @ApiPropertyOptional({ example: 'icon-user' })
   icon?: string;

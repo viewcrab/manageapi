@@ -5,7 +5,7 @@ import {
   Column,
 } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
+import { ArrayToStringTransformer } from '@app/common/decorators';
 export type ResourceType = 'MENU' | 'PAGE' | 'ELEMENT';
 export type TerminalType = 'WEB' | 'APP' | 'MINI_PROGRAM';
 import { nanoid } from 'nanoid';
@@ -56,11 +56,11 @@ export class Resource {
 
   @ApiProperty({
     isArray: true,
-    enum: ['WEB', 'APP', 'MINI_PROGRAM'],
-    example: ['WEB', 'APP'],
+    enum: ['PC', 'APP', 'MINI_PROGRAM'],
+    example: ['PC', 'APP'],
     description: '适用终端类型（多选）',
   })
-  @Column({ type: 'simple-array' })
+  @Column({ type: 'simple-array', name: 'resource_type', transformer: new ArrayToStringTransformer()})
   resourceType: TerminalType[];
 
   @ApiProperty({
