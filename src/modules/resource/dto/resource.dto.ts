@@ -18,7 +18,7 @@ export enum ResourceType {
 }
 
 export enum TerminalType {
-  WEB = 'WEB',
+  PC = 'PC',
   APP = 'APP',
   MINI_PROGRAM = 'MINI_PROGRAM',
 }
@@ -73,7 +73,6 @@ export class CreateResourceDto {
     example: 'btn:user:delete',
     description: '权限标识或路由路径\n• 页面：`/user/list`\n• 按钮：`btn:user:delete`（建议与后端接口权限一致）',
   })
-  @IsNotEmpty()
   @IsString()
   @IsOptional()
   resourcePath?: string;
@@ -89,7 +88,7 @@ export class CreateResourceDto {
   @ApiProperty({
     isArray: true,
     enum: TerminalType,
-    example: [TerminalType.WEB],
+    example: [TerminalType.PC],
     description: '适用的终端类型（可多选）',
   })
   @IsArray()
@@ -131,6 +130,14 @@ export class UpdateResourceDto extends PartialType(CreateResourceDto) {
     nullable: true,
   })
   pid?: string | null; // 允许更新父节点
+
+  @ApiPropertyOptional({
+    example: 'res_user_delete_btn',
+    description: '资源唯一标识（不传则自动生成 UUID）',
+  })
+  @IsOptional()
+  @IsString()
+  id: string;
 }
 
 export class ResourceIdDto {

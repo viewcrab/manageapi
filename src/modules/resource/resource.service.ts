@@ -17,7 +17,7 @@ export class ResourceService {
   ) { }
 
   async create(dto: CreateResourceDto): Promise<Resource> {
-    const { pid, system, resourcePath } = dto;
+    const { pid, system, resourcePath, resourceName, type } = dto;
 
     // 🔒 可选：校验父资源是否存在（非根节点）
     if (pid) {
@@ -34,11 +34,12 @@ export class ResourceService {
     // 🔒 校验唯一性：同一系统内 resourcePath 唯一
     const exists = await this.resourceRepository.existsBy({
       system,
-      resourcePath,
+      resourceName,
+      type,
     });
     if (exists) {
       throw new BadRequestException(
-        `系统 "${system}" 中已存在路径为 "${resourcePath}" 的资源`,
+        `系统 "${system}" 中已存在相同的"${resourceName}"的资源`,
       );
     }
 
@@ -143,7 +144,8 @@ export class ResourceService {
     // 1. 查询所有符合条件的资源（未删除）
     const qb = this.resourceRepository
       .createQueryBuilder('r')
-      .where('r.system = :system', { system });
+      .where('r.system = :system', { system })
+      .orderBy('r.sort', 'ASC');
 
     // 如果启用了软删除，自动排除 deletedAt 不为 null 的记录（TypeORM 默认行为）
     // 若手动控制，可加：.andWhere('r.deletedAt IS NULL')

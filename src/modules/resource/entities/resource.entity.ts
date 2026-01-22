@@ -7,8 +7,9 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayToStringTransformer } from '@app/common/decorators';
 export type ResourceType = 'MENU' | 'PAGE' | 'ELEMENT';
-export type TerminalType = 'WEB' | 'APP' | 'MINI_PROGRAM';
+export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
 import { nanoid } from 'nanoid';
+import { getTimeInt } from '@app/utils';
 @Entity('resource')
 export class Resource {
   @ApiProperty({
@@ -29,22 +30,22 @@ export class Resource {
     example: '用户管理',
     description: '资源显示名称',
   })
-  @Column({ length: 100 })
+  @Column({ length: 100, name: 'resource_name' })
   resourceName: string;
 
   @ApiProperty({
     example: 'code',
     description: '资源编码',
   })
-  @Column({ length: 100 })
-  resourceCode: string;
+  @Column({ length: 100, name: 'resource_code', default: null })
+  resourceCode?: string;
 
   @ApiProperty({
     example: '/user/list',
     description: '路由路径或操作标识符\n• 菜单/页面：`/user/list`\n• 按钮：`btn:user:delete`',
   })
-  @Column({ length: 255 })
-  resourcePath: string;
+  @Column({ length: 255, name: 'resource_path', default: null })
+  resourcePath?: string;
 
   @ApiProperty({
     enum: ['MENU', 'PAGE', 'ELEMENT'],
@@ -60,7 +61,7 @@ export class Resource {
     example: ['PC', 'APP'],
     description: '适用终端类型（多选）',
   })
-  @Column({ type: 'simple-array', name: 'resource_type', transformer: new ArrayToStringTransformer()})
+  @Column({ type: 'simple-array', name: 'resource_type' })
   resourceType: TerminalType[];
 
   @ApiProperty({
@@ -95,6 +96,7 @@ export class Resource {
     type: 'int',
     unsigned: true,
     nullable: true,
+    default: getTimeInt(),
   })
   createTime: number;
 
@@ -135,4 +137,11 @@ export class Resource {
   })
   @Column({ nullable: true, length: 100, name: 'update_user' })
   updateUser: string;
+
+  @ApiProperty({
+    example: 'Y',
+    description: '是否可用',
+  })
+  @Column({ length: 1, default: 'Y' })
+  enabled?: 'Y' | 'N';
 }
