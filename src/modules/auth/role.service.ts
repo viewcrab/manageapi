@@ -1,0 +1,207 @@
+// services/role.service.ts
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Inject,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { nanoid } from 'nanoid';
+import { getTimeInt } from '@app/utils';
+import { Role } from '../entities/role.entity';
+import { RoleResource } from '../entities/role-resource.entity';
+import { Resource } from '../../resource/entities/resource.entity';
+import {
+  CreateRoleDto,
+  UpdateRoleDto,
+  AssignResourcesDto,
+} from '../dto/role.dto';
+import { RoleDetailVo } from '../vo/role-detail.vo';
+import { ResourceTreeVo } from '../../resource/vo/resource-tree.vo';
+import { plainToInstance } from 'class-transformer';
+
+@Injectable()
+export class RoleService {
+  constructor(
+    @InjectRepository(Role)
+    private roleRepo: Repository<Role>,
+    @InjectRepository(RoleResource)
+    private roleResourceRepo: Repository<RoleResource>,
+    @InjectRepository(Resource)
+    private resourceRepo: Repository<Resource>,
+    private dataSource: DataSource,
+  ) {}
+
+  // 创建角色
+  async create(dto: CreateRoleDto): Promise<RoleDetailVo> {
+    const { roleName, system, roleType, description, createUser } = dto;
+
+    const role = this.roleRepo.create({
+      id: nanoid(16),
+      roleName,
+      system,
+      roleType,
+      description,
+      createUser,
+      createTime: getTimeInt(),
+      enabled: 'Y',
+    });
+
+    const saved = await this.roleRepo.save(role);
+    return plainToInstance(RoleDetailVo, {
+      ...saved,
+      resourceIds: [],
+    });
+  }
+
+  // 更新角色
+  async update(id: string, dto: UpdateRoleDto): Promise<RoleDetailVo> {
+    const role = await this.roleRepo.findOneBy({ id });
+    if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    const { updateUser, ...updateData } = dto;
+    Object.assign(role, updateData);
+    role.updateTime = getTimeInt();
+    role.updateUser = updateUser;
+
+    const saved = await this.roleRepo.save(role);
+
+    // 获取当前授权资源
+    const resourceIds = await this.getResourceIdsByRole(id);
+    return plainToInstance(RoleDetailVo, {
+      ...saved,
+      resourceIds,
+    });
+  }
+
+  // 删除角色（需检查是否被用户使用）
+  async remove(id: string): Promise<void> {
+    const role = await this.roleRepo.findOneBy({ id });
+    if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    // 检查是否被用户绑定（假设 user_role 表存在）
+    const userRoleExists = await this.dataSource
+      .createQueryBuilder()
+      .select('1')
+      .from('user_role', 'ur')
+      .where('ur.role_id = :id', { id })
+      .getRawOne();
+
+    if (userRoleExists) {
+      throw new BadRequestException('该角色已被用户使用，无法删除');
+    }
+
+    await this.roleRepo.delete(id);
+    // 同时清理权限绑定
+    await this.roleResourceRepo.delete({ roleId: id });
+  }
+
+  // 分配资源权限（全量覆盖）
+  async assignResources(id: string, dto: AssignResourcesDto): Promise<void> {
+    const { resourceIds, operator } = dto;
+
+    // 校验角色是否存在
+    const role = await this.roleRepo.findOneBy({ id });
+    if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    // 校验所有资源是否存在且属于同一 system
+    if (resourceIds.length > 0) {
+      const resources = await this.resourceRepo.findByIds(resourceIds);
+      if (resources.length !== resourceIds.length) {
+        throw new BadRequestException('部分资源ID不存在');
+      }
+      for (const res of resources) {
+        if (res.system !== role.system) {
+          throw new BadRequestException(
+            `资源  $ {res.id} 所属系统与角色不一致`,
+          );
+        }
+      }
+    }
+
+    // 全量覆盖：先删后插（简单可靠）
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(RoleResource, { roleId: id });
+      if (resourceIds.length > 0) {
+        const items = resourceIds.map((resourceId) =>
+          manager.create(RoleResource, {
+            id: nanoid(16),
+            roleId: id,
+            resourceId,
+            createUser: operator,
+            createTime: getTimeInt(),
+          }),
+        );
+        await manager.save(items);
+      }
+    });
+  }
+
+  // 获取角色详情
+  async findOne(id: string): Promise<RoleDetailVo> {
+    const role = await this.roleRepo.findOneBy({ id });
+    if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    const resourceIds = await this.getResourceIdsByRole(id);
+    return plainToInstance(RoleDetailVo, {
+      ...role,
+      resourceIds,
+    });
+  }
+
+  // 获取角色的菜单树（带权限过滤）
+  async getMenuTree(id: string, terminal?: string): Promise<ResourceTreeVo[]> {
+    const role = await this.roleRepo.findOneBy({ id });
+    if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    // 查询该角色拥有的所有资源
+    const roleResources = await this.roleResourceRepo.find({ where: { roleId: id } });
+    const resourceIds = roleResources.map(rr => rr.resourceId);
+
+    if (resourceIds.length === 0) return [];
+
+    // 查询这些资源的完整信息（按 system + terminal 过滤）
+    let qb = this.resourceRepo
+      .createQueryBuilder('r')
+      .where('r.id IN (:...ids)', { ids: resourceIds })
+      .andWhere('r.system = :system', { system: role.system })
+      .andWhere('r.enabled = "Y"');
+
+    if (terminal) {
+      qb = qb.andWhere(`:terminal = ANY(r.resourceType)`, { terminal });
+    }
+
+    const resources = await qb.getMany();
+    return this.buildTree(resources);
+  }
+
+  // --- 工具方法 ---
+
+  private async getResourceIdsByRole(roleId: string): Promise<string[]> {
+    const list = await this.roleResourceRepo.find({ where: { roleId } });
+    return list.map(item => item.resourceId);
+  }
+
+  private buildTree(resources: Resource[]): ResourceTreeVo[] {
+    const map = new Map<string, ResourceTreeVo>();
+    const roots: ResourceTreeVo[] = [];
+
+    for (const res of resources) {
+      const vo = plainToInstance(ResourceTreeVo, res);
+      vo.children = [];
+      map.set(res.id, vo);
+    }
+
+    for (const res of resources) {
+      const vo = map.get(res.id)!;
+      if (res.pid && map.has(res.pid)) {
+        map.get(res.pid)!.children.push(vo);
+      } else {
+        roots.push(vo);
+      }
+    }
+
+    return roots;
+  }
+}
