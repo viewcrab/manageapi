@@ -16,8 +16,10 @@ import {
   CreateRoleDto,
   UpdateRoleDto,
   AssignResourcesDto,
+  RoleListQueryDto,
+  
 } from './dto/auth.dto';
-import { RoleDetailVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleListVo } from './vo/auth.vo';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
 
@@ -31,19 +33,19 @@ export class RoleService {
     @InjectRepository(Resource)
     private resourceRepo: Repository<Resource>,
     private dataSource: DataSource,
-  ) {}
+  ) { }
 
   // 创建角色
-  async create(dto: CreateRoleDto): Promise<RoleDetailVo> {
-    const { roleName, system, roleType, description, createUser } = dto;
-
+  async create(dto: CreateRoleDto, userId: string): Promise<RoleDetailVo> {
+    const { roleName, system, roleType, description } = dto;
+    console.log('-------------------------------');
     const role = this.roleRepo.create({
       id: nanoid(16),
       roleName,
       system,
       roleType,
       description,
-      createUser,
+      createUser: userId,
       createTime: getTimeInt(),
       enabled: 'Y',
     });
@@ -205,5 +207,42 @@ export class RoleService {
     }
 
     return roots;
+  }
+
+  async findAll(query: RoleListQueryDto) {
+    const { roleName, system, page = 1, pageSize = 10 } = query; // 👈 解构 pageSize
+
+    const skip = (page - 1) * pageSize; // 👈 使用 pageSize
+
+    let qb = this.roleRepo
+      .createQueryBuilder('r')
+      .orderBy('r.createTime', 'DESC');
+
+    if (roleName) {
+      qb = qb.andWhere('r.roleName LIKE :roleName', {
+        roleName: `% $ {roleName}%`,
+      });
+    }
+
+    if (system) {
+      qb = qb.andWhere('r.system = :system', { system });
+    }
+
+    const total = await qb.getCount();
+
+    const roles = await qb
+      .skip(skip)
+      .take(pageSize) // 👈 这里用 pageSize
+      .getMany();
+
+    const data = plainToInstance(RoleListVo, roles);
+
+    return {
+      data,
+      total,
+      page,
+      pageSize, // 👈 返回 pageSize
+      hasNextPage: page * pageSize < total,
+    };
   }
 }

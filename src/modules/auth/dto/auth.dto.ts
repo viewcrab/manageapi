@@ -1,19 +1,22 @@
 // dto/create-role.dto.ts
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsString,
   IsArray,
   IsEnum,
   IsOptional,
   IsNotEmpty,
+  IsInt,
+  Min,
+  Max,
 } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
 export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
 
-export enum TerminalTypeEnum {
-  PC = 'PC',
+export enum RoleTypeEnum {
+  ADMIN = 'ADMIN',
   MOBILE = 'MOBILE',
-  TABLET = 'TABLET',
 }
 export class CreateRoleDto {
   @ApiProperty({ example: '系统管理员', description: '角色名称' })
@@ -27,30 +30,24 @@ export class CreateRoleDto {
   system: string;
 
   @ApiProperty({
-    isArray: true,
-    enum: TerminalTypeEnum,
-    example: ['PC'],
-    description: '适用终端类型',
+    enum: RoleTypeEnum,
+    example: 'ADMIN',
+    description: '角色类型， ADMIN 管理员，这个角色默认有该系统的所有权限，NORMAL正常角色，要配置',
   })
-  @IsArray()
-  @IsEnum(TerminalTypeEnum, { each: true })
-  roleType: TerminalType[];
+  @IsEnum(RoleTypeEnum, { each: true })
+  roleType: TerminalType;
 
   @ApiPropertyOptional({ example: '拥有全部权限', description: '角色描述' })
   @IsOptional()
   @IsString()
   description?: string;
-
-  @ApiProperty({ example: 'user123', description: '创建人ID' })
-  @IsNotEmpty()
-  @IsString()
-  createUser: string;
 }
 
 export class UpdateRoleDto extends PartialType(CreateRoleDto) {
   @ApiProperty({ example: 'user456', description: '更新人ID' })
   updateUser: string;
 }
+
 
 export class AssignResourcesDto {
   @ApiProperty({
@@ -73,4 +70,44 @@ export class RoleIdDto {
   @IsNotEmpty()
   @IsString()
   id: string;
+}
+
+export class RoleListQueryDto {
+  @ApiPropertyOptional({
+    example: '管理员',
+    description: '角色名称（模糊搜索）',
+  })
+  @IsOptional()
+  @IsString()
+  roleName?: string;
+
+  @ApiPropertyOptional({
+    example: 'ADMIN',
+    description: '所属系统（精确匹配）',
+  })
+  @IsOptional()
+  @IsString()
+  system?: string;
+
+  @ApiPropertyOptional({
+    example: 1,
+    description: '当前页码（默认 1）',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  page: number = 1;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: '每页条数（默认 10，最大 100）',
+    name: 'pageSize', // 👈 明确指定 Swagger 字段名
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  pageSize: number = 10; // 👈 变量名改为 pageSize
 }

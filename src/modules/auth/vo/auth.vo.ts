@@ -66,3 +66,38 @@ export class RoleWithMenuVo {
   @Type(() => ResourceTreeVo)
   menuTree: ResourceTreeVo[];
 }
+
+@Exclude()
+export class RoleListVo {
+  @Expose()
+  @ApiProperty({ example: 'role_admin' })
+  id: string;
+
+  @Expose()
+  @ApiProperty({ example: '系统管理员' })
+  roleName: string;
+
+  @Expose()
+  @ApiProperty({ example: 'ADMIN' })
+  system: string;
+
+  @Expose()
+  @ApiProperty({ isArray: true, example: 'ADMIN' })
+  roleType: string;
+
+  @Expose()
+  @ApiPropertyOptional({ example: '拥有全部权限' })
+  description?: string;
+
+  @Expose()
+  @ApiProperty({ example: 'Y' })
+  enabled: 'Y' | 'N';
+
+  @Expose()
+  @ApiProperty({ example: 171451751 })
+  createTime: number;
+
+  @Expose()
+  @ApiProperty({ example: 1 })
+  sort: number;
+}

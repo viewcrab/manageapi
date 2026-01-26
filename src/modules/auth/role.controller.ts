@@ -11,6 +11,7 @@ import {
   ValidationPipe,
   Query,
   UseGuards,
+  Req
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -26,12 +27,15 @@ import {
   UpdateRoleDto,
   AssignResourcesDto,
   RoleIdDto,
+  RoleListQueryDto
 } from './dto/auth.dto';
-import { RoleDetailVo, RoleWithMenuVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleWithMenuVo, RoleListVo } from './vo/auth.vo';
 import { AuthGuard } from '@nestjs/passport';
+import type { Request as RequestReq } from 'express';
+import { PaginatedVo } from '@app/common/vo/paginated.vo';
 
 @ApiTags('角色管理')
-@Controller('/api/roles')
+@Controller('/api/role')
 @UseGuards(AuthGuard('jwt'))
 export class RoleController {
   constructor(private readonly roleService: RoleService) {}
@@ -41,8 +45,9 @@ export class RoleController {
   @ApiBody({ type: CreateRoleDto })
   @ApiResponse({ status: 201, type: RoleWithMenuVo })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async create(@Body() dto: CreateRoleDto) {
-    return this.roleService.create(dto);
+  async create(@Body() dto: CreateRoleDto, @Req() req: RequestReq) {
+    const userId = (req.user as AnyObject).userId as string;
+    return this.roleService.create(dto, userId);
   }
 
   @Put(':id')
@@ -97,5 +102,20 @@ export class RoleController {
     @Query('terminal') terminal?: string,
   ) {
     return this.roleService.getMenuTree(id, terminal);
+  }
+
+  @Get()
+  @ApiOperation({ summary: '获取角色列表（支持按名称模糊搜索）' })
+  @ApiQuery({ name: 'roleName', required: false, type: String })
+  @ApiQuery({ name: 'system', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiResponse({
+    status: 200,
+    description: '返回分页角色列表',
+    type: PaginatedVo(RoleListVo),
+  })
+  async findAll(@Query() query: RoleListQueryDto) {
+    return this.roleService.findAll(query);
   }
 }

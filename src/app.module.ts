@@ -13,6 +13,7 @@ import { JwtStrategy } from '@modules/user/jwt.strategy';
 import { FamilyModule } from '@modules/family/family.module';
 import { BillingModule } from '@modules/billing/billing.module';
 import { ResourceModule } from '@modules/resource/resource.module';
+import { AuthModule } from '@modules/auth/auth.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -50,6 +51,7 @@ import { ResourceModule } from '@modules/resource/resource.module';
     FamilyModule,
     BillingModule,
     ResourceModule,
+    AuthModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],

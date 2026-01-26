@@ -8,7 +8,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { nanoid } from 'nanoid';
 import { getTimeInt } from '@app/utils';
 
-export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
+export type RoleType = 'ADMIN' | 'MORMAL';
 
 @Entity('role')
 export class Role {
@@ -34,13 +34,11 @@ export class Role {
   system: string;
 
   @ApiProperty({
-    isArray: true,
-    enum: ['PC', 'APP', 'MINI_PROGRAM'],
-    example: ['PC'],
-    description: '适用终端类型',
+    example: ['ADMIN'],
+    description: '角色类型',
   })
-  @Column({ type: 'simple-array', name: 'role_type' })
-  roleType: TerminalType[];
+  @Column({ length: 50, name: 'role_type' })
+  roleType: string;
 
   @ApiPropertyOptional({
     example: '拥有所有权限',
