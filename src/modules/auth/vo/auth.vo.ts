@@ -1,6 +1,7 @@
 // vo/role-detail.vo.ts
-import { Exclude, Expose } from 'class-transformer';
+import { Exclude, Expose, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 
 @Exclude()
 export class RoleDetailVo {
@@ -51,4 +52,17 @@ export class RoleDetailVo {
     description: '已授权的资源ID列表',
   })
   resourceIds: string[];
+}
+
+@Exclude()
+export class RoleWithMenuVo {
+  @Expose()
+  @ApiProperty({ type: () => RoleDetailVo })
+  @Type(() => RoleDetailVo)
+  role: RoleDetailVo;
+
+  @Expose()
+  @ApiProperty({ type: () => [ResourceTreeVo] })
+  @Type(() => ResourceTreeVo)
+  menuTree: ResourceTreeVo[];
 }

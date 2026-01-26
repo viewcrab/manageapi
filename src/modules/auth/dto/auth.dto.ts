@@ -10,6 +10,11 @@ import {
 import { PartialType } from '@nestjs/mapped-types';
 export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
 
+export enum TerminalTypeEnum {
+  PC = 'PC',
+  MOBILE = 'MOBILE',
+  TABLET = 'TABLET',
+}
 export class CreateRoleDto {
   @ApiProperty({ example: '系统管理员', description: '角色名称' })
   @IsNotEmpty()
@@ -23,12 +28,12 @@ export class CreateRoleDto {
 
   @ApiProperty({
     isArray: true,
-    enum: TerminalType,
+    enum: TerminalTypeEnum,
     example: ['PC'],
     description: '适用终端类型',
   })
   @IsArray()
-  @IsEnum(TerminalType, { each: true })
+  @IsEnum(TerminalTypeEnum, { each: true })
   roleType: TerminalType[];
 
   @ApiPropertyOptional({ example: '拥有全部权限', description: '角色描述' })

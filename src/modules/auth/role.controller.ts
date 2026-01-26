@@ -10,6 +10,7 @@ import {
   UsePipes,
   ValidationPipe,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -19,25 +20,26 @@ import {
   ApiBody,
   ApiQuery,
 } from '@nestjs/swagger';
-import { RoleService } from '../services/role.service';
+import { RoleService } from './role.service';
 import {
   CreateRoleDto,
   UpdateRoleDto,
   AssignResourcesDto,
   RoleIdDto,
-} from '../dto/role.dto';
-import { RoleDetailVo, RoleTreeVo } from '../vo/role.vo';
-import { ResourceTreeQueryDto } from '../../resource/dto/resource-tree-query.dto';
+} from './dto/auth.dto';
+import { RoleDetailVo, RoleWithMenuVo } from './vo/auth.vo';
+import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('角色管理')
-@Controller('roles')
+@Controller('/api/roles')
+@UseGuards(AuthGuard('jwt'))
 export class RoleController {
   constructor(private readonly roleService: RoleService) {}
 
-  @Post()
+  @Post('/create')
   @ApiOperation({ summary: '创建角色' })
   @ApiBody({ type: CreateRoleDto })
-  @ApiResponse({ status: 201, type: RoleDetailVo })
+  @ApiResponse({ status: 201, type: RoleWithMenuVo })
   @UsePipes(new ValidationPipe({ transform: true }))
   async create(@Body() dto: CreateRoleDto) {
     return this.roleService.create(dto);
@@ -47,7 +49,7 @@ export class RoleController {
   @ApiOperation({ summary: '更新角色' })
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateRoleDto })
-  @ApiResponse({ status: 200, type: RoleDetailVO })
+  @ApiResponse({ status: 200, type: RoleWithMenuVo })
   @UsePipes(new ValidationPipe({ transform: true }))
   async update(@Param() { id }: RoleIdDto, @Body() dto: UpdateRoleDto) {
     return this.roleService.update(id, dto);
@@ -89,7 +91,7 @@ export class RoleController {
   @ApiOperation({ summary: '获取角色的权限菜单树（用于前端渲染）' })
   @ApiParam({ name: 'id', type: String })
   @ApiQuery({ name: 'terminal', required: false, type: String })
-  @ApiResponse({ status: 200, type: [RoleTreeVo] })
+  @ApiResponse({ status: 200, type: [RoleWithMenuVo] })
   async getMenuTree(
     @Param() { id }: RoleIdDto,
     @Query('terminal') terminal?: string,

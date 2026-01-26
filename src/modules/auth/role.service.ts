@@ -9,16 +9,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { nanoid } from 'nanoid';
 import { getTimeInt } from '@app/utils';
-import { Role } from '../entities/role.entity';
-import { RoleResource } from '../entities/role-resource.entity';
-import { Resource } from '../../resource/entities/resource.entity';
+import { Role } from './entities/role.entity';
+import { RoleResource } from './entities/role-resource.entity';
+import { Resource } from '@app/modules/resource/entities/resource.entity';
 import {
   CreateRoleDto,
   UpdateRoleDto,
   AssignResourcesDto,
-} from '../dto/role.dto';
-import { RoleDetailVo } from '../vo/role-detail.vo';
-import { ResourceTreeVo } from '../../resource/vo/resource-tree.vo';
+} from './dto/auth.dto';
+import { RoleDetailVo } from './vo/auth.vo';
+import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
 
 @Injectable()
@@ -156,8 +156,10 @@ export class RoleService {
     if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
 
     // 查询该角色拥有的所有资源
-    const roleResources = await this.roleResourceRepo.find({ where: { roleId: id } });
-    const resourceIds = roleResources.map(rr => rr.resourceId);
+    const roleResources = await this.roleResourceRepo.find({
+      where: { roleId: id },
+    });
+    const resourceIds = roleResources.map((rr) => rr.resourceId);
 
     if (resourceIds.length === 0) return [];
 
@@ -180,7 +182,7 @@ export class RoleService {
 
   private async getResourceIdsByRole(roleId: string): Promise<string[]> {
     const list = await this.roleResourceRepo.find({ where: { roleId } });
-    return list.map(item => item.resourceId);
+    return list.map((item) => item.resourceId);
   }
 
   private buildTree(resources: Resource[]): ResourceTreeVo[] {
