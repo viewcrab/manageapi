@@ -11,7 +11,9 @@ import { Role } from '@app/modules/auth/entities/role.entity';
 import { UserRole } from '@app/modules/auth/entities/user-role.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 @Module({
-  imports: [TypeOrmModule.forFeature([User, RoleResource, Role, UserRole, Resource])],
+  imports: [
+    TypeOrmModule.forFeature([User, RoleResource, Role, UserRole, Resource]),
+  ],
   controllers: [RoleController],
   providers: [RoleService, UserService, JwtService, JwtStrategy],
 })

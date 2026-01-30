@@ -1,13 +1,9 @@
 // entities/role.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { nanoid } from 'nanoid';
 import { getTimeInt } from '@app/utils';
-
+import { User } from '@app/entities/user.entity';
 export type RoleType = 'ADMIN' | 'MORMAL';
 
 @Entity('role')
@@ -91,4 +87,9 @@ export class Role {
   })
   @Column({ length: 1, default: 'Y' })
   enabled: 'Y' | 'N' = 'Y';
+
+  // 👇 新增：仅用于查询的虚拟关系（不持久化）
+  @ManyToOne(() => User)
+  @JoinColumn({ name: 'create_user' }) // 显式指定外键列
+  createUserName: string;
 }

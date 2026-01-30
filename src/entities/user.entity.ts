@@ -51,4 +51,5 @@ export class User {
   // 👨‍👩‍👧 反向关系2：该用户申请/加入的家庭成员记录
   @OneToMany(() => FamilyMember, (member) => member.user)
   familyMemberships: FamilyMember[];
+
 }

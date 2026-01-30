@@ -12,6 +12,7 @@ import { getTimeInt } from '@app/utils';
 import { Role } from './entities/role.entity';
 import { RoleResource } from './entities/role-resource.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
+import { User } from '@app/entities/user.entity';
 import {
   CreateRoleDto,
   UpdateRoleDto,
@@ -216,7 +217,21 @@ export class RoleService {
 
     let qb = this.roleRepo
       .createQueryBuilder('r')
-      .orderBy('r.createTime', 'DESC');
+      .leftJoin(User, 'createUser', 'createUser.id = r.createUser')
+      .leftJoin(User, 'updateUser', 'updateUser.id = r.updateUser')
+      .addSelect('r.id', 'id')
+      .addSelect('r.role_name', 'roleName')
+      .addSelect('r.system', 'system')
+      .addSelect('r.role_type', 'roleType')
+      .addSelect('r.description', 'description')
+      .addSelect('r.create_time', 'createTime')
+      .addSelect('r.create_user', 'createUser')
+      .addSelect('r.update_time', 'updateTime')
+      .addSelect('r.update_user', 'updateUser')
+      .addSelect('r.enabled', 'enabled')
+      .addSelect('createUser.name', 'createUserName')
+      .addSelect('createUser.name', 'updateUserName')
+      .where('r.enabled = :enabled', { enabled: 'Y' });
 
     if (roleName) {
       qb = qb.andWhere('r.roleName LIKE :roleName', {
@@ -228,21 +243,21 @@ export class RoleService {
       qb = qb.andWhere('r.system = :system', { system });
     }
 
-    const total = await qb.getCount();
+    const total = await qb.orderBy('r.createTime', 'DESC').getCount();
 
     const roles = await qb
-      .skip(skip)
-      .take(pageSize) // 👈 这里用 pageSize
-      .getMany();
+      .orderBy('r.createTime', 'DESC')
+      .offset(skip)   // 跳过 0 条（第 1 页）
+      .limit(pageSize)   // 取 10 条👈 这里用 pageSize
+      .getRawMany();
 
-    const data = plainToInstance(RoleListVo, roles);
+    const list = plainToInstance(RoleListVo, roles);
 
     return {
-      data,
+      list,
       total,
       page,
       pageSize, // 👈 返回 pageSize
-      hasNextPage: page * pageSize < total,
     };
   }
 }

@@ -1,37 +1,22 @@
 import { Type } from 'class-transformer';
-import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class PaginatedVo<T> {
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  pageSize: number;
+
+  @ApiProperty({ example: 100 })
+  total: number;
+
   @ApiProperty({
     description: '当前页数据列表',
     // 动态引用泛型 T 的 Schema（关键！）
     isArray: true,
     example: [],
   })
-  @Type(() => Object) // 占位，实际类型由工厂函数决定
-  data: T[];
-
-  @ApiProperty({
-    example: 100,
-    description: '总记录数',
-  })
-  total: number;
-
-  @ApiProperty({
-    example: 1,
-    description: '当前页码',
-  })
-  page: number;
-
-  @ApiProperty({
-    example: 10,
-    description: '每页条数（页面大小）',
-  })
-  pageSize: number;
-
-  @ApiProperty({
-    example: false,
-    description: '是否有下一页',
-  })
-  hasNextPage: boolean;
+  @Type(() => Object) // 泛型无法直接反射，需在使用处指定
+  list: T[];
 }

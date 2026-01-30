@@ -16,7 +16,7 @@ export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
 
 export enum RoleTypeEnum {
   ADMIN = 'ADMIN',
-  MOBILE = 'MOBILE',
+  NORMAL = 'NORMAL',
 }
 export class CreateRoleDto {
   @ApiProperty({ example: '系统管理员', description: '角色名称' })

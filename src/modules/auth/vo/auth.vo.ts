@@ -2,6 +2,7 @@
 import { Exclude, Expose, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
+import { User } from '@app/entities/user.entity';
 
 @Exclude()
 export class RoleDetailVo {
@@ -55,19 +56,6 @@ export class RoleDetailVo {
 }
 
 @Exclude()
-export class RoleWithMenuVo {
-  @Expose()
-  @ApiProperty({ type: () => RoleDetailVo })
-  @Type(() => RoleDetailVo)
-  role: RoleDetailVo;
-
-  @Expose()
-  @ApiProperty({ type: () => [ResourceTreeVo] })
-  @Type(() => ResourceTreeVo)
-  menuTree: ResourceTreeVo[];
-}
-
-@Exclude()
 export class RoleListVo {
   @Expose()
   @ApiProperty({ example: 'role_admin' })
@@ -94,10 +82,35 @@ export class RoleListVo {
   enabled: 'Y' | 'N';
 
   @Expose()
+  @ApiProperty({ example: 'afdjfds' })
+  createUser: 'Y' | 'N';
+
+  @Expose()
   @ApiProperty({ example: 171451751 })
   createTime: number;
 
   @Expose()
   @ApiProperty({ example: 1 })
   sort: number;
+
+  @Expose()
+  @ApiProperty({ example: '小哥' })
+  createUserName: User;
+
+  @Expose()
+  @ApiProperty({ example: '小妹' })
+  updateUserName: User;
 }
+@Exclude()
+export class RoleWithMenuVo {
+  @Expose()
+  @ApiProperty({ type: () => RoleDetailVo })
+  @Type(() => RoleDetailVo)
+  role: RoleDetailVo;
+
+  @Expose()
+  @ApiProperty({ type: () => [ResourceTreeVo] })
+  @Type(() => ResourceTreeVo)
+  menuTree: ResourceTreeVo[];
+}
+

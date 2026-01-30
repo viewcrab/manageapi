@@ -20,6 +20,7 @@ import {
   ApiParam,
   ApiBody,
   ApiQuery,
+  getSchemaPath
 } from '@nestjs/swagger';
 import { RoleService } from './role.service';
 import {
@@ -84,12 +85,12 @@ export class RoleController {
     return { success: true };
   }
 
-  @Get(':id')
+  @Get('/msg')
   @ApiOperation({ summary: '获取角色详情（含已授权资源ID列表）' })
-  @ApiParam({ name: 'id', type: String })
+  @ApiQuery({ name: 'id', required: true, type: String })
   @ApiResponse({ status: 200, type: RoleDetailVo })
-  async findOne(@Param() { id }: RoleIdDto) {
-    return this.roleService.findOne(id);
+  async findOne(@Query() query: RoleIdDto) {
+    return this.roleService.findOne(query.id);
   }
 
   @Get(':id/menu-tree')
@@ -104,16 +105,28 @@ export class RoleController {
     return this.roleService.getMenuTree(id, terminal);
   }
 
-  @Get()
+  @Get('/query')
   @ApiOperation({ summary: '获取角色列表（支持按名称模糊搜索）' })
   @ApiQuery({ name: 'roleName', required: false, type: String })
   @ApiQuery({ name: 'system', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10 })
   @ApiResponse({
     status: 200,
     description: '返回分页角色列表',
-    type: PaginatedVo(RoleListVo),
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(PaginatedVo) },
+        {
+          properties: {
+            list: {
+              type: 'array',
+              items: { $ref: getSchemaPath(RoleListVo) },
+            },
+          },
+        },
+      ],
+    },
   })
   async findAll(@Query() query: RoleListQueryDto) {
     return this.roleService.findAll(query);
