@@ -7,11 +7,15 @@ import {
   Body,
   UsePipes,
   ValidationPipe,
+  Query,
+  Put,
+  Delete,
+  Param,
 } from '@nestjs/common';
 import { QuickCodeService } from './quickCode.service';
 import { AuthGuard } from '@nestjs/passport';
-import { QuickCodeGroup } from 'src/entities/quickCode.entity';
-import { CreateQuickCodeGroupDto } from './quickCode.dto';
+import { QuickCodeGroup } from '@app/modules/quickCode/quickCode.entity';
+import { CreateQuickCodeGroupDto, QueryQuickCodeGroupDto } from './quickCode.dto';
 @Controller('/api/quickCode')
 export class QuickCodeController {
   constructor(private readonly quickCodeService: QuickCodeService) {}
@@ -27,27 +31,29 @@ export class QuickCodeController {
     };
   }
 
-  // @UseGuards(AuthGuard('jwt'))
-  // @Post('/create')
-  // @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  // async create(@Body() data: CreateCategoryDto) {
-  //   return {
-  //     code: 0,
-  //     data: await this.quickCodeService.create(data as Category), //this.jwtService.sign(res) process.env.JWT_SECRET,
-  //     msg: '成功',
-  //     timestamp: new Date().getTime(),
-  //   };
-  // }
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/group/list')
+  async getGroupList(@Query() query: QueryQuickCodeGroupDto) {
+    return this.quickCodeService.findGroupList(query);
+  }
 
   @UseGuards(AuthGuard('jwt'))
   @Post('/group/create')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async groupCreate(@Body() data: CreateQuickCodeGroupDto) {
-    return {
-      code: 0,
-      data: await this.quickCodeService.createGroup(data as QuickCodeGroup), //this.jwtService.sign(res) process.env.JWT_SECRET,
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.quickCodeService.createGroup(data as QuickCodeGroup)
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Put('/group/:id')
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async groupUpdate(@Param('id') id: number, @Body() data: Partial<QuickCodeGroup>) {
+    return await this.quickCodeService.updateGroup(id, data);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Delete('/group/:id')
+  async groupDelete(@Param('id') id: number) {
+    return await this.quickCodeService.deleteGroup(id);
   }
 }

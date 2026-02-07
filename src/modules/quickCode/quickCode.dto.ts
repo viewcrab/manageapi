@@ -79,3 +79,22 @@ export class CategoryTreeItem {
   desc?: string;
   children?: CategoryTreeItem[];
 }
+
+// 查询快码组列表 DTO
+export class QueryQuickCodeGroupDto {
+  @IsOptional()
+  @IsString()
+  groupLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  groupValue?: string;
+
+  @IsOptional()
+  @IsInt()
+  page?: number = 1;
+
+  @IsOptional()
+  @IsInt()
+  pageSize?: number = 10;
+}

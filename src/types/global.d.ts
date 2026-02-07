@@ -15,3 +15,12 @@ declare global {
     }
   }
 }
+
+// 请求上下文类型
+type ReqContext = Request & {
+  user: {
+    userId: string;
+    userCode: string;
+    mobile: string;
+  };
+};

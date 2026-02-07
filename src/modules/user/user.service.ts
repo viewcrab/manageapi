@@ -1,9 +1,13 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Repository, Like } from 'typeorm';
 import { User } from '@app/entities/user.entity';
 import { JwtService } from '@nestjs/jwt';
 import { getTimeInt } from '@app/utils';
+import { CreateUserDto, UpdateUserDto, QueryUserDto } from './user.dto';
+import { decryptWithPrivateKey, encryptWithPublicKey } from '@app/utils/rsa.utils';
+import { privateKey, publicKey } from '@app/config/rsaKey';
+
 @Injectable()
 export class UserService {
   constructor(
@@ -11,8 +15,155 @@ export class UserService {
     private userRepository: Repository<User>,
     private jwtService: JwtService,
     private dataSource: DataSource,
-    // 👈 注入
   ) { }
+
+  // 创建用户
+  async create(dto: CreateUserDto, operatorId?: string): Promise<User> {
+    // 检查用户账号是否已存在
+    const existingUser = await this.userRepository.findOneBy({ userCode: dto.userCode });
+    if (existingUser) {
+      throw new BadRequestException('用户账号已存在');
+    }
+
+    // 检查手机号是否已存在
+    const existingMobile = await this.userRepository.findOneBy({ mobile: dto.mobile });
+    if (existingMobile) {
+      throw new BadRequestException('手机号已存在');
+    }
+
+    // 解密密码
+    let decryptedPwd = dto.pwd;
+    if (dto.pwd) {
+      try {
+        decryptedPwd = decryptWithPrivateKey(dto.pwd, privateKey);
+      } catch (error) {
+        throw new BadRequestException('密码解密失败');
+      }
+    }
+
+    const user = this.userRepository.create({
+      ...dto,
+      pwd: decryptedPwd,
+      enabled: dto.enabled || 'Y',
+      createTime: getTimeInt(),
+      updateTime: getTimeInt(),
+    });
+
+    return this.userRepository.save(user);
+  }
+
+  // 更新用户
+  async update(dto: UpdateUserDto, operatorId?: string): Promise<User> {
+    const user = await this.userRepository.findOneBy({ id: dto.id });
+    if (!user) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    // 如果修改了手机号，检查是否与其他用户冲突
+    if (dto.mobile && dto.mobile !== user.mobile) {
+      const existingMobile = await this.userRepository.findOneBy({ mobile: dto.mobile });
+      if (existingMobile && existingMobile.id !== dto.id) {
+        throw new BadRequestException('手机号已被其他用户使用');
+      }
+    }
+
+    // 如果有密码，进行解密
+    let decryptedPwd = dto.pwd;
+    if (dto.pwd) {
+      try {
+        decryptedPwd = decryptWithPrivateKey(dto.pwd, privateKey);
+      } catch (error) {
+        throw new BadRequestException('密码解密失败');
+      }
+    }
+
+    Object.assign(user, {
+      ...dto,
+      pwd: decryptedPwd || user.pwd,
+      updateTime: getTimeInt(),
+    });
+
+    return this.userRepository.save(user);
+  }
+
+  // 删除用户（软删除）
+  async remove(id: string, operatorId?: string): Promise<void> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    user.enabled = 'N';
+    user.updateTime = getTimeInt();
+    await this.userRepository.save(user);
+  }
+
+  // 获取用户列表（支持分页和搜索）
+  async findAll(query: QueryUserDto) {
+    const {
+      userCode,
+      name,
+      mobile,
+      system,
+      page = 1,
+      pageSize = 10,
+    } = query;
+
+    const qb = this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.pwd')  // 显式选择密码字段
+      .where('user.enabled = :enabled', { enabled: 'Y' });
+
+    // 按用户账号模糊搜索
+    if (userCode) {
+      qb.andWhere('user.userCode LIKE :userCode', {
+        userCode: `%${userCode}%`,
+      });
+    }
+
+    // 按姓名模糊搜索
+    if (name) {
+      qb.andWhere('user.name LIKE :name', {
+        name: `%${name}%`,
+      });
+    }
+
+    // 按手机号模糊搜索
+    if (mobile) {
+      qb.andWhere('user.mobile LIKE :mobile', {
+        mobile: `%${mobile}%`,
+      });
+    }
+
+    const [items, total] = await qb
+      .orderBy('user.createTime', 'DESC')
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    // 将密码用公钥加密后返回
+    const encryptedItems = items.map(user => ({
+      ...user,
+      pwd: user.pwd ? encryptWithPublicKey(user.pwd, publicKey) : '',
+    }));
+
+    return {
+      list: encryptedItems,
+      total,
+      page,
+      pageSize,
+      code: 200,
+    };
+  }
+
+  // 获取用户详情
+  async findOne(id: string): Promise<User> {
+    const user = await this.userRepository.findOneBy({ id, enabled: 'Y' });
+    if (!user) {
+      throw new NotFoundException('用户不存在');
+    }
+    return user;
+  }
 
   getUserList(): string {
     return 'userList';
@@ -90,12 +241,15 @@ export class UserService {
     }
     return null;
   }
+
   findUserMobile(mobile: string): Promise<User | null> {
     return this.userRepository.findOneBy({ mobile });
   }
+
   findUserPwd(userCode: string, pwd: string): Promise<User | null> {
     return this.userRepository.findOneBy({ userCode, pwd });
   }
+
   async register(params: UserRegisterParams): Promise<User | null | string> {
     const [userCodeRes, mobileUser] = await Promise.all([
       this.userRepository.findOneBy({

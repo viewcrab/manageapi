@@ -14,7 +14,7 @@ export class User {
   @Column({ type: 'char', length: 16 })
   mobile: string;
 
-  @Column({ name: 'pwd', select: true }) // 查询时不返回密码
+  @Column({ name: 'pwd', select: false }) // 查询时不返回密码
   pwd: string;
 
   @Column({ name: 'enabled', select: true }) // 是否可用

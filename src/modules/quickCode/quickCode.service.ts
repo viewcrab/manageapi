@@ -5,8 +5,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, Not } from 'typeorm';
-import { QuickCodeGroup, QuickCode } from 'src/entities/quickCode.entity';
+import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.entity';
 import { getTimeInt } from '../../utils/index';
+import { QueryQuickCodeGroupDto } from './quickCode.dto';
 
 @Injectable()
 export class QuickCodeService {
@@ -32,6 +33,66 @@ export class QuickCodeService {
     });
     return await this.quickCodeGroupRepository.save(QuickCode);
   }
+
+  // 分页查询快码组列表
+  async findGroupList(query: QueryQuickCodeGroupDto) {
+    const { groupLabel, groupValue, page = 1, pageSize = 10 } = query;
+
+    const qb = this.quickCodeGroupRepository
+      .createQueryBuilder('group')
+      .orderBy('group.createTime', 'DESC');
+
+    if (groupLabel) {
+      qb.andWhere('group.groupLabel LIKE :groupLabel', {
+        groupLabel: `%${groupLabel}%`,
+      });
+    }
+
+    if (groupValue) {
+      qb.andWhere('group.groupValue LIKE :groupValue', {
+        groupValue: `%${groupValue}%`,
+      });
+    }
+
+    const [items, total] = await qb
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    return {
+      data: items,
+      total,
+      page,
+      pageSize,
+      code: 200,
+    };
+  }
+
+  // 更新快码组
+  async updateGroup(id: number, dto: Partial<QuickCodeGroup>) {
+    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    if (!group) {
+      throw new NotFoundException('快码组不存在');
+    }
+
+    Object.assign(group, {
+      ...dto,
+      updateTime: getTimeInt(),
+    });
+
+    return await this.quickCodeGroupRepository.save(group);
+  }
+
+  // 删除快码组
+  async deleteGroup(id: number) {
+    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    if (!group) {
+      throw new NotFoundException('快码组不存在');
+    }
+
+    await this.quickCodeGroupRepository.delete(id);
+  }
+
   // 查找所有 按钮id排序
   async findAll(): Promise<QuickCode[]> {
     return this.quickCodeRepository.find({
