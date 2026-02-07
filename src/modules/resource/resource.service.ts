@@ -7,7 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Resource } from './entities/resource.entity';
-import { CreateResourceDto, UpdateResourceDto, ResourceTreeVo, ResourceTreeQueryDto } from './dto/resource.dto';
+import { CreateResourceDto, UpdateResourceDto, ResourceTreeVo, ResourceTreeQueryDto, ResourceElemntQueryDto } from './dto/resource.dto';
 import { plainToInstance } from 'class-transformer';
 @Injectable()
 export class ResourceService {
@@ -168,6 +168,54 @@ export class ResourceService {
     return this.buildTree(filtered);
   }
 
+  async getTreeMenu(query: ResourceTreeQueryDto): Promise<ResourceTreeVo[]> {
+    const { system, terminal } = query;
+    if (!system) {
+      throw new NotFoundException(`资源 不存在`);
+    }
+    // 1. 查询所有符合条件的资源（未删除）
+    const qb = this.resourceRepository
+      .createQueryBuilder('r')
+      .where('r.system = :system', { system })
+      .andWhere('r.type IN (:...types)', { types: ['MENU', 'PAGE'] }) // 关键修改点
+      .orderBy('r.sort', 'ASC');
+
+    // 如果启用了软删除，自动排除 deletedAt 不为 null 的记录（TypeORM 默认行为）
+    // 若手动控制，可加：.andWhere('r.deletedAt IS NULL')
+
+    if (terminal) {
+      // 注意：resourceType 是 simple-array，存储为 "WEB,APP"
+      // 使用 PostgreSQL 可用 &&，MySQL 需用 FIND_IN_SET 或 JSON
+      // 这里用通用方式：加载后内存过滤（数据量不大时安全）
+      // 或改用 raw query（见下方优化建议）
+    }
+
+    const resources = await qb.getMany();
+
+    // 2. 如果有 terminal 过滤，在内存中过滤（避免数据库兼容问题）
+    const filtered = terminal
+      ? resources.filter((r) => (r.resourceType as string[]).includes(terminal))
+      : resources;
+
+    // 3. 构建树
+    return this.buildTree(filtered);
+  }
+
+  async getResoureChildren(query: ResourceElemntQueryDto ): Promise<Resource[]> {
+    const { system, pid } = query;
+    if (!system) {
+      throw new NotFoundException(`资源 不存在`);
+    }
+    // 1. 查询所有符合条件的资源（未删除）
+    const qb = this.resourceRepository
+      .createQueryBuilder('r')
+      .where('r.system = :system', { system })
+      .andWhere('r.pid = :pid', { pid }) 
+      .orderBy('r.sort', 'ASC');
+    const resources = await qb.getMany();
+    return resources;
+  }
+
   private buildTree(resources: Resource[]): ResourceTreeVo[] {
     const map = new Map<string, ResourceTreeVo>();
     const roots: ResourceTreeVo[] = [];
@@ -193,4 +241,5 @@ export class ResourceService {
 
     return roots;
   }
+  
 }

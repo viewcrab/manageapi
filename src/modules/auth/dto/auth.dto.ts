@@ -111,3 +111,32 @@ export class RoleListQueryDto {
   @IsOptional()
   pageSize: number = 10; // 👈 变量名改为 pageSize
 }
+
+
+export class UpdateRoleResoureDto {
+  @ApiPropertyOptional({
+    example: 'res_user_delete_btn',
+    description: '资源唯一标识（不传则自动生成 UUID）',
+  })
+  @IsString()
+  roleId: string;
+
+  @ApiProperty({
+    isArray: true,
+    example: ['oprsZkzJ7GSx_Dpk'],
+    description: '菜单权限',
+  })
+  @IsArray()
+  @IsOptional()
+  resourceIds: string[];
+
+
+  @ApiProperty({
+    isArray: true,
+    example: ['oprsZkzJ7GSx_Dpk'],
+    description: '按装权限',
+    })
+  @IsArray()
+  @IsOptional()
+  elementIds: string[];
+}

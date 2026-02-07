@@ -228,3 +228,20 @@ export class ResourceTreeVo {
   @Type(() => ResourceTreeVo)
   children: ResourceTreeVo[];
 }
+
+
+export class ResourceElemntQueryDto {
+  @ApiProperty({
+    example: 'ADMIN',
+    description: '所属系统（必填）',
+  })
+  @IsString()
+  system: string;
+
+  @ApiProperty({
+    example: 'ADMIN',
+    description: '父id',
+  })
+  @IsString()
+  pid: string;
+}

@@ -114,3 +114,44 @@ export class RoleWithMenuVo {
   menuTree: ResourceTreeVo[];
 }
 
+
+/**
+ * 角色资源授权视图对象（对外返回）
+ */
+@Exclude()
+export class RoleResourceVo {
+  @ApiProperty({
+    example: 'role_admin',
+    description: '角色ID',
+  })
+  roleId: string;
+
+  @ApiProperty({
+    isArray: true,
+    example: ['menu_user_list', 'menu_role_manage'],
+    description: '授权的菜单资源ID列表',
+  })
+  resourceIds: string[];
+
+  @ApiProperty({
+    isArray: true,
+    example: ['btn_add', 'btn_delete'],
+    description: '授权的元素（按钮/操作）ID列表',
+  })
+  elementIds: string[];
+
+  @ApiProperty({
+    example: '12121245',
+    description: '时间戳',
+  })
+  createTime: string; // 转换为可读时间字符串
+
+  @ApiProperty({
+    example: 'admin_user_123',
+    description: '授权人用户ID',
+    required: false,
+  })
+  createUser?: string;
+}
+
+

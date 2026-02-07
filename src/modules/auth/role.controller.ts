@@ -28,9 +28,10 @@ import {
   UpdateRoleDto,
   AssignResourcesDto,
   RoleIdDto,
-  RoleListQueryDto
+  RoleListQueryDto,
+  UpdateRoleResoureDto
 } from './dto/auth.dto';
-import { RoleDetailVo, RoleWithMenuVo, RoleListVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleWithMenuVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request as RequestReq } from 'express';
 import { PaginatedVo } from '@app/common/vo/paginated.vo';
@@ -130,5 +131,24 @@ export class RoleController {
   })
   async findAll(@Query() query: RoleListQueryDto) {
     return this.roleService.findAll(query);
+  } 
+
+  @Get('/resource')
+  @ApiOperation({ summary: '获取角色' })
+  @ApiQuery({ name: 'roleId', required: true, type: String })
+  @ApiResponse({ status: 200, type: [RoleWithMenuVo] })
+  async findRoleResource(@Query() query: {roleId: string}) {
+    return this.roleService.findByRoleId(query.roleId);
   }
+
+  @Post('/resource/update')
+  @ApiOperation({ summary: '更新角权权限' })
+  @ApiBody({ type: UpdateRoleResoureDto })
+  @ApiResponse({ status: 201, type: UpdateRoleResoureDto })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async updateResoure(@Body() dto: UpdateRoleResoureDto, @Req() req: RequestReq) {
+     return this.roleService.upsertByRoleId(dto);
+  }
+
 }
+

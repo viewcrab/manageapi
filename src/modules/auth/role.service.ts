@@ -18,9 +18,10 @@ import {
   UpdateRoleDto,
   AssignResourcesDto,
   RoleListQueryDto,
+  UpdateRoleResoureDto
   
 } from './dto/auth.dto';
-import { RoleDetailVo, RoleListVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
 
@@ -159,10 +160,10 @@ export class RoleService {
     if (!role) throw new NotFoundException(`角色  $ {id} 不存在`);
 
     // 查询该角色拥有的所有资源
-    const roleResources = await this.roleResourceRepo.find({
-      where: { roleId: id },
-    });
-    const resourceIds = roleResources.map((rr) => rr.resourceId);
+    const roleResources = await this.roleResourceRepo.findOneBy({ roleId: id });
+    if (!roleResources) throw new NotFoundException(`角色  $ {id} 不存在`);
+
+    const resourceIds = [...roleResources.resourceIds, ...roleResources.elementIds]
 
     if (resourceIds.length === 0) return [];
 
@@ -182,10 +183,8 @@ export class RoleService {
   }
 
   // --- 工具方法 ---
-
-  private async getResourceIdsByRole(roleId: string): Promise<string[]> {
-    const list = await this.roleResourceRepo.find({ where: { roleId } });
-    return list.map((item) => item.resourceId);
+  private async getResourceIdsByRole(roleId: string): Promise<RoleResource | null> {
+    return await this.roleResourceRepo.findOneBy({ roleId });
   }
 
   private buildTree(resources: Resource[]): ResourceTreeVo[] {
@@ -231,11 +230,10 @@ export class RoleService {
       .addSelect('r.enabled', 'enabled')
       .addSelect('createUser.name', 'createUserName')
       .addSelect('createUser.name', 'updateUserName')
-      .where('r.enabled = :enabled', { enabled: 'Y' });
-
+      .where('r.enabled = :enabled', { enabled: 'Y' })
     if (roleName) {
-      qb = qb.andWhere('r.roleName LIKE :roleName', {
-        roleName: `% $ {roleName}%`,
+      qb = qb.andWhere('r.role_name LIKE :roleName', {
+        roleName: `%${roleName}%`,
       });
     }
 
@@ -260,4 +258,31 @@ export class RoleService {
       pageSize, // 👈 返回 pageSize
     };
   }
+
+  // 根据 roleId 查找授权信息
+  async findByRoleId(roleId: string): Promise<RoleResource | null> {
+    return this.roleResourceRepo.findOne({ where: { roleId } });
+  }
+
+  // 更新或创建角色资源授权
+  async upsertByRoleId(val: UpdateRoleResoureDto): Promise<RoleResource> {
+    const existing = await this.findByRoleId(val.roleId);
+
+    if (existing) {
+      // 更新
+      existing.resourceIds = val.resourceIds;
+      existing.elementIds = val.elementIds;
+      return this.roleResourceRepo.save(existing);
+    } else {
+      // 创建
+      const newRecord = this.roleResourceRepo.create({
+        roleId: val.roleId,
+        resourceIds: val.resourceIds,
+        elementIds: val.elementIds,
+      });
+      return this.roleResourceRepo.save(newRecord);
+    }
+  }
+
+  
 }

@@ -30,6 +30,7 @@ import {
   MoveResourceDto,
   ResourceTreeVo,
   ResourceTreeQueryDto,
+  ResourceElemntQueryDto
 } from './dto/resource.dto';
 import { Resource } from './entities/resource.entity';
 import { AuthGuard } from '@nestjs/passport';
@@ -122,4 +123,36 @@ export class ResourceController {
   ): Promise<ResourceTreeVo[]> {
     return this.resourceService.getTree(query);
   }
+
+  @Get('/tree/menu')
+  @ApiOperation({ summary: '获取资源树形结构' })
+  @ApiQuery({ name: 'system', required: true, type: String })
+  @ApiQuery({ name: 'terminal', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: '返回嵌套树形结构',
+    type: [ResourceTreeVo],
+  })
+  async getTreeMenu(
+    @Query() query: ResourceTreeQueryDto,
+  ): Promise<ResourceTreeVo[]> {
+    return this.resourceService.getTreeMenu(query);
+  }
+
+  @Get('/children')
+  @ApiOperation({ summary: '获取资源树形结构' })
+  @ApiQuery({ name: 'system', required: true, type: String })
+  @ApiQuery({ name: 'terminal', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: '返回嵌套树形结构',
+    type: [Resource],
+  })
+  async getResoureChildren(
+    @Query() query: ResourceElemntQueryDto,
+  ): Promise<Resource[]> {
+    return this.resourceService.getResoureChildren(query);
+  }
 }
+
+

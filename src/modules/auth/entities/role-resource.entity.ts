@@ -16,12 +16,28 @@ export class RoleResource {
   id: string = nanoid(16);
 
   @ApiProperty({ example: 'role_admin', description: '角色ID' })
+  @PrimaryColumn()
   @Column({ length: 16, name: 'role_id' })
   roleId: string;
 
   @ApiProperty({ example: 'res_user_list', description: '资源ID' })
   @Column({ length: 16, name: 'resource_id' })
-  resourceId: string;
+
+  @ApiProperty({
+    isArray: true,
+    example: ['PC', 'APP'],
+    description: '菜单id',
+  })
+  @Column({ type: 'simple-array', name: 'resource_ids' })
+  resourceIds: string[];
+
+  @ApiProperty({
+    isArray: true,
+    example: ['PC', 'APP'],
+    description: '元素id',
+  })
+  @Column({ type: 'simple-array', name: 'element_ids' })
+  elementIds: string[];
 
   @ApiProperty({
     example: 171451751,
