@@ -32,7 +32,7 @@ export class QuickCode {
   @Column({ type: 'int', nullable: true })
   pid: number | null; // 父级 ID，根节点为 null
 
-  @Column({ length: 100 })
+  @Column({ length: 100, name: 'group_code' })
   groupCode: string;
 
   @Column({ length: 100 })

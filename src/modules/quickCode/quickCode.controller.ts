@@ -14,8 +14,8 @@ import {
 } from '@nestjs/common';
 import { QuickCodeService } from './quickCode.service';
 import { AuthGuard } from '@nestjs/passport';
-import { QuickCodeGroup } from '@app/modules/quickCode/quickCode.entity';
-import { CreateQuickCodeGroupDto, QueryQuickCodeGroupDto } from './quickCode.dto';
+import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.entity';
+import { CreateQuickCodeGroupDto, QueryQuickCodeGroupDto, CreateQuickCodeDto } from './quickCode.dto';
 @Controller('/api/quickCode')
 export class QuickCodeController {
   constructor(private readonly quickCodeService: QuickCodeService) {}
@@ -32,7 +32,7 @@ export class QuickCodeController {
   }
 
   @UseGuards(AuthGuard('jwt'))
-  @Get('/group/list')
+  @Get('/group/query')
   async getGroupList(@Query() query: QueryQuickCodeGroupDto) {
     return this.quickCodeService.findGroupList(query);
   }
@@ -55,5 +55,41 @@ export class QuickCodeController {
   @Delete('/group/:id')
   async groupDelete(@Param('id') id: number) {
     return await this.quickCodeService.deleteGroup(id);
+  }
+
+  // ==================== 快码接口 ====================
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/query')
+  async getQuickCodeList(@Query('groupValue') groupValue: string) {
+    return await this.quickCodeService.findByGroupValue(groupValue);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/create')
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async create(@Body() data: CreateQuickCodeDto) {
+    return await this.quickCodeService.create(data as QuickCode);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/update')
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async updateByPost(@Body() data: Partial<QuickCode> & { id: number }) {
+    const { id, ...updateData } = data;
+    return await this.quickCodeService.update(id, updateData);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Put('/:id')
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async update(@Param('id') id: number, @Body() data: Partial<QuickCode>) {
+    return await this.quickCodeService.update(id, data);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Delete('/:id')
+  async delete(@Param('id') id: number) {
+    return await this.quickCodeService.deleteQuickCode(id);
   }
 }

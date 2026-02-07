@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { QuickCodeService } from './quickCode.service';
-import { QuickCodeController } from './quickCodecontroller';
+import { QuickCodeController } from './quickCode.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.entity';
 @Module({

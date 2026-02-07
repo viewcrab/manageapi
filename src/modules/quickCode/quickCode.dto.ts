@@ -13,6 +13,12 @@ export class CreateQuickCodeDto {
   @Min(1)
   pid?: number; // 现在是 number
 
+
+  @IsString()
+  @IsNotEmpty({ message: '快码组码不能为空' })
+  @MaxLength(100, { message: '快码组码长度不能大于100' })
+  groupCode: string;
+
   @IsString()
   @IsNotEmpty({ message: '分类名称不能为空' })
   @MaxLength(100, { message: '分类名称文本长度不能大于100' })

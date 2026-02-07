@@ -60,11 +60,10 @@ export class QuickCodeService {
       .getManyAndCount();
 
     return {
-      data: items,
+      list: items,
       total,
       page,
-      pageSize,
-      code: 200,
+      pageSize
     };
   }
 
@@ -90,7 +89,34 @@ export class QuickCodeService {
       throw new NotFoundException('快码组不存在');
     }
 
+    // 检查快码组下是否有快码
+    const quickCodeCount = await this.quickCodeRepository.count({
+      where: { groupCode: group.groupValue },
+    });
+
+    if (quickCodeCount > 0) {
+      throw new BadRequestException(`该快码组下存在 ${quickCodeCount} 个快码，请先删除快码后再删除快码组`);
+    }
+
     await this.quickCodeGroupRepository.delete(id);
+  }
+
+  // 根据 groupValue 查询快码列表
+  async findByGroupValue(groupValue: string) {
+    return this.quickCodeRepository.find({
+      where: { groupCode: groupValue },
+      order: { id: 'ASC' },
+    });
+  }
+
+  // 删除快码
+  async deleteQuickCode(id: number) {
+    const quickCode = await this.quickCodeRepository.findOneBy({ id });
+    if (!quickCode) {
+      throw new NotFoundException('快码不存在');
+    }
+
+    await this.quickCodeRepository.delete(id);
   }
 
   // 查找所有 按钮id排序
