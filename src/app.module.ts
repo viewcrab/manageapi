@@ -14,11 +14,17 @@ import { FamilyModule } from '@modules/family/family.module';
 import { BillingModule } from '@modules/billing/billing.module';
 import { ResourceModule } from '@modules/resource/resource.module';
 import { AuthModule } from '@modules/auth/auth.module';
+import { CacheModule } from '@nestjs/cache-manager';
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }), // 全局可用
+    CacheModule.register({
+      isGlobal: true,
+      max: 100, // 最多缓存100条
+      ttl: 3600 * 1000, // 默认缓存1小时（毫秒）
+    }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

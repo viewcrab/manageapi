@@ -26,6 +26,7 @@ import { UserRole } from './entities/user-role.entity';
 import { RoleDetailVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
+import { PermissionCacheService } from './permission-cache.service';
 
 @Injectable()
 export class RoleService {
@@ -39,6 +40,7 @@ export class RoleService {
     @InjectRepository(UserRole)
     private userRoleRepo: Repository<UserRole>,
     private dataSource: DataSource,
+    private permissionCacheService: PermissionCacheService,
   ) { }
 
   // 创建角色
@@ -272,11 +274,12 @@ export class RoleService {
   async upsertByRoleId(val: UpdateRoleResoureDto): Promise<RoleResource> {
     const existing = await this.findByRoleId(val.roleId);
 
+    let result: RoleResource;
     if (existing) {
       // 更新
       existing.resourceIds = val.resourceIds;
       existing.elementIds = val.elementIds;
-      return this.roleResourceRepo.save(existing);
+      result = await this.roleResourceRepo.save(existing);
     } else {
       // 创建
       const newRecord = this.roleResourceRepo.create({
@@ -284,8 +287,13 @@ export class RoleService {
         resourceIds: val.resourceIds,
         elementIds: val.elementIds,
       });
-      return this.roleResourceRepo.save(newRecord);
+      result = await this.roleResourceRepo.save(newRecord);
     }
+
+    // 清除该角色下所有用户的权限缓存
+    await this.permissionCacheService.clearPermissionsByRoleId(val.roleId);
+
+    return result;
   }
 
   // 批量添加用户到角色
@@ -321,6 +329,11 @@ export class RoleService {
     });
 
     await this.userRoleRepo.save(userRoles);
+
+    // 清除新添加用户的权限缓存
+    for (const userId of newUserIds) {
+      await this.permissionCacheService.clearUserPermissions(userId);
+    }
 
     return { success: true, message: `成功添加 ${newUserIds.length} 个用户到角色` };
   }
@@ -405,6 +418,9 @@ export class RoleService {
     if (result.affected === 0) {
       return { success: false, message: '该用户未绑定此角色' };
     }
+
+    // 清除该用户的权限缓存
+    await this.permissionCacheService.clearUserPermissions(userId);
 
     return { success: true, message: '移除成功' };
   }

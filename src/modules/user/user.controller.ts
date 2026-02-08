@@ -27,6 +27,7 @@ import {
 } from './user.dto';
 import { privateKey } from '@app/config/rsaKey';
 import { JwtService } from '@nestjs/jwt';
+import { PermissionCacheService } from '../auth/permission-cache.service';
 
 @ApiTags('用户管理')
 @Controller('/api/user')
@@ -34,6 +35,7 @@ export class UserController {
   constructor(
     private readonly userService: UserService,
     private jwtService: JwtService,
+    private permissionCacheService: PermissionCacheService,
   ) {}
 
   @Post('/create')
@@ -169,6 +171,51 @@ export class UserController {
   ): Promise<LoginBackDto | undefined | null> {
     const pwd = decryptWithPrivateKey(data.pwd, privateKey);
     const res = await this.userService.loginPC(data.userCode, pwd);
+    
+    // 登录成功后，缓存用户权限
+    if (res && res.token) {
+      // 从 token 中解析 userId
+      const decoded = this.jwtService.decode(res.token) as { userId: string };
+      if (decoded && decoded.userId) {
+        await this.permissionCacheService.cacheUserPermissions(decoded.userId);
+      }
+    }
+    
     return res;
   };
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/permissions')
+  @ApiOperation({ summary: '获取当前用户权限' })
+  @ApiResponse({ status: 200, description: '返回用户权限列表' })
+  async getUserPermissions(@Req() req: ReqContext) {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return { code: 401, message: '未登录' };
+    }
+    
+    const permissions = await this.permissionCacheService.getUserPermissions(userId);
+    return {
+      code: 200,
+      data: permissions,
+    };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/permissions/refresh')
+  @ApiOperation({ summary: '刷新当前用户权限缓存' })
+  @ApiResponse({ status: 200, description: '刷新成功' })
+  async refreshUserPermissions(@Req() req: ReqContext) {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return { code: 401, message: '未登录' };
+    }
+    
+    const permissions = await this.permissionCacheService.cacheUserPermissions(userId);
+    return {
+      code: 200,
+      message: '刷新成功',
+      data: permissions,
+    };
+  }
 }
