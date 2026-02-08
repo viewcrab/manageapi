@@ -29,7 +29,9 @@ import {
   AssignResourcesDto,
   RoleIdDto,
   RoleListQueryDto,
-  UpdateRoleResoureDto
+  UpdateRoleResoureDto,
+  AssignUsersToRoleDto,
+  QueryRoleUsersDto,
 } from './dto/auth.dto';
 import { RoleDetailVo, RoleWithMenuVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
 import { AuthGuard } from '@nestjs/passport';
@@ -148,6 +150,26 @@ export class RoleController {
   @UsePipes(new ValidationPipe({ transform: true }))
   async updateResoure(@Body() dto: UpdateRoleResoureDto, @Req() req: RequestReq) {
      return this.roleService.upsertByRoleId(dto);
+  }
+
+  @Post('/assign-users')
+  @ApiOperation({ summary: '批量添加用户到角色' })
+  @ApiBody({ type: AssignUsersToRoleDto })
+  @ApiResponse({ status: 200, description: '添加成功' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async assignUsersToRole(@Body() dto: AssignUsersToRoleDto, @Req() req: RequestReq) {
+    const operatorId = (req.user as AnyObject).userId as string;
+    return this.roleService.assignUsersToRole(dto, operatorId);
+  }
+
+  @Get('/users')
+  @ApiOperation({ summary: '获取角色的用户列表' })
+  @ApiQuery({ name: 'roleId', required: true, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number })
+  @ApiResponse({ status: 200, description: '返回用户列表' })
+  async getRoleUsers(@Query() query: QueryRoleUsersDto) {
+    return this.roleService.getRoleUsers(query);
   }
 
 }

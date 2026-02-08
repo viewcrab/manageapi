@@ -18,9 +18,11 @@ import {
   UpdateRoleDto,
   AssignResourcesDto,
   RoleListQueryDto,
-  UpdateRoleResoureDto
-  
+  UpdateRoleResoureDto,
+  AssignUsersToRoleDto,
+  QueryRoleUsersDto,
 } from './dto/auth.dto';
+import { UserRole } from './entities/user-role.entity';
 import { RoleDetailVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
@@ -34,6 +36,8 @@ export class RoleService {
     private roleResourceRepo: Repository<RoleResource>,
     @InjectRepository(Resource)
     private resourceRepo: Repository<Resource>,
+    @InjectRepository(UserRole)
+    private userRoleRepo: Repository<UserRole>,
     private dataSource: DataSource,
   ) { }
 
@@ -284,5 +288,94 @@ export class RoleService {
     }
   }
 
-  
+  // 批量添加用户到角色
+  async assignUsersToRole(dto: AssignUsersToRoleDto, operatorId: string): Promise<{ success: boolean; message: string }> {
+    const { roleId, userIds } = dto;
+
+    // 检查角色是否存在
+    const role = await this.roleRepo.findOneBy({ id: roleId });
+    if (!role) {
+      throw new NotFoundException(`角色 ${roleId} 不存在`);
+    }
+
+    // 获取已存在的用户角色关联，避免重复添加
+    const existingUserRoles = await this.userRoleRepo.find({
+      where: { roleId },
+    });
+    const existingUserIds = new Set(existingUserRoles.map(ur => ur.userId));
+
+    // 过滤出需要添加的用户
+    const newUserIds = userIds.filter(userId => !existingUserIds.has(userId));
+
+    if (newUserIds.length === 0) {
+      return { success: true, message: '所有用户已存在于该角色中' };
+    }
+
+    // 批量创建用户角色关联
+    const userRoles = newUserIds.map(userId => {
+      const userRole = new UserRole();
+      userRole.userId = userId;
+      userRole.roleId = roleId;
+      userRole.createUser = operatorId;
+      return userRole;
+    });
+
+    await this.userRoleRepo.save(userRoles);
+
+    return { success: true, message: `成功添加 ${newUserIds.length} 个用户到角色` };
+  }
+
+  // 获取角色的用户列表
+  async getRoleUsers(query: QueryRoleUsersDto) {
+    const { roleId, page = 1, pageSize = 10 } = query;
+
+    // 检查角色是否存在
+    const role = await this.roleRepo.findOneBy({ id: roleId });
+    if (!role) {
+      throw new NotFoundException(`角色 ${roleId} 不存在`);
+    }
+
+    // 查询用户角色关联
+    const skip = (page - 1) * pageSize;
+
+    const qb = this.dataSource
+      .createQueryBuilder()
+      .select([
+        'u.id',
+        'u.user_code',
+        'u.name',
+        'u.mobile',
+        'u.enabled',
+        'u.create_time',
+      ])
+      .from('user', 'u')
+      .innerJoin('user_role', 'ur', 'ur.user_id = u.id')
+      .where('ur.role_id = :roleId', { roleId })
+      .andWhere('u.enabled = :enabled', { enabled: 'Y' });
+
+    const total = await qb.getCount();
+
+    const users = await qb
+      .orderBy('ur.create_time', 'DESC')
+      .offset(skip)
+      .limit(pageSize)
+      .getRawMany();
+
+    const list = users.map(user => ({
+      id: user.u_id,
+      userCode: user.u_user_code,
+      name: user.u_name,
+      mobile: user.u_mobile,
+      enabled: user.u_enabled,
+      createTime: user.u_create_time,
+    }));
+
+    return {
+      list,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
 }

@@ -140,3 +140,55 @@ export class UpdateRoleResoureDto {
   @IsOptional()
   elementIds: string[];
 }
+
+// 添加用户到角色 DTO
+export class AssignUsersToRoleDto {
+  @ApiProperty({
+    example: 'role_admin',
+    description: '角色ID',
+  })
+  @IsNotEmpty()
+  @IsString()
+  roleId: string;
+
+  @ApiProperty({
+    isArray: true,
+    example: ['user_123', 'user_456'],
+    description: '用户ID列表',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  userIds: string[];
+}
+
+// 查询角色用户列表 DTO
+export class QueryRoleUsersDto {
+  @ApiProperty({
+    example: 'role_admin',
+    description: '角色ID',
+  })
+  @IsNotEmpty()
+  @IsString()
+  roleId: string;
+
+  @ApiPropertyOptional({
+    example: 1,
+    description: '当前页码（默认 1）',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  page: number = 1;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: '每页条数（默认 10，最大 100）',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  pageSize: number = 10;
+}
