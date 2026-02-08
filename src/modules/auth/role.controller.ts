@@ -172,5 +172,14 @@ export class RoleController {
     return this.roleService.getRoleUsers(query);
   }
 
+  @Delete('/users/:roleId/:userId')
+  @ApiOperation({ summary: '从角色中移除用户' })
+  @ApiParam({ name: 'roleId', type: String, description: '角色ID' })
+  @ApiParam({ name: 'userId', type: String, description: '用户ID' })
+  @ApiResponse({ status: 200, description: '移除成功' })
+  async removeUserFromRole(@Param('roleId') roleId: string, @Param('userId') userId: string) {
+    return this.roleService.removeUserFromRole(roleId, userId);
+  }
+
 }
 

@@ -172,6 +172,30 @@ export class QueryRoleUsersDto {
   roleId: string;
 
   @ApiPropertyOptional({
+    example: '张三',
+    description: '用户姓名（模糊搜索）',
+  })
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: 'zhangsan',
+    description: '用户账号（模糊搜索）',
+  })
+  @IsOptional()
+  @IsString()
+  userCode?: string;
+
+  @ApiPropertyOptional({
+    example: '13800138000',
+    description: '手机号（模糊搜索）',
+  })
+  @IsOptional()
+  @IsString()
+  mobile?: string;
+
+  @ApiPropertyOptional({
     example: 1,
     description: '当前页码（默认 1）',
   })

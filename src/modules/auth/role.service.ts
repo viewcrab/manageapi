@@ -327,7 +327,7 @@ export class RoleService {
 
   // 获取角色的用户列表
   async getRoleUsers(query: QueryRoleUsersDto) {
-    const { roleId, page = 1, pageSize = 10 } = query;
+    const { roleId, name, userCode, mobile, page = 1, pageSize = 10 } = query;
 
     // 检查角色是否存在
     const role = await this.roleRepo.findOneBy({ id: roleId });
@@ -352,6 +352,17 @@ export class RoleService {
       .innerJoin('user_role', 'ur', 'ur.user_id = u.id')
       .where('ur.role_id = :roleId', { roleId })
       .andWhere('u.enabled = :enabled', { enabled: 'Y' });
+
+    // 添加搜索条件
+    if (name) {
+      qb.andWhere('u.name LIKE :name', { name: `%${name}%` });
+    }
+    if (userCode) {
+      qb.andWhere('u.user_code LIKE :userCode', { userCode: `%${userCode}%` });
+    }
+    if (mobile) {
+      qb.andWhere('u.mobile LIKE :mobile', { mobile: `%${mobile}%` });
+    }
 
     const total = await qb.getCount();
 
@@ -378,6 +389,24 @@ export class RoleService {
       page,
       pageSize,
     };
+  }
+
+  // 从角色中移除用户
+  async removeUserFromRole(roleId: string, userId: string): Promise<{ success: boolean; message: string }> {
+    // 检查角色是否存在
+    const role = await this.roleRepo.findOneBy({ id: roleId });
+    if (!role) {
+      throw new NotFoundException(`角色 ${roleId} 不存在`);
+    }
+
+    // 删除用户角色关联
+    const result = await this.userRoleRepo.delete({ roleId, userId });
+
+    if (result.affected === 0) {
+      return { success: false, message: '该用户未绑定此角色' };
+    }
+
+    return { success: true, message: '移除成功' };
   }
 
 }
