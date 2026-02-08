@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS `billing` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.billing 的数据：~0 rows (大约)
 
 -- 导出  表 itv_all.category 结构
 CREATE TABLE IF NOT EXISTS `category` (
@@ -54,7 +54,16 @@ CREATE TABLE IF NOT EXISTS `category` (
   UNIQUE KEY `IDX_4f0f3ecd39f846b48c0f7596f0` (`value`)
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.category 的数据：~8 rows (大约)
+REPLACE INTO `category` (`id`, `pid`, `label`, `value`, `icon`, `desc`, `create_time`, `update_time`, `path`) VALUES
+	(1, NULL, '集团', 'company', NULL, NULL, 0, 0, NULL),
+	(2, 1, '广东子公司', 'gdcompany', NULL, NULL, 0, 0, NULL),
+	(3, 1, '北京子公司', 'bjcompany', NULL, NULL, 0, 0, NULL),
+	(4, NULL, '大连集团', 'companydy', NULL, NULL, 0, 0, NULL),
+	(5, NULL, '小集团', 'companyxie', NULL, '小集团', 0, 0, 'companyxie'),
+	(6, NULL, '宇宙集团', 'companyday', NULL, '宇宙集团', 0, 0, 'companyday'),
+	(7, NULL, '星辰未来集团', 'XF-Group', NULL, '宇宙集团', 0, 0, 'XF-Group'),
+	(8, NULL, '鸿图伟业集团', 'HW-Group', NULL, '鸿图伟业集团', 1767163658, 1767163658, 'HW-Group');
 
 -- 导出  表 itv_all.family 结构
 CREATE TABLE IF NOT EXISTS `family` (
@@ -70,7 +79,7 @@ CREATE TABLE IF NOT EXISTS `family` (
   CONSTRAINT `FK_5dc3f0d6fc1d54fd5ca70fca5bf` FOREIGN KEY (`ownerId`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.family 的数据：~0 rows (大约)
 
 -- 导出  表 itv_all.family_member 结构
 CREATE TABLE IF NOT EXISTS `family_member` (
@@ -91,7 +100,7 @@ CREATE TABLE IF NOT EXISTS `family_member` (
   CONSTRAINT `FK_6ebf3587c2490a15a8a522ab493` FOREIGN KEY (`familyId`) REFERENCES `family` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.family_member 的数据：~0 rows (大约)
 
 -- 导出  表 itv_all.quick_code 结构
 CREATE TABLE IF NOT EXISTS `quick_code` (
@@ -109,7 +118,11 @@ CREATE TABLE IF NOT EXISTS `quick_code` (
   UNIQUE KEY `IDX_a69fdd371cac15da9dfb32ca57` (`value`)
 ) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.quick_code 的数据：~3 rows (大约)
+REPLACE INTO `quick_code` (`id`, `pid`, `label`, `value`, `path`, `icon`, `desc`, `create_time`, `update_time`, `group_code`) VALUES
+	(9, NULL, '金融', 'ring', 'ring', NULL, '金融', 1770478129, 1770478129, 'big'),
+	(10, 9, '股票', 'code', 'ring/code', NULL, NULL, 1770478146, 1770478146, 'big'),
+	(11, NULL, '医疗', 'doctor', 'doctor', NULL, NULL, 1770481726, 1770481726, 'big');
 
 -- 导出  表 itv_all.quick_code_group 结构
 CREATE TABLE IF NOT EXISTS `quick_code_group` (
@@ -124,7 +137,10 @@ CREATE TABLE IF NOT EXISTS `quick_code_group` (
   UNIQUE KEY `IDX_7b08450bfbe8cc7e8ced4c3b22` (`group_value`)
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.quick_code_group 的数据：~2 rows (大约)
+REPLACE INTO `quick_code_group` (`id`, `group_label`, `group_value`, `icon`, `desc`, `create_time`, `update_time`) VALUES
+	(5, '记帐分类', 'billing', NULL, NULL, 1767608018, 1767608018),
+	(7, '大快码', 'big', NULL, NULL, 1770477686, 1770477686);
 
 -- 导出  表 itv_all.resource 结构
 CREATE TABLE IF NOT EXISTS `resource` (
@@ -147,7 +163,13 @@ CREATE TABLE IF NOT EXISTS `resource` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.resource 的数据：~5 rows (大约)
+REPLACE INTO `resource` (`id`, `pid`, `resource_name`, `resource_code`, `resource_path`, `type`, `resource_type`, `system`, `icon`, `create_time`, `sort`, `update_time`, `create_user`, `update_user`, `enabled`, `extend`) VALUES
+	('4bR0TaI7MX9mGkm3', 'Hm9uvjSnAwsJCp4y', '菜单管理', NULL, '/meun', 'PAGE', 'PC', 'system', '', 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
+	('8ki4qB_qoVdFT2n6', '4bR0TaI7MX9mGkm3', '编辑', 'menu:btn:edit', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 2, NULL, NULL, NULL, 'Y', NULL),
+	('Hm9uvjSnAwsJCp4y', NULL, '系统管理', NULL, NULL, 'MENU', 'PC,APP,MINI_PROGRAM', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
+	('pOW9IRPPLD2WTNk1', 'Hm9uvjSnAwsJCp4y', '角色管理', NULL, '/auth/role', 'PAGE', 'PC', 'system', NULL, 1770444330, 2, NULL, NULL, NULL, 'Y', NULL),
+	('vZUFucZiaLBf6mQX', '4bR0TaI7MX9mGkm3', '添加菜单按钮', 'menu:btn:add', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL);
 
 -- 导出  表 itv_all.role 结构
 CREATE TABLE IF NOT EXISTS `role` (
@@ -166,7 +188,11 @@ CREATE TABLE IF NOT EXISTS `role` (
   CONSTRAINT `FK_2ed7bba61ca83a39c63c236a49a` FOREIGN KEY (`create_user`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.role 的数据：~3 rows (大约)
+REPLACE INTO `role` (`id`, `role_name`, `system`, `role_type`, `description`, `create_time`, `create_user`, `update_time`, `update_user`, `enabled`) VALUES
+	('aFbMruqv-jA00C2g', '副主席', 'system', 'NORMAL', '副主席', 1770432137, 'annod', NULL, NULL, 'Y'),
+	('glyu3E_zhot20Aoc', '省长', 'system', 'NORMAL', '省长', 1770468011, 'annod', NULL, NULL, 'Y'),
+	('oprsZkzJ7GSx_Dpk', '主席', 'system', 'ADMIN', NULL, 1770432117, 'annod', NULL, NULL, 'Y');
 
 -- 导出  表 itv_all.role_resource 结构
 CREATE TABLE IF NOT EXISTS `role_resource` (
@@ -179,7 +205,10 @@ CREATE TABLE IF NOT EXISTS `role_resource` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.role_resource 的数据：~2 rows (大约)
+REPLACE INTO `role_resource` (`id`, `role_id`, `resource_ids`, `element_ids`, `create_time`, `create_user`) VALUES
+	('jm106LLJUnn_D_Eq', 'aFbMruqv-jA00C2g', '4bR0TaI7MX9mGkm3', 'vZUFucZiaLBf6mQX', 1770462236, NULL),
+	('Zd4FeCPWqwN-Xc2A', 'glyu3E_zhot20Aoc', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,Hm9uvjSnAwsJCp4y', 'vZUFucZiaLBf6mQX,8ki4qB_qoVdFT2n6', 1770478779, NULL);
 
 -- 导出  表 itv_all.user 结构
 CREATE TABLE IF NOT EXISTS `user` (
@@ -197,7 +226,33 @@ CREATE TABLE IF NOT EXISTS `user` (
   UNIQUE KEY `IDX_fe0500a8745daeb0ea476dc731` (`user_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.user 的数据：~25 rows (大约)
+REPLACE INTO `user` (`id`, `user_code`, `mobile`, `pwd`, `enabled`, `avatar`, `name`, `nickname`, `create_time`, `update_time`) VALUES
+	('69aPXEG5d6IH3_2m', 'zhangwei', '13864295713', '13864295713', 'Y', NULL, '张伟 ', '星河漫步', 1770532887, 1770532887),
+	('8fe60bbf-c2ad-4e34-a3bd-7a1aefb31f4b', 'admin3', '15018499450', 'amdin', 'Y', NULL, NULL, NULL, 0, 0),
+	('9fFBlumdne3OonzX', 'nxm', '13434325397', 'nxm123456', 'Y', NULL, '宁大妈', '宁大妈', 1770471392, 1770472264),
+	('ab254513-d6cb-4613-bcee-bc79ef016b6a', 'admin2', '150184994552', 'amdin', 'Y', NULL, NULL, NULL, 0, 0),
+	('annod', 'admin', '15018499455', 'admin', 'Y', NULL, '小哥', '大哥', 1770431812, 1770431812),
+	('aS5dFgH8JjKlZxCv', 'yangli', '18927465038', 'hashed_password_placeholder', 'Y', NULL, '杨丽', '樱花奶昔', 1700000000, 1700000000),
+	('be3327c7-fc6d-4d15-b988-8d81bda5f2ec', 'admin4', '15018499451', 'amdin', 'Y', NULL, NULL, NULL, 0, 0),
+	('bN2cXmZ7AsDfGhJk', 'wanghao', '18730492856', 'hashed_password_placeholder', 'Y', NULL, '王浩', '风行千里', 1700000000, 1700000000),
+	('bV6cCxXzZaAsSdDf', 'hejing', '18830492756', 'hashed_password_placeholder', 'Y', NULL, '何静', '静水流深', 1700000000, 1700000000),
+	('cV2bNnMmLlKkJjHh', 'sunqi', '15039284765', 'hashed_password_placeholder', 'Y', NULL, '孙琦', '青柠气泡', 1700000000, 1700000000),
+	('cX8zZaAsSdDfFgGh', 'xiehao', '15392847601', 'hashed_password_placeholder', 'Y', NULL, '谢浩', '浩然正气', 1700000000, 1700000000),
+	('fM0aKpL9QwErTyUi', 'lixue', '15927384601', 'hashed_password_placeholder', 'Y', NULL, '李雪', '软糖兔兔', 1700000000, 1700000000),
+	('lK8jHhGgFfDdSsAa', 'zhouyan', '15840293761', 'hashed_password_placeholder', 'Y', NULL, '周艳', '薄荷微凉', 1700000000, 1700000000),
+	('mB5vCcxXzZaAsSdD', 'linmei', '15192837465', 'hashed_password_placeholder', 'Y', NULL, '林梅', '梅香雪影', 1700000000, 1700000000),
+	('mN7bVcX9ZzAaSsDd', 'huangtao', '17639028475', 'hashed_password_placeholder', 'Y', NULL, '黄涛', '铁甲雄狮', 1700000000, 1700000000),
+	('nM4bVvCcXxZzAaSs', 'gaofei', '13758294601', 'hashed_password_placeholder', 'Y', NULL, '高飞', '云端骑士', 1700000000, 1700000000),
+	('oP9iUuYyTtRrEeWw', 'wujie', '18273649058', 'hashed_password_placeholder', 'Y', NULL, '吴杰', '孤舟蓑笠', 1700000000, 1700000000),
+	('pO6iUyT4RrEeWwQq', 'zhaomin', '13482756901', 'hashed_password_placeholder', 'Y', NULL, '赵敏', '夜影流光', 1700000000, 1700000000),
+	('qW3eRtY5UuIoPaSd', 'chenjing', '13658102947', 'hashed_password_placeholder', 'Y', NULL, '陈静', '云间小鹿', 1700000000, 1700000000),
+	('vB3nMmLlKkJjHhGg', 'huzhiyuan', '18640293857', 'hashed_password_placeholder', 'Y', NULL, '胡志远', '远山行者', 1700000000, 1700000000),
+	('vC7xXzZaAsSdDfFg', 'zhengyu', '13582749063', 'hashed_password_placeholder', 'Y', NULL, '郑宇', '宇宙尘埃', 1700000000, 1700000000),
+	('xQ1wEeRrTtYyUuIi', 'xumeng', '13928475601', 'hashed_password_placeholder', 'Y', NULL, '徐梦', '梦里花开', 1700000000, 1700000000),
+	('xZ9aAsSdDfFgGhHj', 'songyang', '18473629058', 'hashed_password_placeholder', 'Y', NULL, '宋阳', '阳光海岸', 1700000000, 1700000000),
+	('zA0sSdDfFgGhHjJk', 'tangning', '13692847503', 'hashed_password_placeholder', 'Y', NULL, '唐宁', '宁静致远', 1700000000, 1700000000),
+	('zX4cVbN6MmLkJhGf', 'liuyang', '15290384761', 'hashed_password_placeholder', 'Y', NULL, '刘洋', '雷霆战将', 1700000000, 1700000000);
 
 -- 导出  表 itv_all.user_info 结构
 CREATE TABLE IF NOT EXISTS `user_info` (
@@ -213,7 +268,11 @@ CREATE TABLE IF NOT EXISTS `user_info` (
   CONSTRAINT `FK_59c55ac40f267d450246040899e` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.user_info 的数据：~3 rows (大约)
+REPLACE INTO `user_info` (`user_code`, `id`, `user_phone`, `avatar`, `user_id`) VALUES
+	('admin2', 'e04ed31f-113c-4d5f-97b2-aad0eff4f246', '150184994552', '', 'ab254513-d6cb-4613-bcee-bc79ef016b6a'),
+	('admin3', 'e9daaaf4-776a-4e81-a4c8-60862a9c7b46', '15018499450', '', '8fe60bbf-c2ad-4e34-a3bd-7a1aefb31f4b'),
+	('admin4', 'ed67373d-d033-4bd3-8619-97befd6d1578', '15018499451', '', 'be3327c7-fc6d-4d15-b988-8d81bda5f2ec');
 
 -- 导出  表 itv_all.user_role 结构
 CREATE TABLE IF NOT EXISTS `user_role` (
@@ -225,7 +284,26 @@ CREATE TABLE IF NOT EXISTS `user_role` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 数据导出被取消选择。
+-- 正在导出表  itv_all.user_role 的数据：~18 rows (大约)
+REPLACE INTO `user_role` (`id`, `user_id`, `role_id`, `create_time`, `create_user`) VALUES
+	('_Ua-FWqG2VREpBKu', 'aS5dFgH8JjKlZxCv', 'glyu3E_zhot20Aoc', 1770548050, 'annod'),
+	('1eQlVSd6m_5fvBI2', 'nM4bVvCcXxZzAaSs', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('3UTmcEjmHc1e3dUp', 'pO6iUyT4RrEeWwQq', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('6UHIeMXo0V6DJiCO', 'xQ1wEeRrTtYyUuIi', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('6Xa1my3lOKgPcGWl', 'bV6cCxXzZaAsSdDf', 'glyu3E_zhot20Aoc', 1770548050, 'annod'),
+	('DMDrQi9J7iEqGpxd', '9fFBlumdne3OonzX', 'glyu3E_zhot20Aoc', 1770548050, 'annod'),
+	('EoRTXDbQWyhAzXee', 'cX8zZaAsSdDfFgGh', 'glyu3E_zhot20Aoc', 1770548050, 'annod'),
+	('ew_5W4OlZfJ4JPwD', 'oP9iUuYyTtRrEeWw', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('hsHHSlG6QGMRtfTO', 'qW3eRtY5UuIoPaSd', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('jfxiPuHWTPhbBxFt', 'cV2bNnMmLlKkJjHh', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('mM2_bV4o7az5GFbd', 'xZ9aAsSdDfFgGhHj', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('PmciBiycKPZQgljj', 'lK8jHhGgFfDdSsAa', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('QGi__EsS_Vuc7i_U', 'annod', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('rIxiwyWslXqAss74', 'mB5vCcxXzZaAsSdD', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('RJus4JBQ1A3utesq', 'fM0aKpL9QwErTyUi', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('U0OB1OfoqgZ-zNiL', '69aPXEG5d6IH3_2m', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('uE8mq_HlIMaZKdPi', 'bN2cXmZ7AsDfGhJk', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
+	('xZhzrz5M7LD58Sy7', 'mN7bVcX9ZzAaSsDd', 'glyu3E_zhot20Aoc', 1770549023, 'annod');
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
