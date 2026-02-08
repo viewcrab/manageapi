@@ -361,9 +361,11 @@ export class RoleService {
       .limit(pageSize)
       .getRawMany();
 
+      console.log(users);
+
     const list = users.map(user => ({
       id: user.u_id,
-      userCode: user.u_user_code,
+      userCode: user.user_code,
       name: user.u_name,
       mobile: user.u_mobile,
       enabled: user.u_enabled,
