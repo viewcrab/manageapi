@@ -156,19 +156,45 @@ export class PermissionCacheService {
   // 获取用户的菜单树
   async getUserMenuTree(userId: string, system?: string): Promise<MenuTreeNode[]> {
     // 1. 获取用户权限
-    const permissions = await this.getUserPermissions(userId);
+    const permissions = await this.queryUserPermissionsFromDb(userId);
     if (!permissions || permissions.resourceIds.length === 0) {
       return [];
     }
 
     // 2. 查询用户有权限的所有资源
-    const resourceIds = [...permissions.resourceIds, ...permissions.elementIds];
+    let resourceIds = [...permissions.resourceIds];
     
-    // 构建查询条件
+    // 3. 向上递归查询所有父元素直到 pid 为空
+    const allResourceIds = new Set<string>(resourceIds);
+    let currentIds = [...resourceIds];
+    
+    while (currentIds.length > 0) {
+      // 查询当前这批资源的父元素
+      const parents = await this.resourceRepo.find({
+        where: {
+          id: In(currentIds),
+          enabled: 'Y',
+        },
+        select: ['pid'],
+      });
+      
+      // 获取父ID列表（排除 null 和已存在的）
+      const parentIds = parents
+        .map(p => p.pid)
+        .filter((pid): pid is string => !!pid && !allResourceIds.has(pid));
+      
+      if (parentIds.length === 0) break;
+      
+      // 将父ID加入集合
+      parentIds.forEach(id => allResourceIds.add(id));
+      currentIds = parentIds;
+    }
+
+    // 4. 查询所有资源（包括权限资源和父元素）
     const whereCondition: any = {
-      id: In(resourceIds),
+      id: In([...allResourceIds]),
       enabled: 'Y',
-      type: In(['MENU', 'PAGE', 'ELEMENT']), // 只查询菜单和页面
+      type: In(['MENU', 'PAGE']),
     };
     
     if (system) {
@@ -180,7 +206,7 @@ export class PermissionCacheService {
       order: { sort: 'ASC' },
     });
 
-    // 3. 构建树形结构
+    // 5. 构建树形结构
     return this.buildMenuTree(resources);
   }
 
