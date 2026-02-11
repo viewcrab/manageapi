@@ -46,7 +46,6 @@ export class RoleService {
   // 创建角色
   async create(dto: CreateRoleDto, userId: string): Promise<RoleDetailVo> {
     const { roleName, system, roleType, description } = dto;
-    console.log('-------------------------------');
     const role = this.roleRepo.create({
       id: nanoid(16),
       roleName,

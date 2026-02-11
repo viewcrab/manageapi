@@ -9,7 +9,8 @@ export enum MemberStatus {
   REJECTED = 2, // 已拒绝
   LEFT = 3, // 已退出
   INVITE = 4, // 邀请用户加入等待用户同意
-  DISABLED = 5, // 黑名单 不能再申请加入该家庭
+  DISABLED = 5,
+  QUIT, // 黑名单 不能再申请加入该家庭
 }
 
 @Entity('family_member')

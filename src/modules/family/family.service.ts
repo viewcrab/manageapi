@@ -1,10 +1,11 @@
-import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, Brackets } from 'typeorm';
 import { Family } from './entities/family.entity';
 import { FamilyMember, MemberStatus } from './entities/family.member.entity';
-import { CreateFamilyDto, FamilyResponseDto } from './dto/family.dto';
+import { CreateFamilyDto, FamilyResponseDto, AuditMemberDto } from './dto/family.dto';
 import { plainToInstance } from 'class-transformer';
+import { getTimeInt } from '@app/utils';
 @Injectable()
 export class FamilyService {
   constructor(
@@ -193,5 +194,166 @@ export class FamilyService {
       status: MemberStatus.INVITE,
     });
     await this.familyMemberRepository.save(application);
+  }
+
+  // 获取家庭成员列表
+  async getFamilyMembers(familyId: string, status?: number) {
+    const queryBuilder = this.familyMemberRepository
+      .createQueryBuilder('member')
+      .leftJoinAndSelect('member.user', 'user')
+      .where('member.familyId = :familyId', { familyId });
+
+    if (status !== undefined) {
+      queryBuilder.andWhere('member.status = :status', { status });
+    }
+
+    const members = await queryBuilder
+      .select([
+        'member.id',
+        'member.familyId',
+        'member.userId',
+        'member.status',
+        'member.role',
+        'member.desc',
+        'member.appliedTime',
+        'member.approvedTime',
+        'user.id',
+        'user.userCode',
+        'user.name',
+        'user.nickname',
+        'user.avatar',
+        'user.mobile',
+      ])
+      .orderBy('member.appliedTime', 'DESC')
+      .getMany();
+
+    return {
+      list: members.map(m => ({
+        id: m.id,
+        familyId: m.familyId,
+        userId: m.userId,
+        status: m.status,
+        role: m.role,
+        desc: m.desc,
+        appliedTime: m.appliedTime,
+        approvedTime: m.approvedTime,
+        user: m.user,
+      })),
+    };
+  }
+
+  // 审核家庭成员
+  async auditMember(dto: AuditMemberDto, operatorId?: string) {
+    const { memberId, status, desc } = dto;
+
+    // 1. 查找成员记录
+    const member = await this.familyMemberRepository.findOne({
+      where: { id: memberId },
+      relations: ['family'],
+    });
+
+    if (!member) {
+      throw new NotFoundException('成员记录不存在');
+    }
+
+    // 2. 检查操作人权限（只有家主或管理员可以审核）
+    const family = await this.familyRepository.findOneBy({ id: member.familyId });
+    if (!family) {
+      throw new NotFoundException('家庭不存在');
+    }
+
+    // 检查是否是家主
+    const isOwner = family.ownerId === operatorId;
+    
+    // 检查是否是管理员
+    const operatorMember = await this.familyMemberRepository.findOneBy({
+      familyId: member.familyId,
+      userId: operatorId,
+      status: MemberStatus.APPROVED,
+    });
+    const isAdmin = operatorMember && (operatorMember.role === 'admin' || operatorMember.role === 'owner');
+
+    if (!isOwner && !isAdmin) {
+      throw new ForbiddenException('只有家主或管理员可以审核成员');
+    }
+
+    // 3. 更新状态
+    if (status === 1) {
+      // 通过
+      member.status = MemberStatus.APPROVED;
+      member.approvedTime = getTimeInt();
+      member.desc = desc || '审核通过';
+    } else if (status === 2) {
+      // 拒绝
+      member.status = MemberStatus.REJECTED;
+      member.rejectedTime = getTimeInt();
+      member.desc = desc || '审核未通过';
+    }
+
+    await this.familyMemberRepository.save(member);
+
+    return {
+      success: true,
+      message: status === 1 ? '审核通过' : '已拒绝',
+    };
+  }
+
+  // 从家庭中移除成员
+  async removeMember(familyId: string, memberId: string, operatorId?: string): Promise<{ success: boolean; message: string }> {
+    // 1. 查找成员记录
+    const member = await this.familyMemberRepository.findOne({
+      where: { id: memberId, familyId },
+      relations: ['family'],
+    });
+
+    if (!member) {
+      throw new NotFoundException('成员记录不存在');
+    }
+
+    // 2. 不能移除自己
+    if (member.userId === operatorId) {
+      throw new ForbiddenException('不能移除自己，如需退出请使用退出功能');
+    }
+
+    // 3. 检查操作人权限
+    const family = await this.familyRepository.findOneBy({ id: familyId });
+    if (!family) {
+      throw new NotFoundException('家庭不存在');
+    }
+
+    // 家主可以移除任何人
+    const isOwner = family.ownerId === operatorId;
+    
+    // 管理员可以移除普通成员
+    const operatorMember = await this.familyMemberRepository.findOneBy({
+      familyId,
+      userId: operatorId,
+      status: MemberStatus.APPROVED,
+    });
+    const isAdmin = operatorMember && (operatorMember.role === 'admin' || operatorMember.role === 'owner');
+
+    // 不能移除家主
+    if (member.role === 'owner') {
+      throw new ForbiddenException('不能移除家主');
+    }
+
+    // 被移除的是管理员，只有家主可以操作
+    if (member.role === 'admin' && !isOwner) {
+      throw new ForbiddenException('只有家主可以移除管理员');
+    }
+
+    if (!isOwner && !isAdmin) {
+      throw new ForbiddenException('只有家主或管理员可以移除成员');
+    }
+
+    // 4. 执行移除（软删除，将状态改为已退出）
+    member.status = MemberStatus.QUIT;
+    member.desc = '被管理员移除';
+    await this.familyMemberRepository.save(member);
+
+    return {
+      success: true,
+      message: '移除成功',
+    };
   }
 }

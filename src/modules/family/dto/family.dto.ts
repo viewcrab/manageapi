@@ -73,3 +73,20 @@ export class ApplyFamilyMemberDto {
   @IsString()
   familyId: string;
 }
+
+// 审核成员 DTO
+export class AuditMemberDto {
+  @ApiProperty({ description: '成员记录ID' })
+  @IsNotEmpty()
+  @IsString()
+  memberId: string;
+
+  @ApiProperty({ description: '审核状态：1-通过, 2-拒绝', enum: [1, 2] })
+  @IsNotEmpty()
+  status: 1 | 2;
+
+  @ApiProperty({ description: '审核备注/原因', required: false })
+  @IsOptional()
+  @IsString()
+  desc?: string;
+}

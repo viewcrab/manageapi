@@ -2,9 +2,24 @@ import { Injectable, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { UserRole } from './entities/user-role.entity';
 import { RoleResource } from './entities/role-resource.entity';
+import { Resource } from '@app/modules/resource/entities/resource.entity';
+
+// 菜单树节点接口
+export interface MenuTreeNode {
+  id: string;
+  pid: string | null;
+  resourceName: string;
+  resourceCode?: string;
+  resourcePath?: string;
+  type: string;
+  icon?: string;
+  sort: number;
+  extend?: Record<string, any>;
+  children?: MenuTreeNode[];
+}
 
 // 用户权限缓存数据结构
 export interface UserPermissions {
@@ -27,6 +42,8 @@ export class PermissionCacheService {
     private userRoleRepo: Repository<UserRole>,
     @InjectRepository(RoleResource)
     private roleResourceRepo: Repository<RoleResource>,
+    @InjectRepository(Resource)
+    private resourceRepo: Repository<Resource>,
     private dataSource: DataSource,
   ) {}
 
@@ -80,7 +97,6 @@ export class PermissionCacheService {
   async cacheUserPermissions(userId: string): Promise<UserPermissions> {
     const permissions = await this.queryUserPermissionsFromDb(userId);
 
-    console.log(permissions);
     const cacheKey = this.getCacheKey(userId);
     
     // 缓存1小时
@@ -135,5 +151,87 @@ export class PermissionCacheService {
     const permissions = await this.getUserPermissions(userId);
     if (!permissions) return false;
     return permissions.elementIds.includes(elementId);
+  }
+
+  // 获取用户的菜单树
+  async getUserMenuTree(userId: string, system?: string): Promise<MenuTreeNode[]> {
+    // 1. 获取用户权限
+    const permissions = await this.getUserPermissions(userId);
+    if (!permissions || permissions.resourceIds.length === 0) {
+      return [];
+    }
+
+    // 2. 查询用户有权限的所有资源
+    const resourceIds = [...permissions.resourceIds, ...permissions.elementIds];
+    
+    // 构建查询条件
+    const whereCondition: any = {
+      id: In(resourceIds),
+      enabled: 'Y',
+      type: In(['MENU', 'PAGE', 'ELEMENT']), // 只查询菜单和页面
+    };
+    
+    if (system) {
+      whereCondition.system = system;
+    }
+
+    const resources = await this.resourceRepo.find({
+      where: whereCondition,
+      order: { sort: 'ASC' },
+    });
+
+    // 3. 构建树形结构
+    return this.buildMenuTree(resources);
+  }
+
+  // 构建菜单树
+  private buildMenuTree(resources: Resource[]): MenuTreeNode[] {
+    const map = new Map<string, MenuTreeNode>();
+    const roots: MenuTreeNode[] = [];
+
+    // 首先创建所有节点的映射
+    resources.forEach(resource => {
+      map.set(resource.id, {
+        id: resource.id,
+        pid: resource.pid,
+        resourceName: resource.resourceName,
+        resourceCode: resource.resourceCode,
+        resourcePath: resource.resourcePath,
+        type: resource.type,
+        icon: resource.icon,
+        sort: resource.sort || 0,
+        extend: resource.extend,
+        children: [],
+      });
+    });
+
+    // 然后构建树形结构
+    resources.forEach(resource => {
+      const node = map.get(resource.id)!;
+      if (resource.pid && map.has(resource.pid)) {
+        const parent = map.get(resource.pid)!;
+        parent.children!.push(node);
+      } else {
+        roots.push(node);
+      }
+    });
+
+    // 移除空的 children 数组并排序
+    const cleanAndSort = (items: MenuTreeNode[]) => {
+      items.forEach(item => {
+        if (item.children && item.children.length === 0) {
+          delete item.children;
+        } else if (item.children) {
+          // 子节点排序
+          item.children.sort((a, b) => a.sort - b.sort);
+          cleanAndSort(item.children);
+        }
+      });
+      // 根节点排序
+      items.sort((a, b) => a.sort - b.sort);
+    };
+    cleanAndSort(roots);
+
+    return roots;
   }
 }

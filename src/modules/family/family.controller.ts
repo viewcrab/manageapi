@@ -9,11 +9,14 @@ import {
   Query,
   ParseIntPipe,
   ValidationPipe,
+  Param,
+  Put,
+  Delete,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, ApplyFamilyMemberDto } from './dto/family.dto';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, ApplyFamilyMemberDto, AuditMemberDto } from './dto/family.dto';
 import type { Request as RequestReq } from 'express';
 
 @ApiTags('家庭')
@@ -59,5 +62,43 @@ export class FamilyController {
     if (userId) {
       return await this.familyService.applyToFamily(userId, data.familyId);
     }
+  }
+
+  @ApiTags('获取家庭成员列表')
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/:familyId/members')
+  @ApiOperation({ summary: '获取家庭成员列表' })
+  @ApiQuery({ name: 'status', required: false, type: Number, description: '状态：0-待审核, 1-已通过, 2-已拒绝, 4-邀请中' })
+  async getFamilyMembers(
+    @Param('familyId') familyId: string,
+    @Query('status') status?: number,
+  ) {
+    return await this.familyService.getFamilyMembers(familyId, status);
+  }
+
+  @ApiTags('审核家庭成员')
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/audit')
+  @ApiOperation({ summary: '审核家庭成员申请' })
+  async auditMember(
+    @Body(new ValidationPipe({ transform: true })) data: AuditMemberDto,
+    @Req() req: RequestReq,
+  ) {
+    const operatorId = req.user?.userId;
+    return await this.familyService.auditMember(data, operatorId);
+  }
+
+  @ApiTags('移除家庭成员')
+  @UseGuards(AuthGuard('jwt'))
+  @Delete('/members/:familyId/:memberId')
+  @ApiOperation({ summary: '从家庭中移除成员' })
+  @ApiResponse({ status: 200, description: '移除成功' })
+  async removeMember(
+    @Param('familyId') familyId: string,
+    @Param('memberId') memberId: string,
+    @Req() req: RequestReq,
+  ) {
+    const operatorId = req.user?.userId;
+    return await this.familyService.removeMember(familyId, memberId, operatorId);
   }
 }

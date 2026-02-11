@@ -218,4 +218,15 @@ export class UserController {
       data: permissions,
     };
   }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/menu-tree')
+  @ApiOperation({ summary: '获取当前用户的菜单树' })
+  @ApiQuery({ name: 'system', required: false, type: String, description: '系统标识，如：system' })
+  @ApiResponse({ status: 200, description: '返回菜单树' })
+  async getUserMenuTree(@Req() req: ReqContext, @Query('system') system?: string) {
+    const userId = req.user?.userId;
+    const menuTree = await this.permissionCacheService.getUserMenuTree(userId, system);
+    return menuTree
+  }
 }
