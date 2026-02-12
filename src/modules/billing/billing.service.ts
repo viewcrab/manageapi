@@ -118,13 +118,46 @@ export class BillingService {
     }
 
     const [items, total] = await qb
+      .leftJoinAndSelect('billing.user', 'user')
+      .select([
+        'billing.id',
+        'billing.value',
+        'billing.platform',
+        'billing.billingType',
+        'billing.type',
+        'billing.address',
+        'billing.lng',
+        'billing.lat',
+        'billing.userId',
+        'billing.billingTime',
+        'billing.billingDesc',
+        'billing.enabled',
+        'billing.updateTime',
+        'user.id',
+        'user.userCode',
+        'user.name',
+        'user.nickname',
+        'user.avatar',
+      ])
       .orderBy('billing.billingTime', 'DESC')
       .skip((page - 1) * pageSize)
       .take(pageSize)
       .getManyAndCount();
 
+    // 格式化返回数据，包含用户信息
+    const formattedItems = items.map(item => ({
+      ...item,
+      user: item.userId ? {
+        id: item.userId,
+        userCode: (item as any).user?.userCode,
+        name: (item as any).user?.name,
+        nickname: (item as any).user?.nickname,
+        avatar: (item as any).user?.avatar,
+      } : null,
+    }));
+
     return {
-      data: items,
+      data: formattedItems,
       total,
       page,
       pageSize,

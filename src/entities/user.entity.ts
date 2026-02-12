@@ -2,6 +2,7 @@ import { Entity, PrimaryColumn, Column, OneToMany } from 'typeorm';
 import { nanoid } from 'nanoid';
 import { Family } from '@app/modules/family/entities/family.entity';
 import { FamilyMember } from '@app/modules/family/entities/family.member.entity';
+import { Billing } from '@app/modules/billing/billing.entity';
 import { getTimeInt } from '@app/utils';
 @Entity('user') // 指定数据库表名为 'user'
 export class User {
@@ -51,5 +52,9 @@ export class User {
   // 👨‍👩‍👧 反向关系2：该用户申请/加入的家庭成员记录
   @OneToMany(() => FamilyMember, (member) => member.user)
   familyMemberships: FamilyMember[];
+
+  // 账单记录
+  @OneToMany(() => Billing, (billing) => billing.user)
+  billings: Billing[];
 
 }

@@ -1,5 +1,6 @@
 import { getTimeInt } from '@app/utils';
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { User } from '@app/entities/user.entity';
 
 export type EnabledStatus = 'Y' | 'N';
 
@@ -31,6 +32,10 @@ export class Billing {
 
   @Column({ name: 'user_id' })
   userId: string; // 所属用户 ID（假设是 UUID）
+
+  @ManyToOne(() => User, user => user.billings, { createForeignKeyConstraints: false })
+  @JoinColumn({ name: 'user_id', referencedColumnName: 'id' })
+  user: User;
 
   @Column({
     name: 'billing_time',
