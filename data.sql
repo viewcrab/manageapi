@@ -30,10 +30,10 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `lng` double DEFAULT NULL,
   `lat` double DEFAULT NULL,
   `user_id` varchar(255) NOT NULL,
-  `billing_time` int(10) unsigned NOT NULL DEFAULT 1770556135,
+  `billing_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
   `billing_desc` varchar(500) DEFAULT NULL,
   `enabled` varchar(255) NOT NULL DEFAULT 'Y',
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770556135,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
@@ -72,14 +72,16 @@ CREATE TABLE IF NOT EXISTS `family` (
   `ownerId` varchar(255) NOT NULL,
   `avatar` varchar(255) DEFAULT NULL,
   `desc` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770556134,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770556134,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
   PRIMARY KEY (`id`),
   KEY `FK_5dc3f0d6fc1d54fd5ca70fca5bf` (`ownerId`),
   CONSTRAINT `FK_5dc3f0d6fc1d54fd5ca70fca5bf` FOREIGN KEY (`ownerId`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.family 的数据：~0 rows (大约)
+-- 正在导出表  itv_all.family 的数据：~1 rows (大约)
+REPLACE INTO `family` (`id`, `family_name`, `ownerId`, `avatar`, `desc`, `create_time`, `update_time`) VALUES
+	('TdHsLjZ5Jp9nEqWn', '大象之家', 'annod', '', '大象的老家', 1770826334, 1770826334);
 
 -- 导出  表 itv_all.family_member 结构
 CREATE TABLE IF NOT EXISTS `family_member` (
@@ -90,7 +92,7 @@ CREATE TABLE IF NOT EXISTS `family_member` (
   `role` varchar(255) NOT NULL DEFAULT 'member',
   `enabled` varchar(10) NOT NULL DEFAULT 'Y',
   `desc` varchar(255) DEFAULT NULL,
-  `applied_time` int(10) unsigned NOT NULL DEFAULT 1770556134,
+  `applied_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
   `approved_time` int(10) unsigned DEFAULT NULL,
   `rejected_time` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -100,7 +102,33 @@ CREATE TABLE IF NOT EXISTS `family_member` (
   CONSTRAINT `FK_6ebf3587c2490a15a8a522ab493` FOREIGN KEY (`familyId`) REFERENCES `family` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.family_member 的数据：~0 rows (大约)
+-- 正在导出表  itv_all.family_member 的数据：~25 rows (大约)
+REPLACE INTO `family_member` (`id`, `familyId`, `userId`, `status`, `role`, `enabled`, `desc`, `applied_time`, `approved_time`, `rejected_time`) VALUES
+	('_Qv8JszKh_yk29z5', 'TdHsLjZ5Jp9nEqWn', 'vC7xXzZaAsSdDfFg', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('13sowhBHEAwGUJzD', 'TdHsLjZ5Jp9nEqWn', 'lK8jHhGgFfDdSsAa', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('2uvg_A9-iY_k_ss9', 'TdHsLjZ5Jp9nEqWn', 'zA0sSdDfFgGhHjJk', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('47OY6AYXRRs_-N2T', 'TdHsLjZ5Jp9nEqWn', 'fM0aKpL9QwErTyUi', 1, 'member', 'Y', '审核通过', 1770826334, 1770827467, NULL),
+	('7RstzvGo3A4mGcVO', 'TdHsLjZ5Jp9nEqWn', 'cX8zZaAsSdDfFgGh', 4, 'member', 'Y', NULL, 1770826334, NULL, NULL),
+	('7Wx-qHx2woykgsv4', 'TdHsLjZ5Jp9nEqWn', 'bN2cXmZ7AsDfGhJk', 4, 'member', 'Y', NULL, 1770826334, NULL, NULL),
+	('8Bi9ZHkbkdhQpQ6e', 'TdHsLjZ5Jp9nEqWn', 'bV6cCxXzZaAsSdDf', 4, 'member', 'Y', NULL, 1770826334, NULL, NULL),
+	('8J5lWipq-0aP32H9', 'TdHsLjZ5Jp9nEqWn', 'xQ1wEeRrTtYyUuIi', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('AHauQ17FdZtxnvMQ', 'TdHsLjZ5Jp9nEqWn', 'nM4bVvCcXxZzAaSs', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('CcWVebxBPZJl27S9', 'TdHsLjZ5Jp9nEqWn', 'xZ9aAsSdDfFgGhHj', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('ceGsGkNMbFyZsQ3U', 'TdHsLjZ5Jp9nEqWn', 'annod', 1, 'owner', 'Y', NULL, 1770826334, NULL, NULL),
+	('dBlsJfeiLYWHp_nC', 'TdHsLjZ5Jp9nEqWn', '8fe60bbf-c2ad-4e34-a3bd-7a1aefb31f4b', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('dMecMt4I3tyK5L9q', 'TdHsLjZ5Jp9nEqWn', 'zX4cVbN6MmLkJhGf', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('gDy2BvTRqk8UNPP1', 'TdHsLjZ5Jp9nEqWn', 'qW3eRtY5UuIoPaSd', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('gpxaN-CurtXriKEk', 'TdHsLjZ5Jp9nEqWn', 'ab254513-d6cb-4613-bcee-bc79ef016b6a', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('IslUphFnsHaTHzzt', 'TdHsLjZ5Jp9nEqWn', 'mB5vCcxXzZaAsSdD', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('l4M0e9KD9uETQ2d5', 'TdHsLjZ5Jp9nEqWn', 'mN7bVcX9ZzAaSsDd', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('LkLi2DyVbzfh_6cx', 'TdHsLjZ5Jp9nEqWn', 'oP9iUuYyTtRrEeWw', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('LLDTvsz7iro9-0iW', 'TdHsLjZ5Jp9nEqWn', 'pO6iUyT4RrEeWwQq', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('N65vAg_UR1uJPwiy', 'TdHsLjZ5Jp9nEqWn', 'cV2bNnMmLlKkJjHh', 0, 'member', 'Y', '被管理员移除', 1770826334, NULL, NULL),
+	('NeFqs5oyVyeV-bXg', 'TdHsLjZ5Jp9nEqWn', 'be3327c7-fc6d-4d15-b988-8d81bda5f2ec', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('sfNqUQNBYeCSgmvF', 'TdHsLjZ5Jp9nEqWn', 'aS5dFgH8JjKlZxCv', 0, 'member', 'Y', '被管理员移除', 1770826334, NULL, NULL),
+	('tqER9AqipaPKSybc', 'TdHsLjZ5Jp9nEqWn', 'vB3nMmLlKkJjHhGg', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('xmG47px3ZpI1t_gl', 'TdHsLjZ5Jp9nEqWn', '9fFBlumdne3OonzX', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
+	('YtfRDiGSBVGYuTf7', 'TdHsLjZ5Jp9nEqWn', '69aPXEG5d6IH3_2m', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL);
 
 -- 导出  表 itv_all.quick_code 结构
 CREATE TABLE IF NOT EXISTS `quick_code` (
@@ -153,7 +181,7 @@ CREATE TABLE IF NOT EXISTS `resource` (
   `resource_type` text NOT NULL,
   `system` varchar(50) NOT NULL,
   `icon` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned DEFAULT 1770556135,
+  `create_time` int(10) unsigned DEFAULT 1770854651,
   `sort` int(10) unsigned NOT NULL DEFAULT 1,
   `update_time` int(10) unsigned DEFAULT NULL,
   `create_user` varchar(100) DEFAULT NULL,
@@ -163,11 +191,13 @@ CREATE TABLE IF NOT EXISTS `resource` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.resource 的数据：~5 rows (大约)
+-- 正在导出表  itv_all.resource 的数据：~7 rows (大约)
 REPLACE INTO `resource` (`id`, `pid`, `resource_name`, `resource_code`, `resource_path`, `type`, `resource_type`, `system`, `icon`, `create_time`, `sort`, `update_time`, `create_user`, `update_user`, `enabled`, `extend`) VALUES
-	('4bR0TaI7MX9mGkm3', 'Hm9uvjSnAwsJCp4y', '菜单管理', NULL, '/meun', 'PAGE', 'PC', 'system', '', 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
+	('4bR0TaI7MX9mGkm3', 'Hm9uvjSnAwsJCp4y', '菜单管理', NULL, '/menu', 'PAGE', 'PC', 'system', '', 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
 	('8ki4qB_qoVdFT2n6', '4bR0TaI7MX9mGkm3', '编辑', 'menu:btn:edit', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 2, NULL, NULL, NULL, 'Y', NULL),
-	('Hm9uvjSnAwsJCp4y', NULL, '系统管理', NULL, NULL, 'MENU', 'PC,APP,MINI_PROGRAM', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
+	('DPbpppk3f4zVEEh_', 'Hm9uvjSnAwsJCp4y', '快码维护', NULL, '/quick/code', 'PAGE', 'PC', 'system', NULL, 1770824638, 3, NULL, NULL, NULL, 'Y', NULL),
+	('Hm9uvjSnAwsJCp4y', NULL, '系统管理', NULL, NULL, 'MENU', 'PC,APP,MINI_PROGRAM', 'system', NULL, 1770438117, 2, NULL, NULL, NULL, 'Y', NULL),
+	('la925KIgTB8FNvee', NULL, '首页', NULL, '/', 'PAGE', 'PC', 'system', NULL, 1770854651, 1, NULL, NULL, NULL, 'Y', NULL),
 	('pOW9IRPPLD2WTNk1', 'Hm9uvjSnAwsJCp4y', '角色管理', NULL, '/auth/role', 'PAGE', 'PC', 'system', NULL, 1770444330, 2, NULL, NULL, NULL, 'Y', NULL),
 	('vZUFucZiaLBf6mQX', '4bR0TaI7MX9mGkm3', '添加菜单按钮', 'menu:btn:add', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL);
 
@@ -178,7 +208,7 @@ CREATE TABLE IF NOT EXISTS `role` (
   `system` varchar(50) NOT NULL,
   `role_type` varchar(50) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770556135,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
   `create_user` varchar(100) DEFAULT NULL,
   `update_time` int(10) unsigned DEFAULT NULL,
   `update_user` varchar(100) DEFAULT NULL,
@@ -200,15 +230,16 @@ CREATE TABLE IF NOT EXISTS `role_resource` (
   `role_id` varchar(16) NOT NULL,
   `resource_ids` text NOT NULL,
   `element_ids` text NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770556135,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.role_resource 的数据：~2 rows (大约)
+-- 正在导出表  itv_all.role_resource 的数据：~3 rows (大约)
 REPLACE INTO `role_resource` (`id`, `role_id`, `resource_ids`, `element_ids`, `create_time`, `create_user`) VALUES
-	('jm106LLJUnn_D_Eq', 'aFbMruqv-jA00C2g', '4bR0TaI7MX9mGkm3', 'vZUFucZiaLBf6mQX', 1770462236, NULL),
-	('Zd4FeCPWqwN-Xc2A', 'glyu3E_zhot20Aoc', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,Hm9uvjSnAwsJCp4y', 'vZUFucZiaLBf6mQX,8ki4qB_qoVdFT2n6', 1770478779, NULL);
+	('H1Dr_EiwRaVfmUyu', 'oprsZkzJ7GSx_Dpk', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,DPbpppk3f4zVEEh_', '', 1770853947, NULL),
+	('jm106LLJUnn_D_Eq', 'aFbMruqv-jA00C2g', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,DPbpppk3f4zVEEh_', 'vZUFucZiaLBf6mQX', 1770462236, NULL),
+	('Zd4FeCPWqwN-Xc2A', 'glyu3E_zhot20Aoc', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,la925KIgTB8FNvee,DPbpppk3f4zVEEh_', 'vZUFucZiaLBf6mQX,8ki4qB_qoVdFT2n6', 1770478779, NULL);
 
 -- 导出  表 itv_all.user 结构
 CREATE TABLE IF NOT EXISTS `user` (
@@ -220,8 +251,8 @@ CREATE TABLE IF NOT EXISTS `user` (
   `avatar` varchar(255) DEFAULT NULL,
   `name` varchar(255) DEFAULT NULL,
   `nickname` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770556134,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770556134,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_fe0500a8745daeb0ea476dc731` (`user_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -279,7 +310,7 @@ CREATE TABLE IF NOT EXISTS `user_role` (
   `id` varchar(255) NOT NULL,
   `user_id` varchar(100) NOT NULL,
   `role_id` varchar(16) NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770556135,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
