@@ -21,9 +21,9 @@ import type { Request as RequestReq } from 'express';
 
 @ApiTags('家庭')
 @Controller('/api/family')
+@UseGuards(AuthGuard('jwt'))
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}
-  @UseGuards(AuthGuard('jwt'))
   @Post('/create')
   @ApiOperation({ summary: '创建家庭' })
   @ApiResponse({ status: 0, description: '用户创建成功' })
@@ -33,7 +33,6 @@ export class FamilyController {
     data.ownerId = ownerId;
     return await this.familyService.create(data);
   }
-  @UseGuards(AuthGuard('jwt'))
   @Get('/query')
   async findAll(
     @Query('page', new ParseIntPipe({ optional: true })) page = 1,
@@ -43,7 +42,6 @@ export class FamilyController {
     return this.familyService.findAllWithOwner(page, pageSize, keyword);
   }
   @ApiTags('邀请用户加入家庭')
-  @UseGuards(AuthGuard('jwt'))
   @Post('/invite')
   async inviteUser(
     @Body(new ValidationPipe({ transform: true })) data: InviteFamilyMemberDto,
@@ -52,7 +50,6 @@ export class FamilyController {
   }
 
   @ApiTags('用户申请加入家庭')
-  @UseGuards(AuthGuard('jwt'))
   @Post('/apply')
   async applyUser(
     @Body(new ValidationPipe({ transform: true })) data: ApplyFamilyMemberDto,
@@ -65,7 +62,6 @@ export class FamilyController {
   }
 
   @ApiTags('获取家庭成员列表')
-  @UseGuards(AuthGuard('jwt'))
   @Get('/:familyId/members')
   @ApiOperation({ summary: '获取家庭成员列表' })
   @ApiQuery({ name: 'status', required: false, type: Number, description: '状态：0-待审核, 1-已通过, 2-已拒绝, 4-邀请中' })
@@ -77,7 +73,6 @@ export class FamilyController {
   }
 
   @ApiTags('审核家庭成员')
-  @UseGuards(AuthGuard('jwt'))
   @Post('/audit')
   @ApiOperation({ summary: '审核家庭成员申请' })
   async auditMember(
@@ -89,7 +84,6 @@ export class FamilyController {
   }
 
   @ApiTags('移除家庭成员')
-  @UseGuards(AuthGuard('jwt'))
   @Delete('/members/:familyId/:memberId')
   @ApiOperation({ summary: '从家庭中移除成员' })
   @ApiResponse({ status: 200, description: '移除成功' })
