@@ -3,8 +3,9 @@ import { BillingService } from './billing.service';
 import { BillingController } from './billing.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Billing } from './billing.entity';
+import { QuickCodeModule } from '@app/modules/quickCode/quickCode.module';
 @Module({
-  imports: [TypeOrmModule.forFeature([Billing])],
+  imports: [TypeOrmModule.forFeature([Billing]), QuickCodeModule],
   controllers: [BillingController],
   providers: [BillingService],
 })

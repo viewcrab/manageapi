@@ -14,6 +14,7 @@ import {
   BillingSummaryDto,
 } from './billing.dto';
 import { getTimeInt } from '@app/utils';
+import { QuickCodeService } from '@app/modules/quickCode/quickCode.service';
 
 export interface PlatformSummary {
   name: string;
@@ -26,6 +27,7 @@ export class BillingService {
   constructor(
     @InjectRepository(Billing)
     private billingRepository: Repository<Billing>,
+    private quickCodeService: QuickCodeService,
   ) { }
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
@@ -144,9 +146,21 @@ export class BillingService {
       .take(pageSize)
       .getManyAndCount();
 
-    // 格式化返回数据，包含用户信息
+    // 查询快码组数据
+    const [platformCodes, billingTypeCodes] = await Promise.all([
+      this.quickCodeService.findByGroupValue('PLATFORM'),
+      this.quickCodeService.findByGroupValue('BILLING_TYPE'),
+    ]);
+
+    // 创建快码映射表
+    const platformMap = new Map(platformCodes.map(code => [code.value, code.label]));
+    const billingTypeMap = new Map(billingTypeCodes.map(code => [code.value, code.label]));
+
+    // 格式化返回数据，包含用户信息和快码名称
     const formattedItems = items.map(item => ({
       ...item,
+      platformName: platformMap.get(item.platform) || item.platform,
+      billingTypeName: billingTypeMap.get(item.billingType) || item.billingType,
       user: item.userId ? {
         id: item.userId,
         userCode: (item as any).user?.userCode,
@@ -157,7 +171,7 @@ export class BillingService {
     }));
 
     return {
-      data: formattedItems,
+      list: formattedItems,
       total,
       page,
       pageSize,

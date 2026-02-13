@@ -80,11 +80,30 @@ export class BillingController {
       },
     },
   })
-  findAll(@Body() dto: QueryBillingDto, @Req() req: AnyObject) {
+  findAll(@Body() dto: QueryBillingDto) {
+    return this.billingService.findAll(dto);
+  }
+
+  @Post('/query')
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiResponse({
+    status: 200,
+    description: '查询成功',
+    schema: {
+      properties: {
+        data: { type: 'array', items: { $ref: '#/components/schemas/Billing' } },
+        total: { type: 'number' },
+        page: { type: 'number' },
+        pageSize: { type: 'number' },
+      },
+    },
+  })
+  findUser(@Body() dto: QueryBillingDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).userId as string;
     dto.userId = userId;
     return this.billingService.findAll(dto);
   }
+
 
   @Get('/summary/platform')
   @ApiOperation({ summary: '按平台汇总账单金额' })

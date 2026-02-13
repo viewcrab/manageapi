@@ -9,7 +9,19 @@ export class Billing {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, 
+     transformer: {
+      to(entityValue: string): number {
+        // 保存到数据库时：number → string
+        return Number(entityValue);
+      },
+      from(databaseValue: string): number {
+        // 从数据库读取时：string → number
+        return Number(databaseValue);
+      },
+    },
+
+  })
   value: number; // 花费金额
 
   @Column({ length: 50 })

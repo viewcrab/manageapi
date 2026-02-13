@@ -1,10 +1,42 @@
 
-import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsInt } from 'class-validator';
+import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsInt, IsNotEmpty, Validate } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
+
+// 自定义验证器：验证值可以是数字或数字字符串
+class IsNumberOrNumericString {
+  validate(value: any) {
+    if (value === null || value === undefined || value === '') {
+      return false;
+    }
+    // 如果是数字类型
+    if (typeof value === 'number' && !isNaN(value)) {
+      return true;
+    }
+    // 如果是字符串，尝试转换为数字
+    if (typeof value === 'string') {
+      const num = parseFloat(value);
+      return !isNaN(num) && isFinite(num);
+    }
+    return false;
+  }
+
+  defaultMessage() {
+    return 'value 必须是数字或数字字符串';
+  }
+}
+
 export class CreateBillingDto {
-  @ApiProperty({ example: 128.5, description: '账单金额' })
-  @IsNumber()
+  @ApiProperty({ example: 128.5, description: '账单金额，可以是数字或数字字符串' })
+  @IsNotEmpty({ message: '账单金额不能为空' })
+  @Validate(IsNumberOrNumericString)
+  @Transform(({ value }) => {
+    // 将字符串转换为数字
+    if (typeof value === 'string') {
+      return parseFloat(value);
+    }
+    return value;
+  })
   value: number;
 
   @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等, 支出时必填' })
@@ -53,8 +85,15 @@ export class CreateBillingDto {
 }
 
 export class CreateInputDto {
-  @ApiProperty({ example: 128.5, description: '收入金额' })
-  @IsNumber()
+  @ApiProperty({ example: 128.5, description: '收入金额，可以是数字或数字字符串' })
+  @IsNotEmpty({ message: '收入金额不能为空' })
+  @Validate(IsNumberOrNumericString)
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return parseFloat(value);
+    }
+    return value;
+  })
   value: number;
 
   @ApiProperty({

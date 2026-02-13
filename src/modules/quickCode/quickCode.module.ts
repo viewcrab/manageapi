@@ -7,5 +7,6 @@ import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.enti
   imports: [TypeOrmModule.forFeature([QuickCodeGroup, QuickCode])],
   controllers: [QuickCodeController],
   providers: [QuickCodeService],
+  exports: [QuickCodeService],
 })
 export class QuickCodeModule {}
