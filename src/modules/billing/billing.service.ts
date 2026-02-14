@@ -159,8 +159,8 @@ export class BillingService {
     // 格式化返回数据，包含用户信息和快码名称
     const formattedItems = items.map(item => ({
       ...item,
-      platformName: platformMap.get(item.platform) || item.platform,
-      billingTypeName: billingTypeMap.get(item.billingType) || item.billingType,
+      platformName: item.platform ? platformMap.get(item.platform) : item.platform,
+      billingTypeName: item.billingType ?　billingTypeMap.get(item.billingType)　: item.billingType,
       user: item.userId ? {
         id: item.userId,
         userCode: (item as any).user?.userCode,

@@ -57,6 +57,8 @@ export class BillingController {
     @Req() req: AnyObject,
   ) {
     const userId = (req.user as AnyObject).userId as string;
+    dto.platform = dto.platform || '';
+    dto.billingType = dto.billingType || '';
     return this.billingService.update(dto, userId);
   }
 

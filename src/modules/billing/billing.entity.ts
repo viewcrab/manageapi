@@ -25,10 +25,10 @@ export class Billing {
   value: number; // 花费金额
 
   @Column({ length: 50 })
-  platform: string; // 平台：京东、超市等
+  platform?: string; // 平台：京东、超市等
 
   @Column({ length: 50 })
-  billingType: string; // 分类：教育、医疗等
+  billingType?: string; // 分类：教育、医疗等
 
   @Column({ length: 50 })
   type: string; // 分类：教育、医疗等
