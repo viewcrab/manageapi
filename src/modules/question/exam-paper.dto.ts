@@ -10,6 +10,11 @@ export class PaperQuestionItemDto {
   @IsString()
   questionId: string;
 
+  @ApiPropertyOptional({ description: '部分ID', example: 'section-001' })
+  @IsOptional()
+  @IsString()
+  sectionId?: string;
+
   @ApiPropertyOptional({ description: '排序', example: 0 })
   @IsOptional()
   @IsNumber()
@@ -20,6 +25,45 @@ export class PaperQuestionItemDto {
   @Min(0.5)
   @Max(100)
   score: number;
+}
+
+/**
+ * 试卷部分（大题）DTO
+ */
+export class PaperSectionDto {
+  @ApiPropertyOptional({ description: '部分ID（编辑时传入）' })
+  @IsOptional()
+  @IsString()
+  id?: string;
+
+  @ApiProperty({ description: '部分标题', example: '第一大题：单选题' })
+  @IsString()
+  title: string;
+
+  @ApiPropertyOptional({ description: '部分描述' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ description: '题型', example: 'SINGLE' })
+  @IsString()
+  type: string;
+
+  @ApiPropertyOptional({ description: '排序', example: 0 })
+  @IsOptional()
+  @IsNumber()
+  sort?: number;
+
+  @ApiProperty({ description: '每题分值', example: 2 })
+  @IsNumber()
+  @Min(0.5)
+  @Max(100)
+  scorePerQuestion: number;
+
+  @ApiProperty({ description: '该部分的试题ID列表', type: [String] })
+  @IsArray()
+  @IsString({ each: true })
+  questionIds: string[];
 }
 
 /**
@@ -55,11 +99,19 @@ export class CreateExamPaperDto {
   @IsBoolean()
   isQuestionRandom?: boolean;
 
-  @ApiProperty({ description: '试卷试题列表', type: [PaperQuestionItemDto] })
+  @ApiPropertyOptional({ description: '试卷部分（大题）列表', type: [PaperSectionDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PaperSectionDto)
+  sections?: PaperSectionDto[];
+
+  @ApiPropertyOptional({ description: '试卷试题列表（不分部分时使用）', type: [PaperQuestionItemDto] })
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PaperQuestionItemDto)
-  questions: PaperQuestionItemDto[];
+  questions?: PaperQuestionItemDto[];
 }
 
 /**

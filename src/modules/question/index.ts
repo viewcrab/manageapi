@@ -8,6 +8,7 @@ export * from './question-category.entity';
 export * from './question-category.service';
 export * from './question-category.controller';
 export * from './exam-paper.entity';
+export * from './exam-paper-section.entity';
 export * from './exam-paper-question.entity';
 export * from './exam-record.entity';
 export * from './exam-answer.entity';

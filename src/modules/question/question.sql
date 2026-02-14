@@ -44,12 +44,14 @@ CREATE TABLE IF NOT EXISTS `exam_paper` (
 CREATE TABLE IF NOT EXISTS `exam_paper_question` (
   `id` varchar(36) NOT NULL,
   `paper_id` varchar(36) NOT NULL COMMENT '试卷ID',
+  `section_id` varchar(36) DEFAULT NULL COMMENT '部分ID',
   `question_id` varchar(36) NOT NULL COMMENT '试题ID',
   `sort` int NOT NULL DEFAULT '0' COMMENT '排序',
   `score` decimal(5,2) NOT NULL COMMENT '该题在试卷中的分值',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_paper_question` (`paper_id`,`question_id`),
   KEY `idx_paper_id` (`paper_id`),
+  KEY `idx_section_id` (`section_id`),
   KEY `idx_question_id` (`question_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试卷试题关联表';
 
@@ -129,3 +131,18 @@ CREATE TABLE IF NOT EXISTS `user_wrong_question` (
   KEY `idx_is_mastered` (`is_mastered`),
   KEY `idx_last_wrong_time` (`last_wrong_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户错题本表';
+
+-- 试卷部分（大题）表
+CREATE TABLE IF NOT EXISTS `exam_paper_section` (
+  `id` varchar(36) NOT NULL,
+  `paper_id` varchar(36) NOT NULL COMMENT '试卷ID',
+  `title` varchar(100) NOT NULL COMMENT '部分标题',
+  `description` text COMMENT '部分描述',
+  `type` varchar(20) NOT NULL COMMENT '题型',
+  `sort` int NOT NULL DEFAULT '0' COMMENT '排序',
+  `score_per_question` decimal(5,2) NOT NULL DEFAULT '1.00' COMMENT '每题分值',
+  PRIMARY KEY (`id`),
+  KEY `idx_paper_id` (`paper_id`),
+  KEY `idx_type` (`type`),
+  KEY `idx_sort` (`sort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试卷部分（大题）表';

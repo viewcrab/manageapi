@@ -14,6 +14,7 @@ import { ExamStatisticsService } from './exam-statistics.service';
 import { Question } from './question.entity';
 import { QuestionCategory } from './question-category.entity';
 import { ExamPaper } from './exam-paper.entity';
+import { ExamPaperSection } from './exam-paper-section.entity';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
 import { ExamRecord } from './exam-record.entity';
 import { ExamAnswer } from './exam-answer.entity';
@@ -24,6 +25,7 @@ import { UserWrongQuestion } from './user-wrong-question.entity';
     Question,
     QuestionCategory,
     ExamPaper,
+    ExamPaperSection,
     ExamPaperQuestion,
     ExamRecord,
     ExamAnswer,

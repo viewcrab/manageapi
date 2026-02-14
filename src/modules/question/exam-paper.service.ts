@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
 import { ExamPaper } from './exam-paper.entity';
+import { ExamPaperSection } from './exam-paper-section.entity';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
 import { ExamRecord } from './exam-record.entity';
 import { ExamAnswer } from './exam-answer.entity';
@@ -18,6 +19,8 @@ export class ExamPaperService {
   constructor(
     @InjectRepository(ExamPaper)
     private examPaperRepository: Repository<ExamPaper>,
+    @InjectRepository(ExamPaperSection)
+    private examPaperSectionRepository: Repository<ExamPaperSection>,
     @InjectRepository(ExamPaperQuestion)
     private examPaperQuestionRepository: Repository<ExamPaperQuestion>,
     @InjectRepository(ExamRecord)
@@ -34,12 +37,25 @@ export class ExamPaperService {
    * 创建试卷
    */
   async create(dto: CreateExamPaperDto, userId: string): Promise<ExamPaper> {
-    // 计算总分
-    const totalScore = dto.questions.reduce((sum, q) => sum + q.score, 0);
+    let totalScore = 0;
+
+    // 如果有部分，按部分计算总分
+    if (dto.sections && dto.sections.length > 0) {
+      totalScore = dto.sections.reduce((sum, section) => {
+        return sum + (section.scorePerQuestion * section.questionIds.length);
+      }, 0);
+    } else if (dto.questions && dto.questions.length > 0) {
+      // 否则按试题计算总分
+      totalScore = dto.questions.reduce((sum, q) => sum + q.score, 0);
+    }
 
     const examPaper = this.examPaperRepository.create({
-      ...dto,
+      title: dto.title,
+      description: dto.description,
       totalScore,
+      passScore: dto.passScore,
+      timeLimit: dto.timeLimit,
+      isQuestionRandom: dto.isQuestionRandom,
       createUserCode: userId,
       createTime: getTimeInt(),
       updateTime: getTimeInt(),
@@ -47,17 +63,43 @@ export class ExamPaperService {
 
     const saved = await this.examPaperRepository.save(examPaper);
 
-    // 保存试卷试题关联
-    const paperQuestions = dto.questions.map((q, index) =>
-      this.examPaperQuestionRepository.create({
-        paperId: saved.id,
-        questionId: q.questionId,
-        sort: q.sort ?? index,
-        score: q.score,
-      }),
-    );
+    // 如果有部分，保存部分和试题
+    if (dto.sections && dto.sections.length > 0) {
+      for (const sectionDto of dto.sections) {
+        const section = this.examPaperSectionRepository.create({
+          paperId: saved.id,
+          title: sectionDto.title,
+          description: sectionDto.description,
+          type: sectionDto.type,
+          sort: sectionDto.sort ?? 0,
+          scorePerQuestion: sectionDto.scorePerQuestion,
+        });
+        const savedSection = await this.examPaperSectionRepository.save(section);
 
-    await this.examPaperQuestionRepository.save(paperQuestions);
+        // 保存该部分的试题
+        const paperQuestions = sectionDto.questionIds.map((questionId, index) =>
+          this.examPaperQuestionRepository.create({
+            paperId: saved.id,
+            sectionId: savedSection.id,
+            questionId,
+            sort: index,
+            score: sectionDto.scorePerQuestion,
+          }),
+        );
+        await this.examPaperQuestionRepository.save(paperQuestions);
+      }
+    } else if (dto.questions && dto.questions.length > 0) {
+      // 否则直接保存试题（不分部分）
+      const paperQuestions = dto.questions.map((q, index) =>
+        this.examPaperQuestionRepository.create({
+          paperId: saved.id,
+          questionId: q.questionId,
+          sort: q.sort ?? index,
+          score: q.score,
+        }),
+      );
+      await this.examPaperQuestionRepository.save(paperQuestions);
+    }
 
     return saved;
   }
@@ -74,12 +116,25 @@ export class ExamPaperService {
       throw new NotFoundException('试卷不存在');
     }
 
-    // 计算总分
-    const totalScore = dto.questions.reduce((sum, q) => sum + q.score, 0);
+    let totalScore = 0;
+
+    // 如果有部分，按部分计算总分
+    if (dto.sections && dto.sections.length > 0) {
+      totalScore = dto.sections.reduce((sum, section) => {
+        return sum + (section.scorePerQuestion * section.questionIds.length);
+      }, 0);
+    } else if (dto.questions && dto.questions.length > 0) {
+      // 否则按试题计算总分
+      totalScore = dto.questions.reduce((sum, q) => sum + q.score, 0);
+    }
 
     Object.assign(examPaper, {
-      ...dto,
+      title: dto.title,
+      description: dto.description,
       totalScore,
+      passScore: dto.passScore,
+      timeLimit: dto.timeLimit,
+      isQuestionRandom: dto.isQuestionRandom,
       updateTime: getTimeInt(),
     });
 
@@ -87,18 +142,45 @@ export class ExamPaperService {
 
     // 删除旧的关联
     await this.examPaperQuestionRepository.delete({ paperId: dto.id });
+    await this.examPaperSectionRepository.delete({ paperId: dto.id });
 
-    // 保存新的试卷试题关联
-    const paperQuestions = dto.questions.map((q, index) =>
-      this.examPaperQuestionRepository.create({
-        paperId: saved.id,
-        questionId: q.questionId,
-        sort: q.sort ?? index,
-        score: q.score,
-      }),
-    );
+    // 如果有部分，保存部分和试题
+    if (dto.sections && dto.sections.length > 0) {
+      for (const sectionDto of dto.sections) {
+        const section = this.examPaperSectionRepository.create({
+          paperId: saved.id,
+          title: sectionDto.title,
+          description: sectionDto.description,
+          type: sectionDto.type,
+          sort: sectionDto.sort ?? 0,
+          scorePerQuestion: sectionDto.scorePerQuestion,
+        });
+        const savedSection = await this.examPaperSectionRepository.save(section);
 
-    await this.examPaperQuestionRepository.save(paperQuestions);
+        // 保存该部分的试题
+        const paperQuestions = sectionDto.questionIds.map((questionId, index) =>
+          this.examPaperQuestionRepository.create({
+            paperId: saved.id,
+            sectionId: savedSection.id,
+            questionId,
+            sort: index,
+            score: sectionDto.scorePerQuestion,
+          }),
+        );
+        await this.examPaperQuestionRepository.save(paperQuestions);
+      }
+    } else if (dto.questions && dto.questions.length > 0) {
+      // 否则直接保存试题（不分部分）
+      const paperQuestions = dto.questions.map((q, index) =>
+        this.examPaperQuestionRepository.create({
+          paperId: saved.id,
+          questionId: q.questionId,
+          sort: q.sort ?? index,
+          score: q.score,
+        }),
+      );
+      await this.examPaperQuestionRepository.save(paperQuestions);
+    }
 
     return saved;
   }
@@ -119,7 +201,7 @@ export class ExamPaperService {
   async findById(id: string): Promise<ExamPaper> {
     const examPaper = await this.examPaperRepository.findOne({
       where: { id, enabled: 'Y' },
-      relations: ['questions', 'questions.question'],
+      relations: ['sections', 'sections.questions', 'sections.questions.question', 'questions', 'questions.question'],
     });
 
     if (!examPaper) {

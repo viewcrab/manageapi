@@ -1,6 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany, JoinColumn } from 'typeorm';
 import { getTimeInt } from '@app/utils';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
+import { ExamPaperSection } from './exam-paper-section.entity';
 
 /**
  * 试卷实体
@@ -49,6 +50,11 @@ export class ExamPaper {
   /** 创建人ID */
   @Column({ name: 'create_user_code', length: 50 })
   createUserCode: string;
+
+  /** 试卷部分（大题）关联 */
+  @OneToMany(() => ExamPaperSection, (section) => section.examPaper, { cascade: true })
+  @JoinColumn({ name: 'id', referencedColumnName: 'paper_id' })
+  sections: ExamPaperSection[];
 
   /** 试卷试题关联 */
   @OneToMany(() => ExamPaperQuestion, (epq) => epq.examPaper, { cascade: true })
