@@ -30,14 +30,18 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `lng` double DEFAULT NULL,
   `lat` double DEFAULT NULL,
   `user_id` varchar(255) NOT NULL,
-  `billing_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
+  `billing_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   `billing_desc` varchar(500) DEFAULT NULL,
   `enabled` varchar(255) NOT NULL DEFAULT 'Y',
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.billing 的数据：~0 rows (大约)
+-- 正在导出表  itv_all.billing 的数据：~3 rows (大约)
+REPLACE INTO `billing` (`id`, `value`, `platform`, `billingType`, `type`, `address`, `lng`, `lat`, `user_id`, `billing_time`, `billing_desc`, `enabled`, `update_time`) VALUES
+	('50c9f9c3-de58-417f-815a-9d1b6b55ad34', 12.20, 'jd', 'LEARN', 'OUTPUT', NULL, NULL, NULL, 'annod', 1769961600, NULL, 'Y', 1770954630),
+	('becf650a-01ba-4064-b455-b184d322ac29', 50.20, 'jd', 'DOCTOR', 'OUTPUT', NULL, NULL, NULL, 'annod', 1769961600, NULL, 'Y', 1771077664),
+	('e26cc0c8-528d-456a-bf27-02d2717fb102', 16000.00, '', '', 'INPUT', NULL, NULL, NULL, 'annod', 1771082663, '工资', 'Y', 1771077664);
 
 -- 导出  表 itv_all.category 结构
 CREATE TABLE IF NOT EXISTS `category` (
@@ -65,6 +69,100 @@ REPLACE INTO `category` (`id`, `pid`, `label`, `value`, `icon`, `desc`, `create_
 	(7, NULL, '星辰未来集团', 'XF-Group', NULL, '宇宙集团', 0, 0, 'XF-Group'),
 	(8, NULL, '鸿图伟业集团', 'HW-Group', NULL, '鸿图伟业集团', 1767163658, 1767163658, 'HW-Group');
 
+-- 导出  表 itv_all.exam_answer 结构
+CREATE TABLE IF NOT EXISTS `exam_answer` (
+  `id` varchar(36) NOT NULL,
+  `record_id` varchar(255) NOT NULL,
+  `question_id` varchar(255) NOT NULL,
+  `answer` text DEFAULT NULL,
+  `score` decimal(5,2) DEFAULT NULL,
+  `is_correct` tinyint(4) DEFAULT NULL,
+  `grader_id` varchar(255) DEFAULT NULL,
+  `grade_time` bigint(20) DEFAULT NULL,
+  `comment` text DEFAULT NULL,
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  `option_order` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`option_order`)),
+  PRIMARY KEY (`id`),
+  KEY `FK_b1bc11c27949eb27e9574fc1137` (`record_id`),
+  KEY `FK_d0516c0dcb58d91fa62b174a703` (`question_id`),
+  CONSTRAINT `FK_b1bc11c27949eb27e9574fc1137` FOREIGN KEY (`record_id`) REFERENCES `exam_record` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  CONSTRAINT `FK_d0516c0dcb58d91fa62b174a703` FOREIGN KEY (`question_id`) REFERENCES `question` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.exam_answer 的数据：~0 rows (大约)
+
+-- 导出  表 itv_all.exam_paper 结构
+CREATE TABLE IF NOT EXISTS `exam_paper` (
+  `id` varchar(36) NOT NULL,
+  `title` varchar(200) NOT NULL,
+  `description` text DEFAULT NULL,
+  `total_score` decimal(8,2) NOT NULL DEFAULT 100.00,
+  `pass_score` decimal(8,2) NOT NULL DEFAULT 60.00,
+  `time_limit` int(11) DEFAULT NULL,
+  `is_question_random` tinyint(4) NOT NULL DEFAULT 0,
+  `enabled` varchar(255) NOT NULL DEFAULT 'Y',
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  `create_user_code` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.exam_paper 的数据：~0 rows (大约)
+
+-- 导出  表 itv_all.exam_paper_question 结构
+CREATE TABLE IF NOT EXISTS `exam_paper_question` (
+  `id` varchar(36) NOT NULL,
+  `paper_id` varchar(255) NOT NULL,
+  `question_id` varchar(255) NOT NULL,
+  `sort` int(11) NOT NULL DEFAULT 0,
+  `score` decimal(5,2) NOT NULL,
+  `section_id` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FK_e61c03e39a04e5897ea97c8e2e2` (`paper_id`),
+  KEY `FK_b0c18463a5d4dafd8f467d6c965` (`question_id`),
+  KEY `FK_a6557b9aca51cffe36fea6ab1f2` (`section_id`),
+  CONSTRAINT `FK_a6557b9aca51cffe36fea6ab1f2` FOREIGN KEY (`section_id`) REFERENCES `exam_paper_section` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  CONSTRAINT `FK_b0c18463a5d4dafd8f467d6c965` FOREIGN KEY (`question_id`) REFERENCES `question` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  CONSTRAINT `FK_e61c03e39a04e5897ea97c8e2e2` FOREIGN KEY (`paper_id`) REFERENCES `exam_paper` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.exam_paper_question 的数据：~0 rows (大约)
+
+-- 导出  表 itv_all.exam_paper_section 结构
+CREATE TABLE IF NOT EXISTS `exam_paper_section` (
+  `id` varchar(36) NOT NULL,
+  `paper_id` varchar(255) NOT NULL,
+  `title` varchar(100) NOT NULL,
+  `description` text DEFAULT NULL,
+  `type` varchar(20) NOT NULL,
+  `sort` int(11) NOT NULL DEFAULT 0,
+  `score_per_question` decimal(5,2) NOT NULL DEFAULT 1.00,
+  PRIMARY KEY (`id`),
+  KEY `FK_fb46b64a8627effea52048ef5ab` (`paper_id`),
+  CONSTRAINT `FK_fb46b64a8627effea52048ef5ab` FOREIGN KEY (`paper_id`) REFERENCES `exam_paper` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.exam_paper_section 的数据：~0 rows (大约)
+
+-- 导出  表 itv_all.exam_record 结构
+CREATE TABLE IF NOT EXISTS `exam_record` (
+  `id` varchar(36) NOT NULL,
+  `paper_id` varchar(255) NOT NULL,
+  `user_id` varchar(255) NOT NULL,
+  `start_time` bigint(20) NOT NULL,
+  `end_time` bigint(20) DEFAULT NULL,
+  `total_score` decimal(8,2) DEFAULT NULL,
+  `status` enum('IN_PROGRESS','SUBMITTED','GRADING','COMPLETED') NOT NULL DEFAULT 'IN_PROGRESS',
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FK_34cd98bed36d589c895bb3b0137` (`paper_id`),
+  CONSTRAINT `FK_34cd98bed36d589c895bb3b0137` FOREIGN KEY (`paper_id`) REFERENCES `exam_paper` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.exam_record 的数据：~0 rows (大约)
+
 -- 导出  表 itv_all.family 结构
 CREATE TABLE IF NOT EXISTS `family` (
   `id` varchar(255) NOT NULL,
@@ -72,8 +170,8 @@ CREATE TABLE IF NOT EXISTS `family` (
   `ownerId` varchar(255) NOT NULL,
   `avatar` varchar(255) DEFAULT NULL,
   `desc` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1771129879,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1771129879,
   PRIMARY KEY (`id`),
   KEY `FK_5dc3f0d6fc1d54fd5ca70fca5bf` (`ownerId`),
   CONSTRAINT `FK_5dc3f0d6fc1d54fd5ca70fca5bf` FOREIGN KEY (`ownerId`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
@@ -92,7 +190,7 @@ CREATE TABLE IF NOT EXISTS `family_member` (
   `role` varchar(255) NOT NULL DEFAULT 'member',
   `enabled` varchar(10) NOT NULL DEFAULT 'Y',
   `desc` varchar(255) DEFAULT NULL,
-  `applied_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
+  `applied_time` int(10) unsigned NOT NULL DEFAULT 1771129879,
   `approved_time` int(10) unsigned DEFAULT NULL,
   `rejected_time` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -130,6 +228,49 @@ REPLACE INTO `family_member` (`id`, `familyId`, `userId`, `status`, `role`, `ena
 	('xmG47px3ZpI1t_gl', 'TdHsLjZ5Jp9nEqWn', '9fFBlumdne3OonzX', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL),
 	('YtfRDiGSBVGYuTf7', 'TdHsLjZ5Jp9nEqWn', '69aPXEG5d6IH3_2m', 4, 'member', 'Y', NULL, 1770827291, NULL, NULL);
 
+-- 导出  表 itv_all.question 结构
+CREATE TABLE IF NOT EXISTS `question` (
+  `id` varchar(36) NOT NULL,
+  `title` varchar(200) NOT NULL,
+  `type` enum('JUDGE','SINGLE','MULTI','FILL','ESSAY') NOT NULL DEFAULT 'SINGLE',
+  `content` text DEFAULT NULL,
+  `answer` text DEFAULT NULL,
+  `score` decimal(5,2) NOT NULL DEFAULT 1.00,
+  `analysis` text DEFAULT NULL,
+  `difficulty` enum('EASY','MEDIUM','HARD') NOT NULL DEFAULT 'MEDIUM',
+  `category_id` varchar(255) DEFAULT NULL,
+  `is_options_random` tinyint(4) NOT NULL DEFAULT 0,
+  `enabled` varchar(255) NOT NULL DEFAULT 'Y',
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  `create_user_code` varchar(50) NOT NULL,
+  `options` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`options`)),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.question 的数据：~1 rows (大约)
+REPLACE INTO `question` (`id`, `title`, `type`, `content`, `answer`, `score`, `analysis`, `difficulty`, `category_id`, `is_options_random`, `enabled`, `create_time`, `update_time`, `create_user_code`, `options`) VALUES
+	('3dcae0f8-4451-43fd-9687-557117c23c47', '单选题', 'SINGLE', '单选题单选题单选题单选题单选题单选题', 'A', 2.00, '10', 'MEDIUM', NULL, 0, 'Y', 1770995237, 1771086612, 'annod', NULL);
+
+-- 导出  表 itv_all.question_category 结构
+CREATE TABLE IF NOT EXISTS `question_category` (
+  `id` varchar(36) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` text DEFAULT NULL,
+  `sort` int(11) NOT NULL DEFAULT 0,
+  `enabled` varchar(255) NOT NULL DEFAULT 'Y',
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  `create_user_code` varchar(50) NOT NULL,
+  `mpath` varchar(255) DEFAULT '',
+  `parentId` varchar(36) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FK_0ca20cf5680780a9697e38f1be0` (`parentId`),
+  CONSTRAINT `FK_0ca20cf5680780a9697e38f1be0` FOREIGN KEY (`parentId`) REFERENCES `question_category` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.question_category 的数据：~0 rows (大约)
+
 -- 导出  表 itv_all.quick_code 结构
 CREATE TABLE IF NOT EXISTS `quick_code` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -144,13 +285,18 @@ CREATE TABLE IF NOT EXISTS `quick_code` (
   `group_code` varchar(100) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_a69fdd371cac15da9dfb32ca57` (`value`)
-) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.quick_code 的数据：~3 rows (大约)
+-- 正在导出表  itv_all.quick_code 的数据：~8 rows (大约)
 REPLACE INTO `quick_code` (`id`, `pid`, `label`, `value`, `path`, `icon`, `desc`, `create_time`, `update_time`, `group_code`) VALUES
-	(9, NULL, '金融', 'ring', 'ring', NULL, '金融', 1770478129, 1770478129, 'big'),
-	(10, 9, '股票', 'code', 'ring/code', NULL, NULL, 1770478146, 1770478146, 'big'),
-	(11, NULL, '医疗', 'doctor', 'doctor', NULL, NULL, 1770481726, 1770481726, 'big');
+	(13, NULL, '京东', 'jd', 'jd', NULL, NULL, 1770908924, 1770908924, 'platform'),
+	(14, NULL, '淘宝', 'taobao', 'taobao', NULL, NULL, 1770908939, 1770908939, 'platform'),
+	(15, NULL, '阿里巴巴', '1688', '1688', NULL, NULL, 1770908959, 1770908959, 'platform'),
+	(16, NULL, '抖音', 'titok', 'titok', NULL, NULL, 1770908981, 1770908981, 'platform'),
+	(17, NULL, '教育', 'LEARN', 'LEARN', NULL, NULL, 1770909120, 1770909120, 'BILLING_TYPE'),
+	(18, NULL, '医疗', 'DOCTOR', 'DOCTOR', NULL, NULL, 1770909208, 1770909208, 'BILLING_TYPE'),
+	(19, NULL, '收入', 'INPUT', 'INPUT', NULL, NULL, 1770909351, 1770909351, 'INPUT_OUTPUT'),
+	(20, NULL, '支出', 'OUTPUT', 'OUTPUT', NULL, NULL, 1770909374, 1770909374, 'INPUT_OUTPUT');
 
 -- 导出  表 itv_all.quick_code_group 结构
 CREATE TABLE IF NOT EXISTS `quick_code_group` (
@@ -163,12 +309,13 @@ CREATE TABLE IF NOT EXISTS `quick_code_group` (
   `update_time` int(10) unsigned NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_7b08450bfbe8cc7e8ced4c3b22` (`group_value`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.quick_code_group 的数据：~2 rows (大约)
+-- 正在导出表  itv_all.quick_code_group 的数据：~3 rows (大约)
 REPLACE INTO `quick_code_group` (`id`, `group_label`, `group_value`, `icon`, `desc`, `create_time`, `update_time`) VALUES
-	(5, '记帐分类', 'billing', NULL, NULL, 1767608018, 1767608018),
-	(7, '大快码', 'big', NULL, NULL, 1770477686, 1770477686);
+	(5, '帐单分类', 'BILLING_TYPE', NULL, NULL, 1767608018, 1770909086),
+	(8, '平台', 'PLATFORM', NULL, NULL, 1770908907, 1770909039),
+	(9, '收入支出', 'INPUT_OUTPUT', NULL, NULL, 1770909334, 1770909334);
 
 -- 导出  表 itv_all.resource 结构
 CREATE TABLE IF NOT EXISTS `resource` (
@@ -181,7 +328,7 @@ CREATE TABLE IF NOT EXISTS `resource` (
   `resource_type` text NOT NULL,
   `system` varchar(50) NOT NULL,
   `icon` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned DEFAULT 1770854651,
+  `create_time` int(10) unsigned DEFAULT 1771129880,
   `sort` int(10) unsigned NOT NULL DEFAULT 1,
   `update_time` int(10) unsigned DEFAULT NULL,
   `create_user` varchar(100) DEFAULT NULL,
@@ -191,15 +338,22 @@ CREATE TABLE IF NOT EXISTS `resource` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.resource 的数据：~7 rows (大约)
+-- 正在导出表  itv_all.resource 的数据：~14 rows (大约)
 REPLACE INTO `resource` (`id`, `pid`, `resource_name`, `resource_code`, `resource_path`, `type`, `resource_type`, `system`, `icon`, `create_time`, `sort`, `update_time`, `create_user`, `update_user`, `enabled`, `extend`) VALUES
+	('19qnI_V3I09Q6dvI', 'HjqelqKioCBB8LMp', '帐单', NULL, '/billing', 'PAGE', 'PC', 'system', NULL, 1770907986, 1, NULL, NULL, NULL, 'Y', NULL),
 	('4bR0TaI7MX9mGkm3', 'Hm9uvjSnAwsJCp4y', '菜单管理', NULL, '/menu', 'PAGE', 'PC', 'system', '', 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
 	('8ki4qB_qoVdFT2n6', '4bR0TaI7MX9mGkm3', '编辑', 'menu:btn:edit', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 2, NULL, NULL, NULL, 'Y', NULL),
+	('9C1vsoMOsMy9EtsY', 'Hm9uvjSnAwsJCp4y', '用户管理', NULL, '/auth/user', 'PAGE', 'PC', 'system', NULL, 1770955648, 4, NULL, NULL, NULL, 'Y', NULL),
+	('aL7-QK9RkJK9IR99', 'J_k_gzSEfA78v-Tq', '试题', NULL, '/question', 'PAGE', 'PC', 'system', NULL, 1770995409, 1, NULL, NULL, NULL, 'Y', NULL),
 	('DPbpppk3f4zVEEh_', 'Hm9uvjSnAwsJCp4y', '快码维护', NULL, '/quick/code', 'PAGE', 'PC', 'system', NULL, 1770824638, 3, NULL, NULL, NULL, 'Y', NULL),
+	('HjqelqKioCBB8LMp', NULL, '日常应用', NULL, NULL, 'MENU', 'PC', 'system', NULL, 1770907986, 3, NULL, NULL, NULL, 'Y', NULL),
 	('Hm9uvjSnAwsJCp4y', NULL, '系统管理', NULL, NULL, 'MENU', 'PC,APP,MINI_PROGRAM', 'system', NULL, 1770438117, 2, NULL, NULL, NULL, 'Y', NULL),
-	('la925KIgTB8FNvee', NULL, '首页', NULL, '/', 'PAGE', 'PC', 'system', NULL, 1770854651, 1, NULL, NULL, NULL, 'Y', NULL),
+	('J_k_gzSEfA78v-Tq', NULL, '考试', NULL, NULL, 'MENU', 'PC', 'system', NULL, 1770995409, 4, NULL, NULL, NULL, 'Y', NULL),
+	('P0vMv8DaFLJL2Ji0', NULL, '首页', NULL, '/', 'PAGE', 'PC', 'system', NULL, 1770960275, 1, NULL, NULL, NULL, 'Y', NULL),
 	('pOW9IRPPLD2WTNk1', 'Hm9uvjSnAwsJCp4y', '角色管理', NULL, '/auth/role', 'PAGE', 'PC', 'system', NULL, 1770444330, 2, NULL, NULL, NULL, 'Y', NULL),
-	('vZUFucZiaLBf6mQX', '4bR0TaI7MX9mGkm3', '添加菜单按钮', 'menu:btn:add', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL);
+	('vZUFucZiaLBf6mQX', '4bR0TaI7MX9mGkm3', '添加菜单按钮', 'menu:btn:add', NULL, 'ELEMENT', 'PC', 'system', NULL, 1770438117, 1, NULL, NULL, NULL, 'Y', NULL),
+	('wpqULHd4wDNwm_62', 'J_k_gzSEfA78v-Tq', '试卷', NULL, '/exam/paper', 'PAGE', 'PC', 'system', NULL, 1770995409, 2, NULL, NULL, NULL, 'Y', NULL),
+	('ZiwxJiljADDVV6oy', 'Hm9uvjSnAwsJCp4y', '家庭管理', NULL, '/family', 'PAGE', 'PC', 'system', NULL, 1770960275, 5, NULL, NULL, NULL, 'Y', NULL);
 
 -- 导出  表 itv_all.role 结构
 CREATE TABLE IF NOT EXISTS `role` (
@@ -208,7 +362,7 @@ CREATE TABLE IF NOT EXISTS `role` (
   `system` varchar(50) NOT NULL,
   `role_type` varchar(50) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   `create_user` varchar(100) DEFAULT NULL,
   `update_time` int(10) unsigned DEFAULT NULL,
   `update_user` varchar(100) DEFAULT NULL,
@@ -230,7 +384,7 @@ CREATE TABLE IF NOT EXISTS `role_resource` (
   `role_id` varchar(16) NOT NULL,
   `resource_ids` text NOT NULL,
   `element_ids` text NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -239,7 +393,7 @@ CREATE TABLE IF NOT EXISTS `role_resource` (
 REPLACE INTO `role_resource` (`id`, `role_id`, `resource_ids`, `element_ids`, `create_time`, `create_user`) VALUES
 	('H1Dr_EiwRaVfmUyu', 'oprsZkzJ7GSx_Dpk', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,DPbpppk3f4zVEEh_', '', 1770853947, NULL),
 	('jm106LLJUnn_D_Eq', 'aFbMruqv-jA00C2g', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,DPbpppk3f4zVEEh_', 'vZUFucZiaLBf6mQX', 1770462236, NULL),
-	('Zd4FeCPWqwN-Xc2A', 'glyu3E_zhot20Aoc', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,la925KIgTB8FNvee,DPbpppk3f4zVEEh_', 'vZUFucZiaLBf6mQX,8ki4qB_qoVdFT2n6', 1770478779, NULL);
+	('Zd4FeCPWqwN-Xc2A', 'glyu3E_zhot20Aoc', '4bR0TaI7MX9mGkm3,pOW9IRPPLD2WTNk1,DPbpppk3f4zVEEh_,19qnI_V3I09Q6dvI,9C1vsoMOsMy9EtsY,ZiwxJiljADDVV6oy,P0vMv8DaFLJL2Ji0,aL7-QK9RkJK9IR99,wpqULHd4wDNwm_62', 'vZUFucZiaLBf6mQX,8ki4qB_qoVdFT2n6', 1770478779, NULL);
 
 -- 导出  表 itv_all.user 结构
 CREATE TABLE IF NOT EXISTS `user` (
@@ -251,8 +405,8 @@ CREATE TABLE IF NOT EXISTS `user` (
   `avatar` varchar(255) DEFAULT NULL,
   `name` varchar(255) DEFAULT NULL,
   `nickname` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1770854650,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_fe0500a8745daeb0ea476dc731` (`user_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -265,7 +419,7 @@ REPLACE INTO `user` (`id`, `user_code`, `mobile`, `pwd`, `enabled`, `avatar`, `n
 	('ab254513-d6cb-4613-bcee-bc79ef016b6a', 'admin2', '150184994552', 'amdin', 'Y', NULL, NULL, NULL, 0, 0),
 	('annod', 'admin', '15018499455', 'admin', 'Y', NULL, '小哥', '大哥', 1770431812, 1770431812),
 	('aS5dFgH8JjKlZxCv', 'yangli', '18927465038', 'hashed_password_placeholder', 'Y', NULL, '杨丽', '樱花奶昔', 1700000000, 1700000000),
-	('be3327c7-fc6d-4d15-b988-8d81bda5f2ec', 'admin4', '15018499451', 'amdin', 'Y', NULL, NULL, NULL, 0, 0),
+	('be3327c7-fc6d-4d15-b988-8d81bda5f2ec', 'admin4', '15018499451', 'amdin', 'N', NULL, NULL, NULL, 0, 1770958528),
 	('bN2cXmZ7AsDfGhJk', 'wanghao', '18730492856', 'hashed_password_placeholder', 'Y', NULL, '王浩', '风行千里', 1700000000, 1700000000),
 	('bV6cCxXzZaAsSdDf', 'hejing', '18830492756', 'hashed_password_placeholder', 'Y', NULL, '何静', '静水流深', 1700000000, 1700000000),
 	('cV2bNnMmLlKkJjHh', 'sunqi', '15039284765', 'hashed_password_placeholder', 'Y', NULL, '孙琦', '青柠气泡', 1700000000, 1700000000),
@@ -310,7 +464,7 @@ CREATE TABLE IF NOT EXISTS `user_role` (
   `id` varchar(255) NOT NULL,
   `user_id` varchar(100) NOT NULL,
   `role_id` varchar(16) NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1770854651,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1771129880,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -335,6 +489,31 @@ REPLACE INTO `user_role` (`id`, `user_id`, `role_id`, `create_time`, `create_use
 	('U0OB1OfoqgZ-zNiL', '69aPXEG5d6IH3_2m', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
 	('uE8mq_HlIMaZKdPi', 'bN2cXmZ7AsDfGhJk', 'glyu3E_zhot20Aoc', 1770549023, 'annod'),
 	('xZhzrz5M7LD58Sy7', 'mN7bVcX9ZzAaSsDd', 'glyu3E_zhot20Aoc', 1770549023, 'annod');
+
+-- 导出  表 itv_all.user_wrong_question 结构
+CREATE TABLE IF NOT EXISTS `user_wrong_question` (
+  `id` varchar(36) NOT NULL,
+  `user_id` varchar(255) NOT NULL,
+  `question_id` varchar(255) NOT NULL,
+  `record_id` varchar(255) DEFAULT NULL,
+  `userAnswer` text DEFAULT NULL,
+  `correctAnswer` text DEFAULT NULL,
+  `wrong_count` int(11) NOT NULL DEFAULT 1,
+  `last_wrong_time` bigint(20) NOT NULL,
+  `is_mastered` tinyint(4) NOT NULL DEFAULT 0,
+  `mastered_time` bigint(20) DEFAULT NULL,
+  `remark` text DEFAULT NULL,
+  `create_time` bigint(20) NOT NULL,
+  `update_time` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `IDX_00e3e4032dc7851525bced73dc` (`user_id`,`question_id`),
+  KEY `FK_b3bec37bb506a5be002023c0327` (`question_id`),
+  KEY `FK_c171c606c65b8c90a0c57a4fd65` (`record_id`),
+  CONSTRAINT `FK_b3bec37bb506a5be002023c0327` FOREIGN KEY (`question_id`) REFERENCES `question` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  CONSTRAINT `FK_c171c606c65b8c90a0c57a4fd65` FOREIGN KEY (`record_id`) REFERENCES `exam_record` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 正在导出表  itv_all.user_wrong_question 的数据：~0 rows (大约)
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
