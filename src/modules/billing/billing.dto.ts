@@ -40,11 +40,13 @@ export class CreateBillingDto {
   value: number;
 
   @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等, 支出时必填' })
+  @IsOptional()
   @IsString()
   @MaxLength(50)
   platform?: string;
 
   @ApiProperty({ example: '日用品', description: '消费分类，如：教育、医疗、食品、日用品等 支出时必填' })
+  @IsOptional()
   @IsString()
   @MaxLength(50)
   billingType?: string;
@@ -121,7 +123,7 @@ export class QueryBillingDto {
     description: '账单时间起始,时间戳(秒)',
   })
   @IsOptional()
-  @IsDateString()
+  @IsNumber()
   startTime?: number; // billingTime 起始
 
   @ApiPropertyOptional({
@@ -129,7 +131,7 @@ export class QueryBillingDto {
     description: '账单时间结束, 时间戳(秒)',
   })
   @IsOptional()
-  @IsDateString()
+  @IsNumber()
   endTime?: number; // billingTime 结束
 
   @ApiPropertyOptional({
