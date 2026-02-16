@@ -28,22 +28,10 @@ async function bootstrap() {
   SwaggerModule.setup('api-docs', app, document);
 
   app.enableCors({
-    origin: (origin, callback: (val: any, is?: boolean) => void) => {
-      // 允许无 origin 的请求（如移动 App、curl、Postman）
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      // 检查 origin 是否在白名单中
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true); // 允许
-      } else {
-        callback(new Error('Not allowed by CORS')); // 拒绝
-      }
-    },
-    credentials: true, // 如果需要携带 cookie
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    origin: true, // 允许所有来源，开发环境下使用
+    credentials: true, // 允许携带 cookie
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // 包含 OPTIONS 方法
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-access-token'], // 包含常用头
   });
 
   // app.useGlobalPipes(
