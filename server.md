@@ -37,3 +37,5 @@ GRANT ALL PRIVILEGES ON *.* TO 'admin'@'%' WITH GRANT OPTION;
 -- 刷新权限
 FLUSH PRIVILEGES;
 EXIT;
+
+pm2 start dist/main.js --name "my-nestjs-api" --env production
