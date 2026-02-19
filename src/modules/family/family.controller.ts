@@ -16,7 +16,7 @@ import {
 import { FamilyService } from './family.service';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
-import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, ApplyFamilyMemberDto, AuditMemberDto } from './dto/family.dto';
+import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, BatchInviteFamilyMemberDto, ApplyFamilyMemberDto, AuditMemberDto } from './dto/family.dto';
 import type { Request as RequestReq } from 'express';
 
 @ApiTags('家庭')
@@ -44,9 +44,14 @@ export class FamilyController {
   @ApiTags('邀请用户加入家庭')
   @Post('/invite')
   async inviteUser(
-    @Body(new ValidationPipe({ transform: true })) data: InviteFamilyMemberDto,
+    @Body(new ValidationPipe({ transform: true })) data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
   ) {
-    return await this.familyService.inviteToFamily(data.uesrId, data.familyId);
+    // 检查是否是批量邀请
+    if ('userIds' in data) {
+      return await this.familyService.batchInviteToFamily(data.userIds, data.familyId);
+    } else {
+      return await this.familyService.inviteToFamily(data.uesrId, data.familyId);
+    }
   }
 
   @ApiTags('用户申请加入家庭')
@@ -62,11 +67,11 @@ export class FamilyController {
   }
 
   @ApiTags('获取家庭成员列表')
-  @Get('/:familyId/members')
+  @Get('/members')
   @ApiOperation({ summary: '获取家庭成员列表' })
   @ApiQuery({ name: 'status', required: false, type: Number, description: '状态：0-待审核, 1-已通过, 2-已拒绝, 4-邀请中' })
   async getFamilyMembers(
-    @Param('familyId') familyId: string,
+    @Query('familyId') familyId: string,
     @Query('status') status?: number,
   ) {
     return await this.familyService.getFamilyMembers(familyId, status);

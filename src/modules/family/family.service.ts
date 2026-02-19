@@ -196,6 +196,75 @@ export class FamilyService {
     await this.familyMemberRepository.save(application);
   }
 
+  // 批量邀请用户加入家庭
+  async batchInviteToFamily(userIds: string[], familyId: string): Promise<{ success: boolean; message: string }> {
+    // 1. 检查家庭是否存在
+    const family = await this.familyRepository.findOneBy({ id: familyId });
+    if (!family) {
+      throw new NotFoundException('家庭不存在');
+    }
+
+    // 2. 过滤掉家主
+    const validUserIds = userIds.filter(userId => userId !== family.ownerId);
+    if (validUserIds.length === 0) {
+      return { success: false, message: '没有有效的用户可以邀请' };
+    }
+
+    // 3. 批量处理邀请
+    const results: Array<{ userId: string; success: boolean; message: string }> = [];
+    for (const userId of validUserIds) {
+      try {
+        // 检查是否已申请或已加入
+        const existing = await this.familyMemberRepository.findOneBy({
+          userId,
+          familyId,
+        });
+
+        if (existing) {
+          if (existing.status === MemberStatus.APPROVED) {
+            results.push({ userId, success: false, message: '该用户已经是该家庭成员' });
+            continue;
+          }
+          if (existing.status === MemberStatus.PENDING) {
+            results.push({ userId, success: false, message: '该用户已经申请加入该家庭，请审核一下' });
+            continue;
+          }
+
+          if (existing.status === MemberStatus.DISABLED) {
+            results.push({ userId, success: false, message: '该用户已经被该家庭拉入黑名单, 不能申请' });
+            continue;
+          }
+
+          if (existing.status === MemberStatus.INVITE) {
+            results.push({ userId, success: false, message: '该用已经被邀请加入该家庭, 等待用户同意' });
+            continue;
+          }
+
+          // 如果是 rejected，允许重新申请 → 可更新状态为 pending
+          existing.status = MemberStatus.PENDING;
+          await this.familyMemberRepository.save(existing);
+          results.push({ userId, success: true, message: '邀请成功' });
+        } else {
+          const application = this.familyMemberRepository.create({
+            userId,
+            familyId,
+            status: MemberStatus.INVITE,
+          });
+          await this.familyMemberRepository.save(application);
+          results.push({ userId, success: true, message: '邀请成功' });
+        }
+      } catch (error) {
+        results.push({ userId, success: false, message: '邀请失败' });
+      }
+    }
+
+    const successCount = results.filter(r => r.success).length;
+    return {
+      success: successCount > 0,
+      message: `成功邀请 ${successCount} 位用户，失败 ${results.length - successCount} 位用户`,
+    };
+  }
+
   // 获取家庭成员列表
   async getFamilyMembers(familyId: string, status?: number) {
     const queryBuilder = this.familyMemberRepository
@@ -206,7 +275,6 @@ export class FamilyService {
     if (status !== undefined) {
       queryBuilder.andWhere('member.status = :status', { status });
     }
-
     const members = await queryBuilder
       .select([
         'member.id',
@@ -227,19 +295,20 @@ export class FamilyService {
       .orderBy('member.appliedTime', 'DESC')
       .getMany();
 
-    return {
-      list: members.map(m => ({
-        id: m.id,
-        familyId: m.familyId,
-        userId: m.userId,
-        status: m.status,
-        role: m.role,
-        desc: m.desc,
-        appliedTime: m.appliedTime,
-        approvedTime: m.approvedTime,
-        user: m.user,
-      })),
-    };
+    return members.map((m) => ({
+      id: m.id,
+      familyId: m.familyId,
+      userId: m.userId,
+      status: m.status,
+      role: m.role,
+      desc: m.desc,
+      appliedTime: m.appliedTime,
+      approvedTime: m.approvedTime,
+      name: m.user.name,
+      nickname: m.user.nickname,
+      avatar: m.user.avatar,
+      mobile: m.user.mobile,
+    }));
   }
 
   // 审核家庭成员

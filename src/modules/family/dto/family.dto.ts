@@ -67,6 +67,17 @@ export class InviteFamilyMemberDto {
   uesrId: string;
 }
 
+// 批量邀请用户加入家庭
+export class BatchInviteFamilyMemberDto {
+  @IsNotEmpty()
+  @IsString()
+  familyId: string;
+
+  @IsNotEmpty()
+  @IsString({ each: true })
+  userIds: string[];
+}
+
 // 申请加入家庭
 export class ApplyFamilyMemberDto {
   @IsNotEmpty()

@@ -21,7 +21,6 @@ export interface PlatformSummary {
   totalValue: number;
 }
 
-
 @Injectable()
 export class BillingService {
   constructor(
@@ -160,7 +159,7 @@ export class BillingService {
     const formattedItems = items.map(item => ({
       ...item,
       platformName: item.platform ? platformMap.get(item.platform) : item.platform,
-      billingTypeName: item.billingType ?　billingTypeMap.get(item.billingType)　: item.billingType,
+      billingTypeName: item.billingType ? billingTypeMap.get(item.billingType) : item.billingType,
       user: item.userId ? {
         id: item.userId,
         userCode: (item as any).user?.userCode,

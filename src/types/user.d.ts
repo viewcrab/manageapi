@@ -3,7 +3,7 @@ type UserItem = {
   userCode: string;
   pwd: string;
   mobile: string;
-  nickName: string | null
+  nickName: string | null;
 };
 
 type UserInfo = {
@@ -13,7 +13,7 @@ type UserInfo = {
   phone: string; // 用户手机号
   userId: string; // 身份证
   avatar: string; // 头像
-  pid: string; //用户关联id
+  mobile: string; // 用户手机号
 };
 
 type UserLoginToken = {
@@ -21,7 +21,7 @@ type UserLoginToken = {
   token: string;
   userCode: string;
   mobile: string;
-  nickName: string | null; 
+  nickName: string | null;
 };
 
 type UserRegisterParams = { userCode: string; mobile: string; pwd: string };
