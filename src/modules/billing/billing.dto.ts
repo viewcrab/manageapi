@@ -189,6 +189,14 @@ export class QueryBillingDto {
   @IsString()
   address?: string; // 地址模糊搜索
 
+  @ApiPropertyOptional({
+    example: 'INPUT',
+    description: '收入还是支出',
+  })
+  @IsOptional()
+  @IsString()
+  type?: string;
+
   @ApiProperty({
     example: 'user-123',
     description: '用户id可以不用传，会从登录中获取',

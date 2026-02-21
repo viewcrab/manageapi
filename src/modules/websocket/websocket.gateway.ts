@@ -34,8 +34,7 @@ interface ReplyMessageData {
   },
 })
 export class WebSocketGatewayService
-  implements OnGatewayConnection, OnGatewayDisconnect
-{
+  implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 

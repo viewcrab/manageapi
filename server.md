@@ -35,7 +35,7 @@ CREATE USER 'admin'@'%' IDENTIFIED BY 'itvwork_xkx_nxm_1129';
 GRANT ALL PRIVILEGES ON *.* TO 'admin'@'%' WITH GRANT OPTION;
 
 -- 刷新权限
-FLUSH PRIVILEGES;
+FLUSH PRIVILEGES;  
 EXIT;
 
 pm2 start dist/main.js --name "my-nestjs-api" --env production

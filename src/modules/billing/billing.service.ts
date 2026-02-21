@@ -27,7 +27,7 @@ export class BillingService {
     @InjectRepository(Billing)
     private billingRepository: Repository<Billing>,
     private quickCodeService: QuickCodeService,
-  ) {}
+  ) { }
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
     const billing = this.billingRepository.create({
@@ -78,6 +78,7 @@ export class BillingService {
       address,
       page = 1,
       pageSize = 10,
+      type,
     } = query;
 
     const qb = this.billingRepository
@@ -87,6 +88,11 @@ export class BillingService {
     if (userId) {
       qb.andWhere('billing.userId = :userId', {
         userId,
+      });
+    }
+    if (type) {
+      qb.andWhere('billing.type = :type', {
+        type,
       });
     }
     // 时间范围
@@ -170,12 +176,12 @@ export class BillingService {
         : item.billingType,
       user: item.userId
         ? {
-            id: item.userId,
-            userCode: item.user?.userCode,
-            name: item.user?.name,
-            nickname: item.user?.nickname,
-            avatar: item.user?.avatar,
-          }
+          id: item.userId,
+          userCode: item.user?.userCode,
+          name: item.user?.name,
+          nickname: item.user?.nickname,
+          avatar: item.user?.avatar,
+        }
         : null,
     }));
 
