@@ -17,9 +17,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   // 注意：因为启用了 passReqToCallback，第一个参数是 req
   validate(req: Request, payload: TokenData) {
     // 从 header 中手动取出原始 token
-    console.log('req---------------------');
-    console.log(req.url);
-    console.log(payload);
+    // console.log('req---------------------');
+    // console.log(req.url);
+    // console.log(payload);
     const token = req.headers[process.env.TOKEN_NAME as string] as string;
 
     if (!token) {
