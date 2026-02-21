@@ -21,7 +21,11 @@ export class UserWrongQuestionService {
    * @param questionId 试题ID
    * @param answer 答题记录
    */
-  async recordWrongQuestion(userId: string, questionId: string, answer: ExamAnswer): Promise<void> {
+  async recordWrongQuestion(
+    userId: string,
+    questionId: string,
+    answer: ExamAnswer,
+  ): Promise<void> {
     // 查找是否已存在该错题
     let wrongQuestion = await this.wrongQuestionRepository.findOne({
       where: { userId, questionId },
@@ -59,15 +63,19 @@ export class UserWrongQuestionService {
    * @param userId 用户ID
    * @param query 查询条件
    */
-  async getWrongQuestions(userId: string, query: {
-    page?: number;
-    pageSize?: number;
-    isMastered?: boolean;
-    type?: string;
-  }) {
+  async getWrongQuestions(
+    userId: string,
+    query: {
+      page?: number;
+      pageSize?: number;
+      isMastered?: boolean;
+      type?: string;
+    },
+  ) {
     const { page = 1, pageSize = 10, isMastered, type } = query;
 
-    const qb = this.wrongQuestionRepository.createQueryBuilder('wq')
+    const qb = this.wrongQuestionRepository
+      .createQueryBuilder('wq')
       .leftJoinAndSelect('wq.question', 'question')
       .where('wq.userId = :userId', { userId });
 
@@ -100,7 +108,11 @@ export class UserWrongQuestionService {
    * @param userId 用户ID
    * @param remark 备注
    */
-  async markAsMastered(id: string, userId: string, remark?: string): Promise<void> {
+  async markAsMastered(
+    id: string,
+    userId: string,
+    remark?: string,
+  ): Promise<void> {
     const wrongQuestion = await this.wrongQuestionRepository.findOne({
       where: { id, userId },
     });
@@ -173,8 +185,13 @@ export class UserWrongQuestionService {
    * @param count 题目数量
    * @param type 题型筛选
    */
-  async getPracticeQuestions(userId: string, count: number = 10, type?: string) {
-    const qb = this.wrongQuestionRepository.createQueryBuilder('wq')
+  async getPracticeQuestions(
+    userId: string,
+    count: number = 10,
+    type?: string,
+  ) {
+    const qb = this.wrongQuestionRepository
+      .createQueryBuilder('wq')
       .leftJoinAndSelect('wq.question', 'question')
       .where('wq.userId = :userId', { userId })
       .andWhere('wq.isMastered = :isMastered', { isMastered: false })
@@ -188,7 +205,7 @@ export class UserWrongQuestionService {
 
     const wrongQuestions = await qb.getMany();
 
-    return wrongQuestions.map(wq => ({
+    return wrongQuestions.map((wq) => ({
       wrongQuestionId: wq.id,
       question: wq.question,
       wrongCount: wq.wrongCount,

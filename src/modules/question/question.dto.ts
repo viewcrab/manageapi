@@ -1,4 +1,13 @@
-import { IsString, IsEnum, IsOptional, IsNumber, IsBoolean, IsArray, ValidateNested, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsArray,
+  Min,
+  Max,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionType } from './enums/question-type.enum';
@@ -9,11 +18,18 @@ import { QuestionOption } from './question.entity';
  * 创建试题DTO
  */
 export class CreateQuestionDto {
-  @ApiProperty({ description: '题目标题', example: '以下哪个是JavaScript的数据类型？' })
+  @ApiProperty({
+    description: '题目标题',
+    example: '以下哪个是JavaScript的数据类型？',
+  })
   @IsString()
   title: string;
 
-  @ApiProperty({ description: '题型', enum: QuestionType, example: QuestionType.SINGLE })
+  @ApiProperty({
+    description: '题型',
+    enum: QuestionType,
+    example: QuestionType.SINGLE,
+  })
   @IsEnum(QuestionType)
   type: QuestionType;
 
@@ -40,12 +56,19 @@ export class CreateQuestionDto {
   @Type(() => Number)
   score?: number;
 
-  @ApiPropertyOptional({ description: '答案解析', example: 'JavaScript有7种基本数据类型...' })
+  @ApiPropertyOptional({
+    description: '答案解析',
+    example: 'JavaScript有7种基本数据类型...',
+  })
   @IsOptional()
   @IsString()
   analysis?: string;
 
-  @ApiPropertyOptional({ description: '难度', enum: Difficulty, example: Difficulty.MEDIUM })
+  @ApiPropertyOptional({
+    description: '难度',
+    enum: Difficulty,
+    example: Difficulty.MEDIUM,
+  })
   @IsOptional()
   @IsEnum(Difficulty)
   difficulty?: Difficulty;

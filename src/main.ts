@@ -5,13 +5,6 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
 // import { ValidationPipe } from '@nestjs/common';
 
-const allowedOrigins = [
-  'https://example.com',
-  'https://admin.yoursite.com',
-  'http://localhost:3000', // 开发环境
-  'http://localhost:5173',
-];
-
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -31,7 +24,12 @@ async function bootstrap() {
     origin: true, // 允许所有来源，开发环境下使用
     credentials: true, // 允许携带 cookie
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // 包含 OPTIONS 方法
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-access-token'], // 包含常用头
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'x-access-token',
+    ], // 包含常用头
   });
 
   // app.useGlobalPipes(
@@ -44,4 +42,9 @@ async function bootstrap() {
   // );
   await app.listen(process.env.PORT ?? 3000);
 }
-bootstrap();
+
+// 处理Promise
+bootstrap().catch((error) => {
+  console.error('启动应用失败:', error);
+  process.exit(1);
+});

@@ -1,9 +1,17 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, In } from 'typeorm';
 import { Question, QuestionOption } from './question.entity';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
-import { CreateQuestionDto, UpdateQuestionDto, QueryQuestionDto } from './question.dto';
+import {
+  CreateQuestionDto,
+  UpdateQuestionDto,
+  QueryQuestionDto,
+} from './question.dto';
 import { QuestionType } from './enums/question-type.enum';
 import { getTimeInt } from '@app/utils';
 
@@ -42,7 +50,7 @@ export class QuestionService {
   /**
    * 更新试题
    */
-  async update(dto: UpdateQuestionDto, userId: string): Promise<Question> {
+  async update(dto: UpdateQuestionDto): Promise<Question> {
     const question = await this.questionRepository.findOne({
       where: { id: dto.id },
     });
@@ -93,9 +101,14 @@ export class QuestionService {
     });
 
     if (usedQuestions.length > 0) {
-      const usedTitles = usedQuestions.map(uq => uq.question?.title || uq.questionId).slice(0, 5);
-      const more = usedQuestions.length > 5 ? `等${usedQuestions.length}道` : '';
-      throw new BadRequestException(`试题"${usedTitles.join('、')}${more}"已被试卷使用，无法删除`);
+      const usedTitles = usedQuestions
+        .map((uq) => uq.question?.title || uq.questionId)
+        .slice(0, 5);
+      const more =
+        usedQuestions.length > 5 ? `等${usedQuestions.length}道` : '';
+      throw new BadRequestException(
+        `试题"${usedTitles.join('、')}${more}"已被试卷使用，无法删除`,
+      );
     }
 
     const result = await this.questionRepository.delete({
@@ -126,7 +139,14 @@ export class QuestionService {
    * 查询试题列表
    */
   async findAll(dto: QueryQuestionDto) {
-    const { page = 1, pageSize = 10, type, difficulty, categoryId, keyword } = dto;
+    const {
+      page = 1,
+      pageSize = 10,
+      type,
+      difficulty,
+      categoryId,
+      keyword,
+    } = dto;
 
     const where: any = { enabled: 'Y' };
 
@@ -171,14 +191,17 @@ export class QuestionService {
     return questions.map((question) => {
       // 只有选择题且设置了随机排列才进行处理
       if (
-        (question.type !== QuestionType.SINGLE && question.type !== QuestionType.MULTI) ||
+        (question.type !== QuestionType.SINGLE &&
+          question.type !== QuestionType.MULTI) ||
         !question.isOptionsRandom ||
         !question.options ||
         question.options.length <= 1
       ) {
         return {
           question,
-          optionOrder: question.options ? question.options.map((_, idx) => idx) : [],
+          optionOrder: question.options
+            ? question.options.map((_, idx) => idx)
+            : [],
         };
       }
 
@@ -226,7 +249,7 @@ export class QuestionService {
     let hash = 0;
     for (let i = 0; i < seed.length; i++) {
       const char = seed.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
+      hash = (hash << 5) - hash + char;
       hash = hash & hash;
     }
     return Math.abs(hash) % max;
@@ -276,7 +299,9 @@ export class QuestionService {
     }
 
     // 找到用户选择在新顺序中的索引
-    const newIndex = question.options.findIndex((opt) => opt.key === userAnswer);
+    const newIndex = question.options.findIndex(
+      (opt) => opt.key === userAnswer,
+    );
 
     if (newIndex === -1) {
       return userAnswer;

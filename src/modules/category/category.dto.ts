@@ -38,7 +38,7 @@ export class CreateCategoryDto {
 
   @IsOptional()
   updateTime?: number; // 现在是 number
-};
+}
 
 export class CategoryTreeItem {
   id: number;

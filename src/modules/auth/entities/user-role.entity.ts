@@ -1,9 +1,5 @@
 // entities/user-role.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 import { nanoid } from 'nanoid';
 import { getTimeInt } from '@app/utils';

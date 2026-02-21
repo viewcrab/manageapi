@@ -13,7 +13,13 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ExamPaperService } from './exam-paper.service';
-import { CreateExamPaperDto, UpdateExamPaperDto, QueryExamPaperDto, SubmitAnswerDto, GradeEssayDto } from './exam-paper.dto';
+import {
+  CreateExamPaperDto,
+  UpdateExamPaperDto,
+  QueryExamPaperDto,
+  SubmitAnswerDto,
+  GradeEssayDto,
+} from './exam-paper.dto';
 
 @ApiTags('试卷管理')
 @Controller('api/exam-papers')
@@ -97,7 +103,11 @@ export class ExamPaperController {
     @Query('pageSize') pageSize: number = 10,
     @Query('keyword') keyword?: string,
   ) {
-    const data = await this.examPaperService.getPendingGradingList(page, pageSize, keyword);
+    const data = await this.examPaperService.getPendingGradingList(
+      page,
+      pageSize,
+      keyword,
+    );
     return { code: 200, data };
   }
 }

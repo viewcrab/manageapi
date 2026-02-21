@@ -13,23 +13,46 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UserWrongQuestionService } from './user-wrong-question.service';
 import { AuthGuard } from '@nestjs/passport';
 
+// 定义请求类型
+interface RequestWithUser {
+  user: {
+    userId: string;
+  };
+}
+
+// 定义查询参数类型
+interface WrongQuestionQuery {
+  page?: number;
+  pageSize?: number;
+  isMastered?: boolean;
+  type?: string;
+}
+
 @ApiTags('错题本')
 @Controller('api/wrong-questions')
 @UseGuards(AuthGuard('jwt'))
 @ApiBearerAuth()
 export class UserWrongQuestionController {
-  constructor(private readonly wrongQuestionService: UserWrongQuestionService) {}
+  constructor(
+    private readonly wrongQuestionService: UserWrongQuestionService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: '获取错题本列表' })
-  async getWrongQuestions(@Request() req, @Query() query: any) {
-    const data = await this.wrongQuestionService.getWrongQuestions(req.user.userId, query);
+  async getWrongQuestions(
+    @Request() req: RequestWithUser,
+    @Query() query: WrongQuestionQuery,
+  ) {
+    const data = await this.wrongQuestionService.getWrongQuestions(
+      req.user.userId,
+      query,
+    );
     return { code: 200, data };
   }
 
   @Get('statistics')
   @ApiOperation({ summary: '获取错题统计' })
-  async getStatistics(@Request() req) {
+  async getStatistics(@Request() req: RequestWithUser) {
     const data = await this.wrongQuestionService.getStatistics(req.user.userId);
     return { code: 200, data };
   }
@@ -37,7 +60,7 @@ export class UserWrongQuestionController {
   @Get('practice')
   @ApiOperation({ summary: '获取练习题目' })
   async getPracticeQuestions(
-    @Request() req,
+    @Request() req: RequestWithUser,
     @Query('count') count: number = 10,
     @Query('type') type?: string,
   ) {
@@ -53,7 +76,7 @@ export class UserWrongQuestionController {
   @ApiOperation({ summary: '标记为已掌握' })
   async markAsMastered(
     @Param('id') id: string,
-    @Request() req,
+    @Request() req: RequestWithUser,
     @Body('remark') remark?: string,
   ) {
     await this.wrongQuestionService.markAsMastered(id, req.user.userId, remark);
@@ -62,7 +85,10 @@ export class UserWrongQuestionController {
 
   @Delete(':id')
   @ApiOperation({ summary: '删除错题记录' })
-  async deleteWrongQuestion(@Param('id') id: string, @Request() req) {
+  async deleteWrongQuestion(
+    @Param('id') id: string,
+    @Request() req: RequestWithUser,
+  ) {
     await this.wrongQuestionService.deleteWrongQuestion(id, req.user.userId);
     return { code: 200, message: '删除成功' };
   }

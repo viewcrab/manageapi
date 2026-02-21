@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
 import { ExamPaper } from './exam-paper.entity';
@@ -9,7 +13,14 @@ import { ExamAnswer } from './exam-answer.entity';
 import { Question } from './question.entity';
 import { QuestionService } from './question.service';
 import { UserWrongQuestionService } from './user-wrong-question.service';
-import { CreateExamPaperDto, UpdateExamPaperDto, QueryExamPaperDto, SubmitAnswerDto, GradeEssayDto, ExamQuestionDto } from './exam-paper.dto';
+import {
+  CreateExamPaperDto,
+  UpdateExamPaperDto,
+  QueryExamPaperDto,
+  SubmitAnswerDto,
+  GradeEssayDto,
+  ExamQuestionDto,
+} from './exam-paper.dto';
 import { ExamStatus } from './exam-record.entity';
 import { QuestionType } from './enums/question-type.enum';
 import { getTimeInt } from '@app/utils';
@@ -42,7 +53,7 @@ export class ExamPaperService {
     // 如果有部分，按部分计算总分
     if (dto.sections && dto.sections.length > 0) {
       totalScore = dto.sections.reduce((sum, section) => {
-        return sum + (section.scorePerQuestion * section.questionIds.length);
+        return sum + section.scorePerQuestion * section.questionIds.length;
       }, 0);
     } else if (dto.questions && dto.questions.length > 0) {
       // 否则按试题计算总分
@@ -74,7 +85,8 @@ export class ExamPaperService {
           sort: sectionDto.sort ?? 0,
           scorePerQuestion: sectionDto.scorePerQuestion,
         });
-        const savedSection = await this.examPaperSectionRepository.save(section);
+        const savedSection =
+          await this.examPaperSectionRepository.save(section);
 
         // 保存该部分的试题
         const paperQuestions = sectionDto.questionIds.map((questionId, index) =>
@@ -121,7 +133,7 @@ export class ExamPaperService {
     // 如果有部分，按部分计算总分
     if (dto.sections && dto.sections.length > 0) {
       totalScore = dto.sections.reduce((sum, section) => {
-        return sum + (section.scorePerQuestion * section.questionIds.length);
+        return sum + section.scorePerQuestion * section.questionIds.length;
       }, 0);
     } else if (dto.questions && dto.questions.length > 0) {
       // 否则按试题计算总分
@@ -155,7 +167,8 @@ export class ExamPaperService {
           sort: sectionDto.sort ?? 0,
           scorePerQuestion: sectionDto.scorePerQuestion,
         });
-        const savedSection = await this.examPaperSectionRepository.save(section);
+        const savedSection =
+          await this.examPaperSectionRepository.save(section);
 
         // 保存该部分的试题
         const paperQuestions = sectionDto.questionIds.map((questionId, index) =>
@@ -201,7 +214,13 @@ export class ExamPaperService {
   async findById(id: string): Promise<ExamPaper> {
     const examPaper = await this.examPaperRepository.findOne({
       where: { id, enabled: 'Y' },
-      relations: ['sections', 'sections.questions', 'sections.questions.question', 'questions', 'questions.question'],
+      relations: [
+        'sections',
+        'sections.questions',
+        'sections.questions.question',
+        'questions',
+        'questions.question',
+      ],
     });
 
     if (!examPaper) {
@@ -244,7 +263,14 @@ export class ExamPaperService {
    * @param userId 用户ID
    * @returns 考试记录ID和试题列表（包含随机排列的选项）
    */
-  async startExam(paperId: string, userId: string): Promise<{ recordId: string; questions: ExamQuestionDto[]; timeLimit?: number }> {
+  async startExam(
+    paperId: string,
+    userId: string,
+  ): Promise<{
+    recordId: string;
+    questions: ExamQuestionDto[];
+    timeLimit?: number;
+  }> {
     const examPaper = await this.examPaperRepository.findOne({
       where: { id: paperId, enabled: 'Y' },
       relations: ['questions', 'questions.question'],
@@ -269,7 +295,11 @@ export class ExamPaperService {
         where: { recordId: existingRecord.id },
       });
 
-      const questions = await this.buildExamQuestions(examPaper, answers, userId);
+      const questions = await this.buildExamQuestions(
+        examPaper,
+        answers,
+        userId,
+      );
       return {
         recordId: existingRecord.id,
         questions,
@@ -330,14 +360,17 @@ export class ExamPaperService {
     const result: ExamQuestionDto[] = [];
     for (const pq of shuffledQuestions) {
       const answerRecord = answers.find((a) => a.questionId === pq.questionId);
-      
+
       // 检查是否已经有选项顺序记录
       let optionOrder = answerRecord?.optionOrder;
       let shuffledOptions = pq.question.options;
 
       if (pq.question.isOptionsRandom && !optionOrder) {
         // 生成随机选项顺序
-        const shuffled = this.questionService.shuffleOptions([pq.question], userId)[0];
+        const shuffled = this.questionService.shuffleOptions(
+          [pq.question],
+          userId,
+        )[0];
         optionOrder = shuffled.optionOrder;
         shuffledOptions = shuffled.shuffledOptions;
 
@@ -383,7 +416,7 @@ export class ExamPaperService {
     let hash = 0;
     for (let i = 0; i < seed.length; i++) {
       const char = seed.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
+      hash = (hash << 5) - hash + char;
       hash = hash & hash;
     }
     return Math.abs(hash) % max;
@@ -392,10 +425,17 @@ export class ExamPaperService {
   /**
    * 提交考试答案
    */
-  async submitExam(dto: SubmitAnswerDto, userId: string): Promise<{ totalScore: number; status: string }> {
+  async submitExam(
+    dto: SubmitAnswerDto,
+    userId: string,
+  ): Promise<{ totalScore: number; status: string }> {
     const record = await this.examRecordRepository.findOne({
       where: { id: dto.recordId, userId },
-      relations: ['examPaper', 'examPaper.questions', 'examPaper.questions.question'],
+      relations: [
+        'examPaper',
+        'examPaper.questions',
+        'examPaper.questions.question',
+      ],
     });
 
     if (!record) {
@@ -472,29 +512,44 @@ export class ExamPaperService {
   /**
    * 检查答案是否正确
    */
-  private checkAnswer(question: Question, userAnswer: string, optionOrder?: number[]): boolean {
+  private checkAnswer(
+    question: Question,
+    userAnswer: string,
+    optionOrder?: number[],
+  ): boolean {
     if (!question.answer || !userAnswer) return false;
 
     // 对于选择题，需要根据选项顺序转换答案
     if (
-      (question.type === QuestionType.SINGLE || question.type === QuestionType.MULTI) &&
+      (question.type === QuestionType.SINGLE ||
+        question.type === QuestionType.MULTI) &&
       optionOrder &&
       question.options
     ) {
       // 多选题可能有多个答案，用逗号分隔
       if (question.type === QuestionType.MULTI) {
-        const userAnswers = userAnswer.split(',').map(a => a.trim()).filter(a => a);
-        const correctAnswers = question.answer.split(',').map(a => a.trim()).filter(a => a);
-        
+        const userAnswers = userAnswer
+          .split(',')
+          .map((a) => a.trim())
+          .filter((a) => a);
+        const correctAnswers = question.answer
+          .split(',')
+          .map((a) => a.trim())
+          .filter((a) => a);
+
         // 将用户答案转换为原始答案
-        const convertedUserAnswers = userAnswers.map(answer => 
-          this.questionService.convertUserAnswerToOriginal(question, optionOrder, answer)
+        const convertedUserAnswers = userAnswers.map((answer) =>
+          this.questionService.convertUserAnswerToOriginal(
+            question,
+            optionOrder,
+            answer,
+          ),
         );
-        
+
         // 排序后比较
         const sortedUser = convertedUserAnswers.sort().join(',');
         const sortedCorrect = correctAnswers.sort().join(',');
-        
+
         return sortedUser === sortedCorrect;
       } else {
         // 单选题
@@ -508,7 +563,9 @@ export class ExamPaperService {
     }
 
     // 判断题和填空题直接比较
-    return userAnswer.trim().toLowerCase() === question.answer.trim().toLowerCase();
+    return (
+      userAnswer.trim().toLowerCase() === question.answer.trim().toLowerCase()
+    );
   }
 
   /**
@@ -540,7 +597,11 @@ export class ExamPaperService {
     // 检查是否所有问答题都已批改
     const record = await this.examRecordRepository.findOne({
       where: { id: answer.recordId },
-      relations: ['examPaper', 'examPaper.questions', 'examPaper.questions.question'],
+      relations: [
+        'examPaper',
+        'examPaper.questions',
+        'examPaper.questions.question',
+      ],
     });
 
     if (record) {
@@ -553,12 +614,17 @@ export class ExamPaperService {
       });
 
       const allGraded = essayQuestions.every((eq) =>
-        essayAnswers.find((ea) => ea.questionId === eq.questionId && ea.score !== null),
+        essayAnswers.find(
+          (ea) => ea.questionId === eq.questionId && ea.score !== null,
+        ),
       );
 
       if (allGraded) {
         // 计算总分
-        const totalScore = essayAnswers.reduce((sum, ea) => sum + (ea.score || 0), 0);
+        const totalScore = essayAnswers.reduce(
+          (sum, ea) => sum + (ea.score || 0),
+          0,
+        );
         record.totalScore = totalScore;
         record.status = ExamStatus.COMPLETED;
         record.updateTime = getTimeInt();
@@ -573,7 +639,11 @@ export class ExamPaperService {
   async getExamResult(recordId: string, userId: string) {
     const record = await this.examRecordRepository.findOne({
       where: { id: recordId, userId },
-      relations: ['examPaper', 'examPaper.questions', 'examPaper.questions.question'],
+      relations: [
+        'examPaper',
+        'examPaper.questions',
+        'examPaper.questions.question',
+      ],
     });
 
     if (!record) {
@@ -594,14 +664,21 @@ export class ExamPaperService {
   /**
    * 获取需要批改的问答题列表
    */
-  async getPendingGradingList(page: number = 1, pageSize: number = 10, keyword?: string) {
-    const query = this.examAnswerRepository.createQueryBuilder('answer')
+  async getPendingGradingList(
+    page: number = 1,
+    pageSize: number = 10,
+    keyword?: string,
+  ) {
+    const query = this.examAnswerRepository
+      .createQueryBuilder('answer')
       .leftJoinAndSelect('answer.question', 'question')
       .leftJoinAndSelect('answer.examRecord', 'record')
       .leftJoinAndSelect('record.examPaper', 'paper')
       .leftJoinAndSelect('record.user', 'user')
       .where('question.type = :type', { type: QuestionType.ESSAY })
-      .andWhere('record.status IN (:...statuses)', { statuses: [ExamStatus.GRADING, ExamStatus.SUBMITTED] });
+      .andWhere('record.status IN (:...statuses)', {
+        statuses: [ExamStatus.GRADING, ExamStatus.SUBMITTED],
+      });
 
     if (keyword) {
       query.andWhere(
@@ -621,12 +698,18 @@ export class ExamPaperService {
       id: item.id,
       recordId: item.recordId,
       paperTitle: item.examRecord?.examPaper?.title || '',
-      userName: (item.examRecord as any)?.user?.name || (item.examRecord as any)?.user?.userCode || '',
+      userName:
+        (item.examRecord as any)?.user?.name ||
+        (item.examRecord as any)?.user?.userCode ||
+        '',
       questionTitle: item.question?.title || '',
       answer: item.answer,
-      maxScore: item.examRecord?.examPaper?.questions?.find(
-        (q) => q.questionId === item.questionId,
-      )?.score || item.question?.score || 0,
+      maxScore:
+        item.examRecord?.examPaper?.questions?.find(
+          (q) => q.questionId === item.questionId,
+        )?.score ||
+        item.question?.score ||
+        0,
       score: item.score,
       comment: item.comment,
     }));

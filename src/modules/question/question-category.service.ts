@@ -14,12 +14,15 @@ export class QuestionCategoryService {
   /**
    * 创建分类
    */
-  async create(data: {
-    name: string;
-    description?: string;
-    parentId?: string;
-    sort?: number;
-  }, userId: string): Promise<QuestionCategory> {
+  async create(
+    data: {
+      name: string;
+      description?: string;
+      parentId?: string;
+      sort?: number;
+    },
+    userId: string,
+  ): Promise<QuestionCategory> {
     const category = new QuestionCategory();
     category.name = data.name;
     category.description = data.description;

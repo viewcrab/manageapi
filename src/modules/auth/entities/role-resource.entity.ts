@@ -1,10 +1,5 @@
 // entities/role-resource.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 import { nanoid } from 'nanoid';
 import { getTimeInt } from '@app/utils';
@@ -22,7 +17,6 @@ export class RoleResource {
 
   @ApiProperty({ example: 'res_user_list', description: '资源ID' })
   @Column({ length: 16, name: 'resource_id' })
-
   @ApiProperty({
     isArray: true,
     example: ['PC', 'APP'],

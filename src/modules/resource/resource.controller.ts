@@ -12,7 +12,7 @@ import {
   Param,
   Get,
   Query,
-  UseGuards
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,7 +20,7 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
-  ApiQuery
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ResourceService } from './resource.service';
 import {
@@ -30,7 +30,7 @@ import {
   MoveResourceDto,
   ResourceTreeVo,
   ResourceTreeQueryDto,
-  ResourceElemntQueryDto
+  ResourceElemntQueryDto,
 } from './dto/resource.dto';
 import { Resource } from './entities/resource.entity';
 import { AuthGuard } from '@nestjs/passport';
@@ -38,7 +38,7 @@ import { AuthGuard } from '@nestjs/passport';
 @Controller('/api/resource')
 @UseGuards(AuthGuard('jwt'))
 export class ResourceController {
-  constructor(private readonly resourceService: ResourceService) { }
+  constructor(private readonly resourceService: ResourceService) {}
 
   @Post('/create')
   @ApiOperation({
@@ -154,5 +154,3 @@ export class ResourceController {
     return this.resourceService.getResoureChildren(query);
   }
 }
-
-

@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, Not } from 'typeorm';
-import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.entity';
+import {
+  QuickCodeGroup,
+  QuickCode,
+} from '@app/modules/quickCode/quickCode.entity';
 import { getTimeInt } from '../../utils/index';
 import { QueryQuickCodeGroupDto } from './quickCode.dto';
 
@@ -63,7 +66,7 @@ export class QuickCodeService {
       list: items,
       total,
       page,
-      pageSize
+      pageSize,
     };
   }
 
@@ -95,7 +98,9 @@ export class QuickCodeService {
     });
 
     if (quickCodeCount > 0) {
-      throw new BadRequestException(`该快码组下存在 ${quickCodeCount} 个快码，请先删除快码后再删除快码组`);
+      throw new BadRequestException(
+        `该快码组下存在 ${quickCodeCount} 个快码，请先删除快码后再删除快码组`,
+      );
     }
 
     await this.quickCodeGroupRepository.delete(id);

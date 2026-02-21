@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { ExamPaper } from './exam-paper.entity';
 import { ExamPaperSection } from './exam-paper-section.entity';
 import { Question } from './question.entity';

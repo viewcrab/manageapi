@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, Tree, TreeChildren, TreeParent } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  Tree,
+  TreeChildren,
+  TreeParent,
+} from 'typeorm';
 import { getTimeInt } from '@app/utils';
 
 /**

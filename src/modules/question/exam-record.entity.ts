@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { ExamPaper } from './exam-paper.entity';
 import { User } from '@app/entities/user.entity';
 import { getTimeInt } from '@app/utils';
@@ -42,7 +48,13 @@ export class ExamRecord {
   endTime?: number;
 
   /** 总得分 */
-  @Column({ name: 'total_score', type: 'decimal', precision: 8, scale: 2, nullable: true })
+  @Column({
+    name: 'total_score',
+    type: 'decimal',
+    precision: 8,
+    scale: 2,
+    nullable: true,
+  })
   totalScore?: number;
 
   /** 状态 */
@@ -67,7 +79,9 @@ export class ExamRecord {
   examPaper: ExamPaper;
 
   /** 关联用户 */
-  @ManyToOne(() => User, (user) => user.id, { createForeignKeyConstraints: false })
+  @ManyToOne(() => User, (user) => user.id, {
+    createForeignKeyConstraints: false,
+  })
   @JoinColumn({ name: 'user_id', referencedColumnName: 'id' })
   user: User;
 

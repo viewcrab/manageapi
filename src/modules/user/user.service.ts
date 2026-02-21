@@ -1,11 +1,18 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, Like } from 'typeorm';
 import { User } from '@app/entities/user.entity';
 import { JwtService } from '@nestjs/jwt';
 import { getTimeInt } from '@app/utils';
 import { CreateUserDto, UpdateUserDto, QueryUserDto } from './user.dto';
-import { decryptWithPrivateKey, encryptWithPublicKey } from '@app/utils/rsa.utils';
+import {
+  decryptWithPrivateKey,
+  encryptWithPublicKey,
+} from '@app/utils/rsa.utils';
 import { privateKey, publicKey } from '@app/config/rsaKey';
 
 @Injectable()
@@ -15,18 +22,22 @@ export class UserService {
     private userRepository: Repository<User>,
     private jwtService: JwtService,
     private dataSource: DataSource,
-  ) { }
+  ) {}
 
   // 创建用户
   async create(dto: CreateUserDto, operatorId?: string): Promise<User> {
     // 检查用户账号是否已存在
-    const existingUser = await this.userRepository.findOneBy({ userCode: dto.userCode });
+    const existingUser = await this.userRepository.findOneBy({
+      userCode: dto.userCode,
+    });
     if (existingUser) {
       throw new BadRequestException('用户账号已存在');
     }
 
     // 检查手机号是否已存在
-    const existingMobile = await this.userRepository.findOneBy({ mobile: dto.mobile });
+    const existingMobile = await this.userRepository.findOneBy({
+      mobile: dto.mobile,
+    });
     if (existingMobile) {
       throw new BadRequestException('手机号已存在');
     }
@@ -61,7 +72,9 @@ export class UserService {
 
     // 如果修改了手机号，检查是否与其他用户冲突
     if (dto.mobile && dto.mobile !== user.mobile) {
-      const existingMobile = await this.userRepository.findOneBy({ mobile: dto.mobile });
+      const existingMobile = await this.userRepository.findOneBy({
+        mobile: dto.mobile,
+      });
       if (existingMobile && existingMobile.id !== dto.id) {
         throw new BadRequestException('手机号已被其他用户使用');
       }
@@ -100,18 +113,11 @@ export class UserService {
 
   // 获取用户列表（支持分页和搜索）
   async findAll(query: QueryUserDto) {
-    const {
-      userCode,
-      name,
-      mobile,
-      system,
-      page = 1,
-      pageSize = 10,
-    } = query;
+    const { userCode, name, mobile, system, page = 1, pageSize = 10 } = query;
 
     const qb = this.userRepository
       .createQueryBuilder('user')
-      .addSelect('user.pwd')  // 显式选择密码字段
+      .addSelect('user.pwd') // 显式选择密码字段
       .where('user.enabled = :enabled', { enabled: 'Y' });
 
     // 按用户账号模糊搜索
@@ -142,7 +148,7 @@ export class UserService {
       .getManyAndCount();
 
     // 将密码用公钥加密后返回
-    const encryptedItems = items.map(user => ({
+    const encryptedItems = items.map((user) => ({
       ...user,
       pwd: user.pwd ? encryptWithPublicKey(user.pwd, publicKey) : '',
     }));

@@ -15,6 +15,7 @@ import { BillingModule } from '@modules/billing/billing.module';
 import { ResourceModule } from '@modules/resource/resource.module';
 import { AuthModule } from '@modules/auth/auth.module';
 import { QuestionModule } from '@modules/question/question.module';
+import { WebSocketModule } from '@modules/websocket/websocket.module';
 import { CacheModule } from '@nestjs/cache-manager';
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { CacheModule } from '@nestjs/cache-manager';
     ResourceModule,
     AuthModule,
     QuestionModule,
+    WebSocketModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],

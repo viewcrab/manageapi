@@ -56,5 +56,4 @@ export class User {
   // 账单记录
   @OneToMany(() => Billing, (billing) => billing.user)
   billings: Billing[];
-
 }

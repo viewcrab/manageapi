@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
 import { QuestionType } from './enums/question-type.enum';
 import { Difficulty } from './enums/difficulty.enum';
 import { getTimeInt } from '@app/utils';

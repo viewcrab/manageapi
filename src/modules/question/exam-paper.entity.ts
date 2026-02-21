@@ -1,4 +1,12 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
 import { getTimeInt } from '@app/utils';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
 import { ExamPaperSection } from './exam-paper-section.entity';
@@ -20,11 +28,23 @@ export class ExamPaper {
   description?: string;
 
   /** 总分 */
-  @Column({ name: 'total_score', type: 'decimal', precision: 8, scale: 2, default: 100 })
+  @Column({
+    name: 'total_score',
+    type: 'decimal',
+    precision: 8,
+    scale: 2,
+    default: 100,
+  })
   totalScore: number;
 
   /** 及格分数 */
-  @Column({ name: 'pass_score', type: 'decimal', precision: 8, scale: 2, default: 60 })
+  @Column({
+    name: 'pass_score',
+    type: 'decimal',
+    precision: 8,
+    scale: 2,
+    default: 60,
+  })
   passScore: number;
 
   /** 考试时长(分钟) */
@@ -52,7 +72,9 @@ export class ExamPaper {
   createUserCode: string;
 
   /** 试卷部分（大题）关联 */
-  @OneToMany(() => ExamPaperSection, (section) => section.examPaper, { cascade: true })
+  @OneToMany(() => ExamPaperSection, (section) => section.examPaper, {
+    cascade: true,
+  })
   @JoinColumn({ name: 'id', referencedColumnName: 'paper_id' })
   sections: ExamPaperSection[];
 

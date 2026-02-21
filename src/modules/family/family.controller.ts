@@ -16,7 +16,14 @@ import {
 import { FamilyService } from './family.service';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
-import { CreateFamilyDto, FamilyResponseDto, InviteFamilyMemberDto, BatchInviteFamilyMemberDto, ApplyFamilyMemberDto, AuditMemberDto } from './dto/family.dto';
+import {
+  CreateFamilyDto,
+  FamilyResponseDto,
+  InviteFamilyMemberDto,
+  BatchInviteFamilyMemberDto,
+  ApplyFamilyMemberDto,
+  AuditMemberDto,
+} from './dto/family.dto';
 import type { Request as RequestReq } from 'express';
 
 @ApiTags('家庭')
@@ -44,13 +51,20 @@ export class FamilyController {
   @ApiTags('邀请用户加入家庭')
   @Post('/invite')
   async inviteUser(
-    @Body(new ValidationPipe({ transform: true })) data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
+    @Body(new ValidationPipe({ transform: true }))
+    data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
   ) {
     // 检查是否是批量邀请
     if ('userIds' in data) {
-      return await this.familyService.batchInviteToFamily(data.userIds, data.familyId);
+      return await this.familyService.batchInviteToFamily(
+        data.userIds,
+        data.familyId,
+      );
     } else {
-      return await this.familyService.inviteToFamily(data.uesrId, data.familyId);
+      return await this.familyService.inviteToFamily(
+        data.uesrId,
+        data.familyId,
+      );
     }
   }
 
@@ -69,7 +83,12 @@ export class FamilyController {
   @ApiTags('获取家庭成员列表')
   @Get('/members')
   @ApiOperation({ summary: '获取家庭成员列表' })
-  @ApiQuery({ name: 'status', required: false, type: Number, description: '状态：0-待审核, 1-已通过, 2-已拒绝, 4-邀请中' })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: Number,
+    description: '状态：0-待审核, 1-已通过, 2-已拒绝, 4-邀请中',
+  })
   async getFamilyMembers(
     @Query('familyId') familyId: string,
     @Query('status') status?: number,
@@ -98,6 +117,10 @@ export class FamilyController {
     @Req() req: RequestReq,
   ) {
     const operatorId = req.user?.userId;
-    return await this.familyService.removeMember(familyId, memberId, operatorId);
+    return await this.familyService.removeMember(
+      familyId,
+      memberId,
+      operatorId,
+    );
   }
 }

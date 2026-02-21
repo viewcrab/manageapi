@@ -1,4 +1,11 @@
-import { IsNotEmpty, IsString, Length, IsOptional, IsIn, IsNumberString } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  Length,
+  IsOptional,
+  IsIn,
+  IsNumberString,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 // 登录 DTO
@@ -11,7 +18,10 @@ export class LoginDto {
   @IsNotEmpty()
   @IsString()
   @Length(5, 32)
-  @ApiProperty({ description: '密码（RSA加密后）', example: 'encrypted_password' })
+  @ApiProperty({
+    description: '密码（RSA加密后）',
+    example: 'encrypted_password',
+  })
   pwd: string;
 }
 
@@ -53,13 +63,20 @@ export class CreateUserDto {
 
   @IsNotEmpty()
   @IsString()
-  @ApiProperty({ description: '密码（RSA加密后）', example: 'encrypted_password' })
+  @ApiProperty({
+    description: '密码（RSA加密后）',
+    example: 'encrypted_password',
+  })
   pwd: string;
 
   @IsOptional()
   @IsString()
   @IsIn(['Y', 'N'])
-  @ApiPropertyOptional({ description: '状态：Y-启用，N-禁用', example: 'Y', enum: ['Y', 'N'] })
+  @ApiPropertyOptional({
+    description: '状态：Y-启用，N-禁用',
+    example: 'Y',
+    enum: ['Y', 'N'],
+  })
   enabled?: string;
 
   @IsOptional()
@@ -98,13 +115,20 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  @ApiPropertyOptional({ description: '密码（RSA加密后），不传则不修改', example: 'encrypted_password' })
+  @ApiPropertyOptional({
+    description: '密码（RSA加密后），不传则不修改',
+    example: 'encrypted_password',
+  })
   pwd?: string;
 
   @IsOptional()
   @IsString()
   @IsIn(['Y', 'N'])
-  @ApiPropertyOptional({ description: '状态：Y-启用，N-禁用', example: 'Y', enum: ['Y', 'N'] })
+  @ApiPropertyOptional({
+    description: '状态：Y-启用，N-禁用',
+    example: 'Y',
+    enum: ['Y', 'N'],
+  })
   enabled?: string;
 
   @IsOptional()
@@ -117,7 +141,10 @@ export class UpdateUserDto {
 export class QueryUserDto {
   @IsOptional()
   @IsString()
-  @ApiPropertyOptional({ description: '用户账号（模糊搜索）', example: 'zhang' })
+  @ApiPropertyOptional({
+    description: '用户账号（模糊搜索）',
+    example: 'zhang',
+  })
   userCode?: string;
 
   @IsOptional()

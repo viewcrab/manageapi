@@ -21,16 +21,18 @@ import { ExamAnswer } from './exam-answer.entity';
 import { UserWrongQuestion } from './user-wrong-question.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([
-    Question,
-    QuestionCategory,
-    ExamPaper,
-    ExamPaperSection,
-    ExamPaperQuestion,
-    ExamRecord,
-    ExamAnswer,
-    UserWrongQuestion,
-  ])],
+  imports: [
+    TypeOrmModule.forFeature([
+      Question,
+      QuestionCategory,
+      ExamPaper,
+      ExamPaperSection,
+      ExamPaperQuestion,
+      ExamRecord,
+      ExamAnswer,
+      UserWrongQuestion,
+    ]),
+  ],
   controllers: [
     QuestionController,
     QuestionCategoryController,

@@ -1,4 +1,13 @@
-import { IsString, IsOptional, IsNumber, IsBoolean, IsArray, ValidateNested, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsArray,
+  ValidateNested,
+  Min,
+  Max,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -74,7 +83,10 @@ export class CreateExamPaperDto {
   @IsString()
   title: string;
 
-  @ApiPropertyOptional({ description: '试卷描述', example: '本试卷主要考察JavaScript基础知识' })
+  @ApiPropertyOptional({
+    description: '试卷描述',
+    example: '本试卷主要考察JavaScript基础知识',
+  })
   @IsOptional()
   @IsString()
   description?: string;
@@ -99,14 +111,20 @@ export class CreateExamPaperDto {
   @IsBoolean()
   isQuestionRandom?: boolean;
 
-  @ApiPropertyOptional({ description: '试卷部分（大题）列表', type: [PaperSectionDto] })
+  @ApiPropertyOptional({
+    description: '试卷部分（大题）列表',
+    type: [PaperSectionDto],
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PaperSectionDto)
   sections?: PaperSectionDto[];
 
-  @ApiPropertyOptional({ description: '试卷试题列表（不分部分时使用）', type: [PaperQuestionItemDto] })
+  @ApiPropertyOptional({
+    description: '试卷试题列表（不分部分时使用）',
+    type: [PaperQuestionItemDto],
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
@@ -207,7 +225,10 @@ export class GradeEssayDto {
   @Min(0)
   score: number;
 
-  @ApiPropertyOptional({ description: '评语', example: '答案基本正确，但缺少细节' })
+  @ApiPropertyOptional({
+    description: '评语',
+    example: '答案基本正确，但缺少细节',
+  })
   @IsOptional()
   @IsString()
   comment?: string;

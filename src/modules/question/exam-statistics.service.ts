@@ -72,12 +72,15 @@ export class ExamStatisticsService {
       .andWhere('record.totalScore >= :passScore', { passScore })
       .getCount();
 
-    const passRate = completedExams > 0 ? (passCount / completedExams) * 100 : 0;
+    const passRate =
+      completedExams > 0 ? (passCount / completedExams) * 100 : 0;
 
     return {
       totalExams,
       completedExams,
-      averageScore: avgScoreResult?.avg ? parseFloat(avgScoreResult.avg).toFixed(2) : 0,
+      averageScore: avgScoreResult?.avg
+        ? parseFloat(avgScoreResult.avg).toFixed(2)
+        : 0,
       maxScore: maxScoreResult?.max || 0,
       minScore: minScoreResult?.min || 0,
       passRate: passRate.toFixed(2),
@@ -98,14 +101,17 @@ export class ExamStatisticsService {
       .getMany();
 
     // 按题目分组统计
-    const questionStats: Record<string, {
-      questionId: string;
-      title: string;
-      type: string;
-      total: number;
-      correct: number;
-      wrong: number;
-    }> = {};
+    const questionStats: Record<
+      string,
+      {
+        questionId: string;
+        title: string;
+        type: string;
+        total: number;
+        correct: number;
+        wrong: number;
+      }
+    > = {};
 
     for (const answer of answers) {
       const qid = answer.questionId;
@@ -132,15 +138,22 @@ export class ExamStatisticsService {
     return Object.values(questionStats)
       .map((stat) => ({
         ...stat,
-        correctRate: stat.total > 0 ? ((stat.correct / stat.total) * 100).toFixed(2) : '0',
+        correctRate:
+          stat.total > 0 ? ((stat.correct / stat.total) * 100).toFixed(2) : '0',
       }))
-      .sort((a, b) => parseFloat(String(a.correctRate)) - parseFloat(String(b.correctRate)));
+      .sort(
+        (a, b) =>
+          parseFloat(String(a.correctRate)) - parseFloat(String(b.correctRate)),
+      );
   }
 
   /**
    * 获取用户考试历史
    */
-  async getUserExamHistory(userId: string, query: { page?: number; pageSize?: number }) {
+  async getUserExamHistory(
+    userId: string,
+    query: { page?: number; pageSize?: number },
+  ) {
     const { page = 1, pageSize = 10 } = query;
 
     const [records, total] = await this.examRecordRepository.findAndCount({
@@ -209,7 +222,8 @@ export class ExamStatisticsService {
    * 获取考试趋势（最近7天）
    */
   async getExamTrend(days: number = 7) {
-    const results: Array<{ date: string; total: number; completed: number }> = [];
+    const results: Array<{ date: string; total: number; completed: number }> =
+      [];
 
     for (let i = days - 1; i >= 0; i--) {
       const date = new Date();

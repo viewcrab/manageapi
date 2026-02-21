@@ -13,7 +13,7 @@ export class CategoryService {
   constructor(
     @InjectRepository(Category)
     private categoryRepository: Repository<Category>,
-  ) { }
+  ) {}
 
   // 查找所有 按钮id排序
   async findAll(): Promise<Category[]> {

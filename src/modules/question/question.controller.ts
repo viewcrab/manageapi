@@ -15,7 +15,11 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { QuestionService } from './question.service';
 import { QuestionImportService } from './question-import.service';
-import { CreateQuestionDto, UpdateQuestionDto, QueryQuestionDto } from './question.dto';
+import {
+  CreateQuestionDto,
+  UpdateQuestionDto,
+  QueryQuestionDto,
+} from './question.dto';
 import { AuthGuard } from '@nestjs/passport';
 @ApiTags('试题管理')
 @UseGuards(AuthGuard('jwt'))
@@ -36,13 +40,9 @@ export class QuestionController {
 
   @Put('/update/:id')
   @ApiOperation({ summary: '更新试题' })
-  async update(
-    @Param('id') id: string,
-    @Body() dto: UpdateQuestionDto,
-    @Request() req,
-  ) {
+  async update(@Param('id') id: string, @Body() dto: UpdateQuestionDto) {
     dto.id = id;
-    const data = await this.questionService.update(dto, req.user.userId);
+    const data = await this.questionService.update(dto);
     return { code: 200, data };
   }
 
@@ -76,7 +76,10 @@ export class QuestionController {
   @Post('/import')
   @ApiOperation({ summary: '批量导入试题' })
   async importQuestions(@Body() data: any[], @Request() req) {
-    const result = await this.questionImportService.importQuestions(data, req.user.userId);
+    const result = await this.questionImportService.importQuestions(
+      data,
+      req.user.userId,
+    );
     return { code: 200, data: result };
   }
 
@@ -89,9 +92,14 @@ export class QuestionController {
 
   @Post('/export/csv')
   @ApiOperation({ summary: '导出试题为CSV' })
-  async exportQuestionsToCSV(@Body() body: { ids?: string[] }, @Res() res: any) {
-    const csvContent = await this.questionImportService.exportQuestionsToCSV(body?.ids);
-    
+  async exportQuestionsToCSV(
+    @Body() body: { ids?: string[] },
+    @Res() res: any,
+  ) {
+    const csvContent = await this.questionImportService.exportQuestionsToCSV(
+      body?.ids,
+    );
+
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename=questions.csv');
     // 添加 BOM 以支持中文

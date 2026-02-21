@@ -1,5 +1,12 @@
-
-import { IsNumber, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsInt, IsNotEmpty, Validate } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsOptional,
+  MaxLength,
+  IsArray,
+  IsNotEmpty,
+  Validate,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
 
@@ -27,7 +34,10 @@ class IsNumberOrNumericString {
 }
 
 export class CreateBillingDto {
-  @ApiProperty({ example: 128.5, description: '账单金额，可以是数字或数字字符串' })
+  @ApiProperty({
+    example: 128.5,
+    description: '账单金额，可以是数字或数字字符串',
+  })
   @IsNotEmpty({ message: '账单金额不能为空' })
   @Validate(IsNumberOrNumericString)
   @Transform(({ value }) => {
@@ -39,24 +49,36 @@ export class CreateBillingDto {
   })
   value: number;
 
-  @ApiProperty({ example: '京东', description: '消费平台，如：京东、超市、天猫等, 支出时必填' })
+  @ApiProperty({
+    example: '京东',
+    description: '消费平台，如：京东、超市、天猫等, 支出时必填',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(50)
   platform?: string;
 
-  @ApiProperty({ example: '日用品', description: '消费分类，如：教育、医疗、食品、日用品等 支出时必填' })
+  @ApiProperty({
+    example: '日用品',
+    description: '消费分类，如：教育、医疗、食品、日用品等 支出时必填',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(50)
   billingType?: string;
 
-  @ApiProperty({ example: 'output', description: '收入：input, 支出：output, 默认output' })
+  @ApiProperty({
+    example: 'output',
+    description: '收入：input, 支出：output, 默认output',
+  })
   @IsString()
   @MaxLength(50)
   type?: string;
 
-  @ApiPropertyOptional({ example: '北京市朝阳区三里屯', description: '消费地址' })
+  @ApiPropertyOptional({
+    example: '北京市朝阳区三里屯',
+    description: '消费地址',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(255)
@@ -79,7 +101,10 @@ export class CreateBillingDto {
   @IsNumber()
   billingTime: number; // 接收 ISO 字符串，如 "2026-01-14T10:00:00Z"
 
-  @ApiPropertyOptional({ example: '购买洗发水和牙膏', description: '账单备注说明' })
+  @ApiPropertyOptional({
+    example: '购买洗发水和牙膏',
+    description: '账单备注说明',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -87,7 +112,10 @@ export class CreateBillingDto {
 }
 
 export class CreateInputDto {
-  @ApiProperty({ example: 128.5, description: '收入金额，可以是数字或数字字符串' })
+  @ApiProperty({
+    example: 128.5,
+    description: '收入金额，可以是数字或数字字符串',
+  })
   @IsNotEmpty({ message: '收入金额不能为空' })
   @Validate(IsNumberOrNumericString)
   @Transform(({ value }) => {
@@ -114,7 +142,6 @@ export class UpdateBillingDto extends CreateBillingDto {
   @IsString()
   id: string;
 }
-
 
 // 分页查询
 export class QueryBillingDto {
@@ -162,7 +189,10 @@ export class QueryBillingDto {
   @IsString()
   address?: string; // 地址模糊搜索
 
-  @ApiProperty({ example: 'user-123', description: '用户id可以不用传，会从登录中获取' })
+  @ApiProperty({
+    example: 'user-123',
+    description: '用户id可以不用传，会从登录中获取',
+  })
   @IsString()
   @IsOptional()
   userId?: string; // 必须传用户 ID（前端从 token 获取）

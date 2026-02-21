@@ -1,5 +1,11 @@
 import { getTimeInt } from '@app/utils';
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { User } from '@app/entities/user.entity';
 
 export type EnabledStatus = 'Y' | 'N';
@@ -9,8 +15,11 @@ export class Billing {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, 
-     transformer: {
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    transformer: {
       to(entityValue: string): number {
         // 保存到数据库时：number → string
         return Number(entityValue);
@@ -20,7 +29,6 @@ export class Billing {
         return Number(databaseValue);
       },
     },
-
   })
   value: number; // 花费金额
 
@@ -45,7 +53,9 @@ export class Billing {
   @Column({ name: 'user_id' })
   userId: string; // 所属用户 ID（假设是 UUID）
 
-  @ManyToOne(() => User, user => user.billings, { createForeignKeyConstraints: false })
+  @ManyToOne(() => User, (user) => user.billings, {
+    createForeignKeyConstraints: false,
+  })
   @JoinColumn({ name: 'user_id', referencedColumnName: 'id' })
   user: User;
 

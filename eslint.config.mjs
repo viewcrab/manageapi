@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs'],
+    ignores: ['eslint.config.mjs', 'dist/**', 'node_modules/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -26,21 +26,38 @@ export default tseslint.config(
   },
   {
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'warn',
-      '@typescript-eslint/no-unsafe-argument': 'warn',
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      // 基本规则
       'max-len': [
-        'warn', // 或 'error'
+        'warn',
         {
           code: 160,
           ignoreUrls: true,
           ignoreComments: true,
           ignoreRegExpLiterals: true,
-          ignoreStrings: true, // 可选：忽略长字符串
-          ignoreTemplateLiterals: true, // 可选
+          ignoreStrings: true,
+          ignoreTemplateLiterals: true,
         }
-      ]
+      ],
+      'no-console': 'warn',
+      'no-debugger': 'error',
+      
+      // TypeScript规则
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-unsafe-argument': 'warn',
+      '@typescript-eslint/no-unsafe-assignment': 'warn',
+      '@typescript-eslint/no-unsafe-call': 'warn',
+      '@typescript-eslint/no-unsafe-member-access': 'warn',
+      '@typescript-eslint/no-unsafe-return': 'warn',
+      '@typescript-eslint/no-unused-vars': 'error',
+      '@typescript-eslint/require-await': 'error',
+      
+      // NestJS特定规则
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+      '@typescript-eslint/no-non-null-assertion': 'warn',
+      
+      // Prettier规则
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
 );

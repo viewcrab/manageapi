@@ -7,17 +7,23 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Resource } from './entities/resource.entity';
-import { CreateResourceDto, UpdateResourceDto, ResourceTreeVo, ResourceTreeQueryDto, ResourceElemntQueryDto } from './dto/resource.dto';
+import {
+  CreateResourceDto,
+  UpdateResourceDto,
+  ResourceTreeVo,
+  ResourceTreeQueryDto,
+  ResourceElemntQueryDto,
+} from './dto/resource.dto';
 import { plainToInstance } from 'class-transformer';
 @Injectable()
 export class ResourceService {
   constructor(
     @InjectRepository(Resource)
     private resourceRepository: Repository<Resource>,
-  ) { }
+  ) {}
 
   async create(dto: CreateResourceDto): Promise<Resource> {
-    const { pid, system, resourcePath, resourceName, type } = dto;
+    const { pid, system, resourceName, type } = dto;
 
     // 🔒 可选：校验父资源是否存在（非根节点）
     if (pid) {
@@ -31,7 +37,7 @@ export class ResourceService {
       }
     }
 
-    // 🔒 校验唯一性：同一系统内 resourcePath 唯一
+    // 🔒 校验唯一性：同一系统内 resourceName 唯一
     const exists = await this.resourceRepository.existsBy({
       system,
       resourceName,
@@ -95,8 +101,11 @@ export class ResourceService {
 
     // 校验目标父节点系统一致性
     if (targetPid) {
-      const targetParent = await this.resourceRepository.findOneBy({ id: targetPid });
-      if (!targetParent) throw new NotFoundException(`目标父节点 ${targetPid} 不存在`);
+      const targetParent = await this.resourceRepository.findOneBy({
+        id: targetPid,
+      });
+      if (!targetParent)
+        throw new NotFoundException(`目标父节点 ${targetPid} 不存在`);
       if (targetParent.system !== resource.system) {
         throw new BadRequestException('只能在同一系统内移动');
       }
@@ -201,7 +210,7 @@ export class ResourceService {
     return this.buildTree(filtered);
   }
 
-  async getResoureChildren(query: ResourceElemntQueryDto ): Promise<Resource[]> {
+  async getResoureChildren(query: ResourceElemntQueryDto): Promise<Resource[]> {
     const { system, pid } = query;
     if (!system) {
       throw new NotFoundException(`资源 不存在`);
@@ -210,7 +219,7 @@ export class ResourceService {
     const qb = this.resourceRepository
       .createQueryBuilder('r')
       .where('r.system = :system', { system })
-      .andWhere('r.pid = :pid', { pid }) 
+      .andWhere('r.pid = :pid', { pid })
       .orderBy('r.sort', 'ASC');
     const resources = await qb.getMany();
     return resources;
@@ -241,5 +250,4 @@ export class ResourceService {
 
     return roots;
   }
-  
 }

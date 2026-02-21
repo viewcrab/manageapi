@@ -35,7 +35,8 @@ export class ResourceTreeVo {
   @Expose()
   @ApiPropertyOptional({
     example: '/user/list',
-    description: '路由路径或操作标识符\n• 菜单/页面：`/user/list`\n• 按钮：`btn:user:delete`',
+    description:
+      '路由路径或操作标识符\n• 菜单/页面：`/user/list`\n• 按钮：`btn:user:delete`',
   })
   resourcePath?: string;
 
@@ -43,7 +44,8 @@ export class ResourceTreeVo {
   @ApiProperty({
     enum: ['MENU', 'PAGE', 'ELEMENT'],
     example: 'MENU',
-    description: '资源类型：\n- `MENU`：侧边栏菜单项\n- `PAGE`：页面入口\n- `ELEMENT`：页面内元素（如按钮）',
+    description:
+      '资源类型：\n- `MENU`：侧边栏菜单项\n- `PAGE`：页面入口\n- `ELEMENT`：页面内元素（如按钮）',
   })
   type: 'MENU' | 'PAGE' | 'ELEMENT';
 

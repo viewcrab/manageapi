@@ -32,7 +32,10 @@ class ExtendDto {
   @IsOptional()
   hidden?: boolean;
 
-  @ApiPropertyOptional({ example: true, description: '页面是否开启 keep-alive 缓存' })
+  @ApiPropertyOptional({
+    example: true,
+    description: '页面是否开启 keep-alive 缓存',
+  })
   @IsOptional()
   keepAlive?: boolean;
 
@@ -71,7 +74,8 @@ export class CreateResourceDto {
 
   @ApiProperty({
     example: 'btn:user:delete',
-    description: '权限标识或路由路径\n• 页面：`/user/list`\n• 按钮：`btn:user:delete`（建议与后端接口权限一致）',
+    description:
+      '权限标识或路由路径\n• 页面：`/user/list`\n• 按钮：`btn:user:delete`（建议与后端接口权限一致）',
   })
   @IsString()
   @IsOptional()
@@ -213,11 +217,10 @@ export class ResourceTreeVo {
   @Expose()
   @ApiProperty({ example: 'ADMIN' })
   system: string;
-  
+
   @Expose()
   @ApiPropertyOptional({ example: 'icon-user' })
   icon?: string;
-
 
   @Expose()
   @ApiPropertyOptional({ type: () => Object })
@@ -228,7 +231,6 @@ export class ResourceTreeVo {
   @Type(() => ResourceTreeVo)
   children: ResourceTreeVo[];
 }
-
 
 export class ResourceElemntQueryDto {
   @ApiProperty({

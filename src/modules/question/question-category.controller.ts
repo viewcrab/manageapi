@@ -23,7 +23,13 @@ export class QuestionCategoryController {
   @Post()
   @ApiOperation({ summary: '创建分类' })
   async create(
-    @Body() data: { name: string; description?: string; parentId?: string; sort?: number },
+    @Body()
+    data: {
+      name: string;
+      description?: string;
+      parentId?: string;
+      sort?: number;
+    },
     @Request() req,
   ) {
     const result = await this.categoryService.create(data, req.user.userId);
@@ -34,7 +40,13 @@ export class QuestionCategoryController {
   @ApiOperation({ summary: '更新分类' })
   async update(
     @Param('id') id: string,
-    @Body() data: { name?: string; description?: string; sort?: number; parentId?: string },
+    @Body()
+    data: {
+      name?: string;
+      description?: string;
+      sort?: number;
+      parentId?: string;
+    },
   ) {
     const result = await this.categoryService.update(id, data);
     return { code: 200, data: result };

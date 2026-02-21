@@ -3,7 +3,9 @@ import * as dotenv from 'dotenv';
 // Load environment variables from .env file
 dotenv.config();
 
-export const privateKey = process.env.RSA_PRIVATE_KEY || `-----BEGIN RSA PRIVATE KEY-----
+export const privateKey =
+  process.env.RSA_PRIVATE_KEY ||
+  `-----BEGIN RSA PRIVATE KEY-----
 MIIEowIBAAKCAQEAxEisdiJP5X5mPS/O5QMh4pLpGl2mqg21IdVVWMGW4qrNuwL2
 RyJ5BmFZUYud1aYGElV7vZggwyC5sM8TijGUsqIDGOAUaltPT51yQEJ4AqPiCn/L
 QQViSU14TUICT8nTeB6N3EiGS6usetQko+b5HiZN2tECgxlmXhYBSTZ2CZQ/5bEl
@@ -31,7 +33,9 @@ A+OjpaRGDO5nrkz6CZvwbMPvpHvqzKuzAgelP1VfO/s3q7Y9Ja8H8YlhfZ24VYtb
 AbGnzpa4bBXzsdzB6O0GlYmCPC7VGNnSGtjacxSSLGkMMdAtVV4b
 -----END RSA PRIVATE KEY-----`;
 
-export const publicKey = process.env.RSA_PUBLIC_KEY || `-----BEGIN PUBLIC KEY-----
+export const publicKey =
+  process.env.RSA_PUBLIC_KEY ||
+  `-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxEisdiJP5X5mPS/O5QMh
 4pLpGl2mqg21IdVVWMGW4qrNuwL2RyJ5BmFZUYud1aYGElV7vZggwyC5sM8TijGU
 sqIDGOAUaltPT51yQEJ4AqPiCn/LQQViSU14TUICT8nTeB6N3EiGS6usetQko+b5

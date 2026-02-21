@@ -15,13 +15,23 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { AuthGuard } from '@nestjs/passport';
-import { generateRsaKeyPair, decryptWithPrivateKey } from '@app/utils/rsa.utils';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
-import { 
-  LoginDto, 
-  LoginBackDto, 
-  CreateUserDto, 
-  UpdateUserDto, 
+import {
+  generateRsaKeyPair,
+  decryptWithPrivateKey,
+} from '@app/utils/rsa.utils';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+  ApiBody,
+} from '@nestjs/swagger';
+import {
+  LoginDto,
+  LoginBackDto,
+  CreateUserDto,
+  UpdateUserDto,
   QueryUserDto,
   UserIdDto,
 } from './user.dto';
@@ -78,14 +88,14 @@ export class UserController {
   @ApiQuery({ name: 'system', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10 })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: '返回分页用户列表',
     schema: {
       properties: {
-        data: { 
-          type: 'array', 
-          items: { 
+        data: {
+          type: 'array',
+          items: {
             type: 'object',
             properties: {
               id: { type: 'string' },
@@ -95,8 +105,8 @@ export class UserController {
               mobile: { type: 'string' },
               enabled: { type: 'string' },
               createTime: { type: 'number' },
-            }
-          } 
+            },
+          },
         },
         total: { type: 'number' },
         page: { type: 'number' },
@@ -171,18 +181,18 @@ export class UserController {
   ): Promise<LoginBackDto | undefined | null> {
     const pwd = decryptWithPrivateKey(data.pwd, privateKey);
     const res = await this.userService.loginPC(data.userCode, pwd);
-    
+
     // 登录成功后，缓存用户权限
     if (res && res.token) {
       // 从 token 中解析 userId
-      const decoded = this.jwtService.decode(res.token) as { userId: string };
+      const decoded = this.jwtService.decode(res.token);
       if (decoded && decoded.userId) {
         await this.permissionCacheService.cacheUserPermissions(decoded.userId);
       }
     }
-    
+
     return res;
-  };
+  }
 
   @UseGuards(AuthGuard('jwt'))
   @Get('/permissions')
@@ -193,8 +203,9 @@ export class UserController {
     if (!userId) {
       return { code: 401, message: '未登录' };
     }
-    
-    const permissions = await this.permissionCacheService.getUserPermissions(userId);
+
+    const permissions =
+      await this.permissionCacheService.getUserPermissions(userId);
     return {
       code: 200,
       data: permissions,
@@ -210,8 +221,9 @@ export class UserController {
     if (!userId) {
       return { code: 401, message: '未登录' };
     }
-    
-    const permissions = await this.permissionCacheService.cacheUserPermissions(userId);
+
+    const permissions =
+      await this.permissionCacheService.cacheUserPermissions(userId);
     return {
       code: 200,
       message: '刷新成功',
@@ -222,11 +234,22 @@ export class UserController {
   @UseGuards(AuthGuard('jwt'))
   @Get('/menu-tree')
   @ApiOperation({ summary: '获取当前用户的菜单树' })
-  @ApiQuery({ name: 'system', required: false, type: String, description: '系统标识，如：system' })
+  @ApiQuery({
+    name: 'system',
+    required: false,
+    type: String,
+    description: '系统标识，如：system',
+  })
   @ApiResponse({ status: 200, description: '返回菜单树' })
-  async getUserMenuTree(@Req() req: ReqContext, @Query('system') system?: string) {
+  async getUserMenuTree(
+    @Req() req: ReqContext,
+    @Query('system') system?: string,
+  ) {
     const userId = req.user?.userId;
-    const menuTree = await this.permissionCacheService.getUserMenuTree(userId, system);
-    return menuTree
+    const menuTree = await this.permissionCacheService.getUserMenuTree(
+      userId,
+      system,
+    );
+    return menuTree;
   }
 }

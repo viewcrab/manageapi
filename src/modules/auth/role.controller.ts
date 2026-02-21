@@ -11,7 +11,7 @@ import {
   ValidationPipe,
   Query,
   UseGuards,
-  Req
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,7 +20,7 @@ import {
   ApiParam,
   ApiBody,
   ApiQuery,
-  getSchemaPath
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { RoleService } from './role.service';
 import {
@@ -33,7 +33,7 @@ import {
   AssignUsersToRoleDto,
   QueryRoleUsersDto,
 } from './dto/auth.dto';
-import { RoleDetailVo, RoleWithMenuVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleWithMenuVo, RoleListVo } from './vo/auth.vo';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request as RequestReq } from 'express';
 import { PaginatedVo } from '@app/common/vo/paginated.vo';
@@ -133,13 +133,13 @@ export class RoleController {
   })
   async findAll(@Query() query: RoleListQueryDto) {
     return this.roleService.findAll(query);
-  } 
+  }
 
   @Get('/resource')
   @ApiOperation({ summary: '获取角色' })
   @ApiQuery({ name: 'roleId', required: true, type: String })
   @ApiResponse({ status: 200, type: [RoleWithMenuVo] })
-  async findRoleResource(@Query() query: {roleId: string}) {
+  async findRoleResource(@Query() query: { roleId: string }) {
     return this.roleService.findByRoleId(query.roleId);
   }
 
@@ -148,8 +148,8 @@ export class RoleController {
   @ApiBody({ type: UpdateRoleResoureDto })
   @ApiResponse({ status: 201, type: UpdateRoleResoureDto })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async updateResoure(@Body() dto: UpdateRoleResoureDto, @Req() req: RequestReq) {
-     return this.roleService.upsertByRoleId(dto);
+  async updateResoure(@Body() dto: UpdateRoleResoureDto) {
+    return this.roleService.upsertByRoleId(dto);
   }
 
   @Post('/assign-users')
@@ -157,7 +157,10 @@ export class RoleController {
   @ApiBody({ type: AssignUsersToRoleDto })
   @ApiResponse({ status: 200, description: '添加成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async assignUsersToRole(@Body() dto: AssignUsersToRoleDto, @Req() req: RequestReq) {
+  async assignUsersToRole(
+    @Body() dto: AssignUsersToRoleDto,
+    @Req() req: RequestReq,
+  ) {
     const operatorId = (req.user as AnyObject).userId as string;
     return this.roleService.assignUsersToRole(dto, operatorId);
   }
@@ -177,9 +180,10 @@ export class RoleController {
   @ApiParam({ name: 'roleId', type: String, description: '角色ID' })
   @ApiParam({ name: 'userId', type: String, description: '用户ID' })
   @ApiResponse({ status: 200, description: '移除成功' })
-  async removeUserFromRole(@Param('roleId') roleId: string, @Param('userId') userId: string) {
+  async removeUserFromRole(
+    @Param('roleId') roleId: string,
+    @Param('userId') userId: string,
+  ) {
     return this.roleService.removeUserFromRole(roleId, userId);
   }
-
 }
-

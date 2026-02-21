@@ -27,7 +27,7 @@ export class BillingService {
     @InjectRepository(Billing)
     private billingRepository: Repository<Billing>,
     private quickCodeService: QuickCodeService,
-  ) { }
+  ) {}
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
     const billing = this.billingRepository.create({
@@ -152,21 +152,31 @@ export class BillingService {
     ]);
 
     // 创建快码映射表
-    const platformMap = new Map(platformCodes.map(code => [code.value, code.label]));
-    const billingTypeMap = new Map(billingTypeCodes.map(code => [code.value, code.label]));
+    const platformMap = new Map(
+      platformCodes.map((code) => [code.value, code.label]),
+    );
+    const billingTypeMap = new Map(
+      billingTypeCodes.map((code) => [code.value, code.label]),
+    );
 
     // 格式化返回数据，包含用户信息和快码名称
-    const formattedItems = items.map(item => ({
+    const formattedItems = items.map((item) => ({
       ...item,
-      platformName: item.platform ? platformMap.get(item.platform) : item.platform,
-      billingTypeName: item.billingType ? billingTypeMap.get(item.billingType) : item.billingType,
-      user: item.userId ? {
-        id: item.userId,
-        userCode: (item as any).user?.userCode,
-        name: (item as any).user?.name,
-        nickname: (item as any).user?.nickname,
-        avatar: (item as any).user?.avatar,
-      } : null,
+      platformName: item.platform
+        ? platformMap.get(item.platform)
+        : item.platform,
+      billingTypeName: item.billingType
+        ? billingTypeMap.get(item.billingType)
+        : item.billingType,
+      user: item.userId
+        ? {
+            id: item.userId,
+            userCode: item.user?.userCode,
+            name: item.user?.name,
+            nickname: item.user?.nickname,
+            avatar: item.user?.avatar,
+          }
+        : null,
     }));
 
     return {

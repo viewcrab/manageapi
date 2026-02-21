@@ -26,7 +26,7 @@ export interface UserPermissions {
   userId: string;
   roleIds: string[];
   resourceIds: string[]; // 菜单权限
-  elementIds: string[];  // 按钮/元素权限
+  elementIds: string[]; // 按钮/元素权限
   cachedAt: number;
 }
 
@@ -59,7 +59,7 @@ export class PermissionCacheService {
       where: { userId },
       select: ['roleId'],
     });
-    const roleIds = userRoles.map(ur => ur.roleId);
+    const roleIds = userRoles.map((ur) => ur.roleId);
 
     // 2. 查询这些角色的所有权限
     const resourceIds: string[] = [];
@@ -67,10 +67,10 @@ export class PermissionCacheService {
 
     if (roleIds.length > 0) {
       const roleResources = await this.roleResourceRepo.find({
-        where: roleIds.map(roleId => ({ roleId })),
+        where: roleIds.map((roleId) => ({ roleId })),
       });
 
-      roleResources.forEach(rr => {
+      roleResources.forEach((rr) => {
         if (rr.resourceIds) {
           resourceIds.push(...rr.resourceIds);
         }
@@ -98,17 +98,17 @@ export class PermissionCacheService {
     const permissions = await this.queryUserPermissionsFromDb(userId);
 
     const cacheKey = this.getCacheKey(userId);
-    
+
     // 缓存1小时
     await this.cacheManager.set(cacheKey, permissions, 3600 * 1000);
-    
+
     return permissions;
   }
 
   // 获取用户权限（先查缓存，再查数据库）
   async getUserPermissions(userId: string): Promise<UserPermissions | null> {
     const cacheKey = this.getCacheKey(userId);
-    
+
     // 1. 先查缓存
     const cached = await this.cacheManager.get<UserPermissions>(cacheKey);
     if (cached) {
@@ -140,21 +140,30 @@ export class PermissionCacheService {
   }
 
   // 检查用户是否有某个资源权限
-  async hasResourcePermission(userId: string, resourceId: string): Promise<boolean> {
+  async hasResourcePermission(
+    userId: string,
+    resourceId: string,
+  ): Promise<boolean> {
     const permissions = await this.getUserPermissions(userId);
     if (!permissions) return false;
     return permissions.resourceIds.includes(resourceId);
   }
 
   // 检查用户是否有某个元素权限
-  async hasElementPermission(userId: string, elementId: string): Promise<boolean> {
+  async hasElementPermission(
+    userId: string,
+    elementId: string,
+  ): Promise<boolean> {
     const permissions = await this.getUserPermissions(userId);
     if (!permissions) return false;
     return permissions.elementIds.includes(elementId);
   }
 
   // 获取用户的菜单树
-  async getUserMenuTree(userId: string, system?: string): Promise<MenuTreeNode[]> {
+  async getUserMenuTree(
+    userId: string,
+    system?: string,
+  ): Promise<MenuTreeNode[]> {
     // 1. 获取用户权限
     const permissions = await this.queryUserPermissionsFromDb(userId);
     if (!permissions || permissions.resourceIds.length === 0) {
@@ -162,12 +171,12 @@ export class PermissionCacheService {
     }
 
     // 2. 查询用户有权限的所有资源
-    let resourceIds = [...permissions.resourceIds];
-    
+    const resourceIds = [...permissions.resourceIds];
+
     // 3. 向上递归查询所有父元素直到 pid 为空
     const allResourceIds = new Set<string>(resourceIds);
     let currentIds = [...resourceIds];
-    
+
     while (currentIds.length > 0) {
       // 查询当前这批资源的父元素
       const parents = await this.resourceRepo.find({
@@ -177,16 +186,16 @@ export class PermissionCacheService {
         },
         select: ['pid'],
       });
-      
+
       // 获取父ID列表（排除 null 和已存在的）
       const parentIds = parents
-        .map(p => p.pid)
+        .map((p) => p.pid)
         .filter((pid): pid is string => !!pid && !allResourceIds.has(pid));
-      
+
       if (parentIds.length === 0) break;
-      
+
       // 将父ID加入集合
-      parentIds.forEach(id => allResourceIds.add(id));
+      parentIds.forEach((id) => allResourceIds.add(id));
       currentIds = parentIds;
     }
 
@@ -196,7 +205,7 @@ export class PermissionCacheService {
       enabled: 'Y',
       type: In(['MENU', 'PAGE']),
     };
-    
+
     if (system) {
       whereCondition.system = system;
     }
@@ -216,7 +225,7 @@ export class PermissionCacheService {
     const roots: MenuTreeNode[] = [];
 
     // 首先创建所有节点的映射
-    resources.forEach(resource => {
+    resources.forEach((resource) => {
       map.set(resource.id, {
         id: resource.id,
         pid: resource.pid,
@@ -232,7 +241,7 @@ export class PermissionCacheService {
     });
 
     // 然后构建树形结构
-    resources.forEach(resource => {
+    resources.forEach((resource) => {
       const node = map.get(resource.id)!;
       if (resource.pid && map.has(resource.pid)) {
         const parent = map.get(resource.pid)!;
@@ -244,7 +253,7 @@ export class PermissionCacheService {
 
     // 移除空的 children 数组并排序
     const cleanAndSort = (items: MenuTreeNode[]) => {
-      items.forEach(item => {
+      items.forEach((item) => {
         if (item.children && item.children.length === 0) {
           delete item.children;
         } else if (item.children) {

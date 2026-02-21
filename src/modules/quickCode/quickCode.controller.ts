@@ -14,8 +14,15 @@ import {
 } from '@nestjs/common';
 import { QuickCodeService } from './quickCode.service';
 import { AuthGuard } from '@nestjs/passport';
-import { QuickCodeGroup, QuickCode } from '@app/modules/quickCode/quickCode.entity';
-import { CreateQuickCodeGroupDto, QueryQuickCodeGroupDto, CreateQuickCodeDto } from './quickCode.dto';
+import {
+  QuickCodeGroup,
+  QuickCode,
+} from '@app/modules/quickCode/quickCode.entity';
+import {
+  CreateQuickCodeGroupDto,
+  QueryQuickCodeGroupDto,
+  CreateQuickCodeDto,
+} from './quickCode.dto';
 @Controller('/api/quickCode')
 export class QuickCodeController {
   constructor(private readonly quickCodeService: QuickCodeService) {}
@@ -41,13 +48,16 @@ export class QuickCodeController {
   @Post('/group/create')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async groupCreate(@Body() data: CreateQuickCodeGroupDto) {
-    return await this.quickCodeService.createGroup(data as QuickCodeGroup)
+    return await this.quickCodeService.createGroup(data as QuickCodeGroup);
   }
 
   @UseGuards(AuthGuard('jwt'))
   @Put('/group/:id')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  async groupUpdate(@Param('id') id: number, @Body() data: Partial<QuickCodeGroup>) {
+  async groupUpdate(
+    @Param('id') id: number,
+    @Body() data: Partial<QuickCodeGroup>,
+  ) {
     return await this.quickCodeService.updateGroup(id, data);
   }
 

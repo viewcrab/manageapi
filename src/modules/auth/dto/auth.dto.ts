@@ -32,7 +32,8 @@ export class CreateRoleDto {
   @ApiProperty({
     enum: RoleTypeEnum,
     example: 'ADMIN',
-    description: '角色类型， ADMIN 管理员，这个角色默认有该系统的所有权限，NORMAL正常角色，要配置',
+    description:
+      '角色类型， ADMIN 管理员，这个角色默认有该系统的所有权限，NORMAL正常角色，要配置',
   })
   @IsEnum(RoleTypeEnum, { each: true })
   roleType: TerminalType;
@@ -47,7 +48,6 @@ export class UpdateRoleDto extends PartialType(CreateRoleDto) {
   @ApiProperty({ example: 'user456', description: '更新人ID' })
   updateUser: string;
 }
-
 
 export class AssignResourcesDto {
   @ApiProperty({
@@ -112,7 +112,6 @@ export class RoleListQueryDto {
   pageSize: number = 10; // 👈 变量名改为 pageSize
 }
 
-
 export class UpdateRoleResoureDto {
   @ApiPropertyOptional({
     example: 'res_user_delete_btn',
@@ -130,12 +129,11 @@ export class UpdateRoleResoureDto {
   @IsOptional()
   resourceIds: string[];
 
-
   @ApiProperty({
     isArray: true,
     example: ['oprsZkzJ7GSx_Dpk'],
     description: '按装权限',
-    })
+  })
   @IsArray()
   @IsOptional()
   elementIds: string[];

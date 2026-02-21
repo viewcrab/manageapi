@@ -3,7 +3,6 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 
-
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
@@ -30,7 +29,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!payload.tokenType) {
       throw new UnauthorizedException('token无效');
     }
-    if (payload.tokenType === 'refershToken' && req.url !== '/api/user/login/token') {
+    if (
+      payload.tokenType === 'refershToken' &&
+      req.url !== '/api/user/login/token'
+    ) {
       throw new UnauthorizedException('token无效');
     }
 

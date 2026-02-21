@@ -1,11 +1,6 @@
 // entities/resource.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayToStringTransformer } from '@app/common/decorators';
 export type ResourceType = 'MENU' | 'PAGE' | 'ELEMENT';
 export type TerminalType = 'PC' | 'APP' | 'MINI_PROGRAM';
 import { nanoid } from 'nanoid';
@@ -42,7 +37,8 @@ export class Resource {
 
   @ApiProperty({
     example: '/user/list',
-    description: '路由路径或操作标识符\n• 菜单/页面：`/user/list`\n• 按钮：`btn:user:delete`',
+    description:
+      '路由路径或操作标识符\n• 菜单/页面：`/user/list`\n• 按钮：`btn:user:delete`',
   })
   @Column({ length: 255, name: 'resource_path', default: null })
   resourcePath?: string;
@@ -50,7 +46,8 @@ export class Resource {
   @ApiProperty({
     enum: ['MENU', 'PAGE', 'ELEMENT'],
     example: 'MENU',
-    description: '资源类型：\n- `MENU`：侧边栏菜单项\n- `PAGE`：页面入口\n- `ELEMENT`：页面内元素（如按钮）',
+    description:
+      '资源类型：\n- `MENU`：侧边栏菜单项\n- `PAGE`：页面入口\n- `ELEMENT`：页面内元素（如按钮）',
   })
   @Column({ type: 'enum', enum: ['MENU', 'PAGE', 'ELEMENT'] })
   type: ResourceType;

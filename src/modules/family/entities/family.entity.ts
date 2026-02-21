@@ -1,10 +1,4 @@
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  ManyToOne,
-  OneToMany,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column, ManyToOne, OneToMany } from 'typeorm';
 import { User } from '@app/entities/user.entity';
 import { FamilyMember } from './family.member.entity';
 import { getTimeInt } from '@app/utils';
@@ -17,7 +11,6 @@ export class Family {
 
   @Column({ length: 100, name: 'family_name' })
   familyName: string;
-
 
   @Column()
   ownerId: string; // 家主 ID

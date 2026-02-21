@@ -3,7 +3,6 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
-  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -23,7 +22,7 @@ import {
   QueryRoleUsersDto,
 } from './dto/auth.dto';
 import { UserRole } from './entities/user-role.entity';
-import { RoleDetailVo, RoleListVo, RoleResourceVo } from './vo/auth.vo';
+import { RoleDetailVo, RoleListVo } from './vo/auth.vo';
 import { ResourceTreeVo } from '@app/modules/resource/vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
 import { PermissionCacheService } from './permission-cache.service';
@@ -41,7 +40,7 @@ export class RoleService {
     private userRoleRepo: Repository<UserRole>,
     private dataSource: DataSource,
     private permissionCacheService: PermissionCacheService,
-  ) { }
+  ) {}
 
   // 创建角色
   async create(dto: CreateRoleDto, userId: string): Promise<RoleDetailVo> {
@@ -168,7 +167,10 @@ export class RoleService {
     const roleResources = await this.roleResourceRepo.findOneBy({ roleId: id });
     if (!roleResources) throw new NotFoundException(`角色  $ {id} 不存在`);
 
-    const resourceIds = [...roleResources.resourceIds, ...roleResources.elementIds]
+    const resourceIds = [
+      ...roleResources.resourceIds,
+      ...roleResources.elementIds,
+    ];
 
     if (resourceIds.length === 0) return [];
 
@@ -188,7 +190,9 @@ export class RoleService {
   }
 
   // --- 工具方法 ---
-  private async getResourceIdsByRole(roleId: string): Promise<RoleResource | null> {
+  private async getResourceIdsByRole(
+    roleId: string,
+  ): Promise<RoleResource | null> {
     return await this.roleResourceRepo.findOneBy({ roleId });
   }
 
@@ -235,7 +239,7 @@ export class RoleService {
       .addSelect('r.enabled', 'enabled')
       .addSelect('createUser.name', 'createUserName')
       .addSelect('createUser.name', 'updateUserName')
-      .where('r.enabled = :enabled', { enabled: 'Y' })
+      .where('r.enabled = :enabled', { enabled: 'Y' });
     if (roleName) {
       qb = qb.andWhere('r.role_name LIKE :roleName', {
         roleName: `%${roleName}%`,
@@ -250,8 +254,8 @@ export class RoleService {
 
     const roles = await qb
       .orderBy('r.createTime', 'DESC')
-      .offset(skip)   // 跳过 0 条（第 1 页）
-      .limit(pageSize)   // 取 10 条👈 这里用 pageSize
+      .offset(skip) // 跳过 0 条（第 1 页）
+      .limit(pageSize) // 取 10 条👈 这里用 pageSize
       .getRawMany();
 
     const list = plainToInstance(RoleListVo, roles);
@@ -296,7 +300,10 @@ export class RoleService {
   }
 
   // 批量添加用户到角色
-  async assignUsersToRole(dto: AssignUsersToRoleDto, operatorId: string): Promise<{ success: boolean; message: string }> {
+  async assignUsersToRole(
+    dto: AssignUsersToRoleDto,
+    operatorId: string,
+  ): Promise<{ success: boolean; message: string }> {
     const { roleId, userIds } = dto;
 
     // 检查角色是否存在
@@ -309,17 +316,17 @@ export class RoleService {
     const existingUserRoles = await this.userRoleRepo.find({
       where: { roleId },
     });
-    const existingUserIds = new Set(existingUserRoles.map(ur => ur.userId));
+    const existingUserIds = new Set(existingUserRoles.map((ur) => ur.userId));
 
     // 过滤出需要添加的用户
-    const newUserIds = userIds.filter(userId => !existingUserIds.has(userId));
+    const newUserIds = userIds.filter((userId) => !existingUserIds.has(userId));
 
     if (newUserIds.length === 0) {
       return { success: true, message: '所有用户已存在于该角色中' };
     }
 
     // 批量创建用户角色关联
-    const userRoles = newUserIds.map(userId => {
+    const userRoles = newUserIds.map((userId) => {
       const userRole = new UserRole();
       userRole.userId = userId;
       userRole.roleId = roleId;
@@ -334,7 +341,10 @@ export class RoleService {
       await this.permissionCacheService.clearUserPermissions(userId);
     }
 
-    return { success: true, message: `成功添加 ${newUserIds.length} 个用户到角色` };
+    return {
+      success: true,
+      message: `成功添加 ${newUserIds.length} 个用户到角色`,
+    };
   }
 
   // 获取角色的用户列表
@@ -384,9 +394,18 @@ export class RoleService {
       .limit(pageSize)
       .getRawMany();
 
-      console.log(users);
+    console.log(users);
 
-    const list = users.map(user => ({
+    interface RawUser {
+      u_id: string;
+      user_code: string;
+      u_name: string;
+      u_mobile: string;
+      u_enabled: string;
+      u_create_time: number;
+    }
+
+    const list = users.map((user: RawUser) => ({
       id: user.u_id,
       userCode: user.user_code,
       name: user.u_name,
@@ -404,7 +423,10 @@ export class RoleService {
   }
 
   // 从角色中移除用户
-  async removeUserFromRole(roleId: string, userId: string): Promise<{ success: boolean; message: string }> {
+  async removeUserFromRole(
+    roleId: string,
+    userId: string,
+  ): Promise<{ success: boolean; message: string }> {
     // 检查角色是否存在
     const role = await this.roleRepo.findOneBy({ id: roleId });
     if (!role) {
@@ -423,5 +445,4 @@ export class RoleService {
 
     return { success: true, message: '移除成功' };
   }
-
 }

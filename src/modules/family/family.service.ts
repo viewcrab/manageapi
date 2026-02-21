@@ -1,9 +1,19 @@
-import { Injectable, ConflictException, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, Brackets } from 'typeorm';
 import { Family } from './entities/family.entity';
 import { FamilyMember, MemberStatus } from './entities/family.member.entity';
-import { CreateFamilyDto, FamilyResponseDto, AuditMemberDto } from './dto/family.dto';
+import {
+  CreateFamilyDto,
+  FamilyResponseDto,
+  AuditMemberDto,
+} from './dto/family.dto';
 import { plainToInstance } from 'class-transformer';
 import { getTimeInt } from '@app/utils';
 @Injectable()
@@ -15,7 +25,7 @@ export class FamilyService {
     private familyMemberRepository: Repository<FamilyMember>,
     private dataSource: DataSource,
     // 👈 注入
-  ) { }
+  ) {}
   async create(dto: CreateFamilyDto): Promise<Family> {
     // ✅ 可选：检查家庭名称是否已存在（全局唯一 or 用户唯一）
     const existing = await this.familyRepository.findOne({
@@ -130,7 +140,9 @@ export class FamilyService {
       }
 
       if (existing.status === MemberStatus.INVITE) {
-        throw new BadRequestException('你已经被邀请加入该家庭, 请点击同意即可加入');
+        throw new BadRequestException(
+          '你已经被邀请加入该家庭, 请点击同意即可加入',
+        );
       }
 
       // 如果是 rejected，允许重新申请 → 可更新状态为 pending
@@ -197,7 +209,10 @@ export class FamilyService {
   }
 
   // 批量邀请用户加入家庭
-  async batchInviteToFamily(userIds: string[], familyId: string): Promise<{ success: boolean; message: string }> {
+  async batchInviteToFamily(
+    userIds: string[],
+    familyId: string,
+  ): Promise<{ success: boolean; message: string }> {
     // 1. 检查家庭是否存在
     const family = await this.familyRepository.findOneBy({ id: familyId });
     if (!family) {
@@ -205,13 +220,17 @@ export class FamilyService {
     }
 
     // 2. 过滤掉家主
-    const validUserIds = userIds.filter(userId => userId !== family.ownerId);
+    const validUserIds = userIds.filter((userId) => userId !== family.ownerId);
     if (validUserIds.length === 0) {
       return { success: false, message: '没有有效的用户可以邀请' };
     }
 
     // 3. 批量处理邀请
-    const results: Array<{ userId: string; success: boolean; message: string }> = [];
+    const results: Array<{
+      userId: string;
+      success: boolean;
+      message: string;
+    }> = [];
     for (const userId of validUserIds) {
       try {
         // 检查是否已申请或已加入
@@ -222,21 +241,37 @@ export class FamilyService {
 
         if (existing) {
           if (existing.status === MemberStatus.APPROVED) {
-            results.push({ userId, success: false, message: '该用户已经是该家庭成员' });
+            results.push({
+              userId,
+              success: false,
+              message: '该用户已经是该家庭成员',
+            });
             continue;
           }
           if (existing.status === MemberStatus.PENDING) {
-            results.push({ userId, success: false, message: '该用户已经申请加入该家庭，请审核一下' });
+            results.push({
+              userId,
+              success: false,
+              message: '该用户已经申请加入该家庭，请审核一下',
+            });
             continue;
           }
 
           if (existing.status === MemberStatus.DISABLED) {
-            results.push({ userId, success: false, message: '该用户已经被该家庭拉入黑名单, 不能申请' });
+            results.push({
+              userId,
+              success: false,
+              message: '该用户已经被该家庭拉入黑名单, 不能申请',
+            });
             continue;
           }
 
           if (existing.status === MemberStatus.INVITE) {
-            results.push({ userId, success: false, message: '该用已经被邀请加入该家庭, 等待用户同意' });
+            results.push({
+              userId,
+              success: false,
+              message: '该用已经被邀请加入该家庭, 等待用户同意',
+            });
             continue;
           }
 
@@ -258,7 +293,7 @@ export class FamilyService {
       }
     }
 
-    const successCount = results.filter(r => r.success).length;
+    const successCount = results.filter((r) => r.success).length;
     return {
       success: successCount > 0,
       message: `成功邀请 ${successCount} 位用户，失败 ${results.length - successCount} 位用户`,
@@ -326,21 +361,25 @@ export class FamilyService {
     }
 
     // 2. 检查操作人权限（只有家主或管理员可以审核）
-    const family = await this.familyRepository.findOneBy({ id: member.familyId });
+    const family = await this.familyRepository.findOneBy({
+      id: member.familyId,
+    });
     if (!family) {
       throw new NotFoundException('家庭不存在');
     }
 
     // 检查是否是家主
     const isOwner = family.ownerId === operatorId;
-    
+
     // 检查是否是管理员
     const operatorMember = await this.familyMemberRepository.findOneBy({
       familyId: member.familyId,
       userId: operatorId,
       status: MemberStatus.APPROVED,
     });
-    const isAdmin = operatorMember && (operatorMember.role === 'admin' || operatorMember.role === 'owner');
+    const isAdmin =
+      operatorMember &&
+      (operatorMember.role === 'admin' || operatorMember.role === 'owner');
 
     if (!isOwner && !isAdmin) {
       throw new ForbiddenException('只有家主或管理员可以审核成员');
@@ -368,7 +407,11 @@ export class FamilyService {
   }
 
   // 从家庭中移除成员
-  async removeMember(familyId: string, memberId: string, operatorId?: string): Promise<{ success: boolean; message: string }> {
+  async removeMember(
+    familyId: string,
+    memberId: string,
+    operatorId?: string,
+  ): Promise<{ success: boolean; message: string }> {
     // 1. 查找成员记录
     const member = await this.familyMemberRepository.findOne({
       where: { id: memberId, familyId },
@@ -392,14 +435,16 @@ export class FamilyService {
 
     // 家主可以移除任何人
     const isOwner = family.ownerId === operatorId;
-    
+
     // 管理员可以移除普通成员
     const operatorMember = await this.familyMemberRepository.findOneBy({
       familyId,
       userId: operatorId,
       status: MemberStatus.APPROVED,
     });
-    const isAdmin = operatorMember && (operatorMember.role === 'admin' || operatorMember.role === 'owner');
+    const isAdmin =
+      operatorMember &&
+      (operatorMember.role === 'admin' || operatorMember.role === 'owner');
 
     // 不能移除家主
     if (member.role === 'owner') {

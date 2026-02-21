@@ -43,7 +43,10 @@ export class QuestionImportService {
    * @param userId 用户ID
    * @returns 导入结果
    */
-  async importQuestions(data: ImportQuestionData[], userId: string): Promise<ImportResult> {
+  async importQuestions(
+    data: ImportQuestionData[],
+    userId: string,
+  ): Promise<ImportResult> {
     const result: ImportResult = {
       success: 0,
       failed: 0,
@@ -71,7 +74,10 @@ export class QuestionImportService {
   /**
    * 解析试题数据
    */
-  private async parseQuestionData(data: ImportQuestionData, userId: string): Promise<Question> {
+  private async parseQuestionData(
+    data: ImportQuestionData,
+    userId: string,
+  ): Promise<Question> {
     // 验证必填字段
     if (!data.title) {
       throw new Error('题目标题不能为空');
@@ -138,10 +144,12 @@ export class QuestionImportService {
     try {
       const parsed = JSON.parse(optionsStr);
       if (Array.isArray(parsed)) {
-        return parsed.map((item: any) => ({
-          key: String(item.key || item.value || ''),
-          label: String(item.label || item.text || ''),
-        })).filter(o => o.key && o.label);
+        return parsed
+          .map((item: any) => ({
+            key: String(item.key || item.value || ''),
+            label: String(item.label || item.text || ''),
+          }))
+          .filter((o) => o.key && o.label);
       }
     } catch {
       // 不是JSON格式，尝试其他格式
@@ -149,23 +157,29 @@ export class QuestionImportService {
 
     // 简单格式：A.选项A|B.选项B|C.选项C
     if (optionsStr.includes('|')) {
-      return optionsStr.split('|').map((item, index) => {
-        const match = item.match(/^([A-Z])\.(.+)$/i);
-        if (match) {
-          return { key: match[1].toUpperCase(), label: match[2].trim() };
-        }
-        // 如果没有前缀，使用默认key
-        const key = String.fromCharCode(65 + index); // A, B, C...
-        return { key, label: item.trim() };
-      }).filter(o => o.label);
+      return optionsStr
+        .split('|')
+        .map((item, index) => {
+          const match = item.match(/^([A-Z])\.(.+)$/i);
+          if (match) {
+            return { key: match[1].toUpperCase(), label: match[2].trim() };
+          }
+          // 如果没有前缀，使用默认key
+          const key = String.fromCharCode(65 + index); // A, B, C...
+          return { key, label: item.trim() };
+        })
+        .filter((o) => o.label);
     }
 
     // 逗号分隔格式
     if (optionsStr.includes(',')) {
-      return optionsStr.split(',').map((item, index) => {
-        const key = String.fromCharCode(65 + index);
-        return { key, label: item.trim() };
-      }).filter(o => o.label);
+      return optionsStr
+        .split(',')
+        .map((item, index) => {
+          const key = String.fromCharCode(65 + index);
+          return { key, label: item.trim() };
+        })
+        .filter((o) => o.label);
     }
 
     return undefined;
@@ -177,7 +191,8 @@ export class QuestionImportService {
    * @returns 试题数据数组
    */
   async exportQuestions(questionIds?: string[]): Promise<ImportQuestionData[]> {
-    const query = this.questionRepository.createQueryBuilder('question')
+    const query = this.questionRepository
+      .createQueryBuilder('question')
       .where('question.enabled = :enabled', { enabled: 'Y' });
 
     if (questionIds && questionIds.length > 0) {
@@ -186,7 +201,7 @@ export class QuestionImportService {
 
     const questions = await query.getMany();
 
-    return questions.map(q => ({
+    return questions.map((q) => ({
       title: q.title,
       type: q.type,
       content: q.content,
@@ -206,12 +221,22 @@ export class QuestionImportService {
    */
   async exportQuestionsToCSV(questionIds?: string[]): Promise<string> {
     const questions = await this.exportQuestions(questionIds);
-    
+
     // CSV 表头
-    const headers = ['题目标题', '题型', '题目内容', '选项', '正确答案', '分值', '答案解析', '难度', '随机排列选项'];
-    
+    const headers = [
+      '题目标题',
+      '题型',
+      '题目内容',
+      '选项',
+      '正确答案',
+      '分值',
+      '答案解析',
+      '难度',
+      '随机排列选项',
+    ];
+
     // CSV 行
-    const rows = questions.map(q => [
+    const rows = questions.map((q) => [
       q.title,
       q.type,
       q.content || '',
@@ -226,7 +251,9 @@ export class QuestionImportService {
     // 转换为CSV格式
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')),
+      ...rows.map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
+      ),
     ].join('\n');
 
     return csvContent;

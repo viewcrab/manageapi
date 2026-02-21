@@ -16,7 +16,13 @@ import { PermissionCacheService } from './permission-cache.service';
     TypeOrmModule.forFeature([User, RoleResource, Role, UserRole, Resource]),
   ],
   controllers: [RoleController],
-  providers: [RoleService, UserService, JwtService, JwtStrategy, PermissionCacheService],
+  providers: [
+    RoleService,
+    UserService,
+    JwtService,
+    JwtStrategy,
+    PermissionCacheService,
+  ],
   exports: [PermissionCacheService],
 })
 export class AuthModule {}

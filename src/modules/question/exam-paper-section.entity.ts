@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  OneToMany,
+} from 'typeorm';
 import { ExamPaper } from './exam-paper.entity';
 import { ExamPaperQuestion } from './exam-paper-question.entity';
 
@@ -32,7 +39,13 @@ export class ExamPaperSection {
   sort: number;
 
   /** 该部分每题分值 */
-  @Column({ name: 'score_per_question', type: 'decimal', precision: 5, scale: 2, default: 1 })
+  @Column({
+    name: 'score_per_question',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 1,
+  })
   scorePerQuestion: number;
 
   /** 关联试卷 */

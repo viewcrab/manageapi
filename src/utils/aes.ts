@@ -1,6 +1,7 @@
 import CryptoJS from 'crypto-js';
 
-const SECRET_KEY = process.env.REACT_APP_AES_SECRET_KEY || 'your-32-byte-long-secret-key-here!';
+const SECRET_KEY =
+  process.env.REACT_APP_AES_SECRET_KEY || 'your-32-byte-long-secret-key-here!';
 const IV = process.env.REACT_APP_AES_IV || 'your-16-byte-iv-here!!';
 
 const key = CryptoJS.enc.Utf8.parse(SECRET_KEY.substring(0, 32));

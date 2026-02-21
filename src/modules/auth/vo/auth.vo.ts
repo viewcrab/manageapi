@@ -114,7 +114,6 @@ export class RoleWithMenuVo {
   menuTree: ResourceTreeVo[];
 }
 
-
 /**
  * 角色资源授权视图对象（对外返回）
  */
@@ -153,5 +152,3 @@ export class RoleResourceVo {
   })
   createUser?: string;
 }
-
-

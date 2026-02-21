@@ -52,10 +52,13 @@ export class ExamStatisticsController {
     @Query('page') page: number = 1,
     @Query('pageSize') pageSize: number = 10,
   ) {
-    const data = await this.statisticsService.getUserExamHistory(req.user.userId, {
-      page,
-      pageSize,
-    });
+    const data = await this.statisticsService.getUserExamHistory(
+      req.user.userId,
+      {
+        page,
+        pageSize,
+      },
+    );
     return { code: 200, data };
   }
 }

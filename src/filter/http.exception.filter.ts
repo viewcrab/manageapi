@@ -15,12 +15,10 @@ interface ErrorResponse {
   timestamp: string;
 }
 
-
 // 辅助类型守卫
 function hasMessageProperty(obj: any): obj is { message: string | string[] } {
   return obj !== null && typeof obj === 'object' && 'message' in obj;
 }
-
 
 @Catch() // 捕获所有异常（包括 HttpException 和非 HttpException）
 export class HttpExceptionFilter implements ExceptionFilter {
