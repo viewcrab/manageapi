@@ -10,17 +10,17 @@ import { Resource } from './entities/resource.entity';
 import {
   CreateResourceDto,
   UpdateResourceDto,
-  ResourceTreeVo,
   ResourceTreeQueryDto,
   ResourceElemntQueryDto,
 } from './dto/resource.dto';
+import { ResourceTreeVo } from './vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
 @Injectable()
 export class ResourceService {
   constructor(
     @InjectRepository(Resource)
     private resourceRepository: Repository<Resource>,
-  ) {}
+  ) { }
 
   async create(dto: CreateResourceDto): Promise<Resource> {
     const { pid, system, resourceName, type } = dto;

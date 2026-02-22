@@ -28,10 +28,10 @@ import {
   ResourceIdDto,
   UpdateResourceDto,
   MoveResourceDto,
-  ResourceTreeVo,
   ResourceTreeQueryDto,
   ResourceElemntQueryDto,
 } from './dto/resource.dto';
+import { ResourceTreeVo } from './vo/resource.vo';
 import { Resource } from './entities/resource.entity';
 import { AuthGuard } from '@nestjs/passport';
 @ApiTags('资源管理')

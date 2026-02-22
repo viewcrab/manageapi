@@ -4,9 +4,23 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
   WebSocketServer,
+  MessageBody,
+  ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { MessageService } from './services/message.service';
+
+// 定义TokenData类型
+interface TokenData {
+  userCode: string;
+  userId: string;
+  mobile: string;
+  tokenType: string;
+  [key: string]: any;
+}
 
 // 定义消息类型
 interface MessageData {
@@ -28,6 +42,22 @@ interface ReplyMessageData {
   [key: string]: any;
 }
 
+// 定义聊天消息类型
+interface ChatMessageData {
+  type: string;
+  content: string;
+  receiver: string;
+  receiverName: string;
+  [key: string]: any;
+}
+
+// 定义用户信息类型
+interface UserInfo {
+  userCode: string;
+  token: string;
+  [key: string]: any;
+}
+
 @WebSocketGateway({
   cors: {
     origin: '*',
@@ -40,6 +70,17 @@ export class WebSocketGatewayService
 
   private logger = new Logger('WebSocketGateway');
   private connectedClients: Map<string, Socket> = new Map();
+  private clientUsers: Map<string, UserInfo> = new Map();
+  private userClients: Map<string, string> = new Map();
+  private onlineUsers: Set<string> = new Set();
+
+  constructor(
+    @Inject(MessageService)
+    private messageService: MessageService,
+    @Inject(JwtService)
+    private jwtService: JwtService,
+  ) { }
+
 
   handleConnection(client: Socket) {
     this.connectedClients.set(client.id, client);
@@ -55,6 +96,14 @@ export class WebSocketGatewayService
   }
 
   handleDisconnect(client: Socket) {
+    const userId = this.clientUsers.get(client.id)?.userCode;
+    if (userId) {
+      this.userClients.delete(userId);
+      this.onlineUsers.delete(userId);
+      // 广播在线用户列表更新
+      this.broadcastOnlineUsers();
+    }
+    this.clientUsers.delete(client.id);
     this.connectedClients.delete(client.id);
     this.logger.log(`Client disconnected: ${client.id}`);
     this.logger.log(`Total connected clients: ${this.connectedClients.size}`);
@@ -79,21 +128,162 @@ export class WebSocketGatewayService
       `Message received from ${client.id}: ${JSON.stringify(data)}`,
     );
 
+    // 处理不同类型的消息
+    if (data.type === 'USER_INFO') {
+      this.handleUserInfo(client, data.data);
+    } else if (data.type === 'CHAT_MESSAGE') {
+      this.handleChatMessage(client, data as any);
+    } else if (data.type === 'CLEAR_USER_INFO') {
+      this.handleClearUserInfo(client);
+    }
+
     // 广播消息给所有客户端
     const broadcastMessage: ReplyMessageData = {
       from: client.id,
-      message: data.message || '',
       timestamp: new Date().toISOString(),
+      ...data,
     };
     this.server.emit('message', broadcastMessage);
 
     // 也可以只回复发送者
     const replyMessage: ReplyMessageData = {
       from: 'server',
-      message: `Server received: ${data.message || ''}`,
       timestamp: new Date().toISOString(),
+      ...data,
     };
     client.emit('message', replyMessage);
+  }
+
+  // 处理用户信息
+  private async handleUserInfo(client: Socket, userInfo: UserInfo) {
+    try {
+      // 解析token
+      const token = userInfo.token;
+      if (!token) {
+        this.logger.warn('User info without token');
+        this.sendToClient(client.id, 'message', {
+          type: 'ERROR',
+          message: 'Token is required',
+        });
+        return;
+      }
+
+      // 验证token
+      const decoded = this.jwtService.verify<TokenData>(token, {
+        secret: process.env.JWT_SECRET as string,
+      });
+
+      // 验证token类型
+      if (!decoded.tokenType) {
+        this.logger.warn('Invalid token type');
+        this.sendToClient(client.id, 'message', {
+          type: 'ERROR',
+          message: 'Invalid token type',
+        });
+        return;
+      }
+
+      // 更新userInfo对象，添加从token中获取的信息
+      const updatedUserInfo = {
+        ...userInfo,
+        userCode: decoded.userCode,
+        userId: decoded.userId,
+        mobile: decoded.mobile,
+        tokenType: decoded.tokenType,
+      };
+
+      // 存储用户信息
+      this.clientUsers.set(client.id, updatedUserInfo);
+      this.userClients.set(updatedUserInfo.userCode, client.id);
+      this.onlineUsers.add(updatedUserInfo.userCode);
+      this.logger.log(`User ${updatedUserInfo.userCode} connected with client ${client.id}`);
+
+      // 广播在线用户列表
+      this.broadcastOnlineUsers();
+
+      // 获取用户的未读消息
+      const unreadMessages = await this.messageService.getUnreadMessages(updatedUserInfo.userCode);
+      if (unreadMessages.length > 0) {
+        this.sendToClient(client.id, 'message', {
+          type: 'UNREAD_MESSAGES',
+          data: unreadMessages,
+        });
+      }
+    } catch (error) {
+      this.logger.error('Token verification failed:', error);
+      this.sendToClient(client.id, 'message', {
+        type: 'ERROR',
+        message: 'Invalid token',
+      });
+    }
+  }
+
+  // 处理聊天消息
+  private async handleChatMessage(client: Socket, data: ChatMessageData) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('Chat message received from client without user info');
+      return;
+    }
+
+    this.logger.log(`Chat message from ${userInfo.userCode} to ${data.receiver}: ${data.content}`);
+
+    // 构建聊天消息
+    const chatMessageData = {
+      sender: userInfo.userCode,
+      senderName: userInfo.userCode, // 实际项目中应该从用户信息中获取
+      receiver: data.receiver,
+      receiverName: data.receiverName,
+      content: data.content,
+    };
+
+    // 保存消息到数据库
+    const savedMessage = await this.messageService.saveMessage(chatMessageData);
+
+    // 构建发送给客户端的消息
+    const chatMessage = {
+      type: 'CHAT_MESSAGE',
+      id: savedMessage.id,
+      content: data.content,
+      sender: userInfo.userCode,
+      senderName: userInfo.userCode,
+      receiver: data.receiver,
+      receiverName: data.receiverName,
+      timestamp: savedMessage.createdAt.toISOString(),
+      isRead: savedMessage.isRead,
+    };
+
+    // 发送消息给接收者
+    const receiverClientId = this.userClients.get(data.receiver);
+    if (receiverClientId) {
+      this.sendToClient(receiverClientId, 'message', chatMessage);
+    }
+
+    // 回复发送者
+    this.sendToClient(client.id, 'message', chatMessage);
+  }
+
+  // 处理清除用户信息
+  private handleClearUserInfo(client: Socket) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (userInfo) {
+      this.userClients.delete(userInfo.userCode);
+      this.clientUsers.delete(client.id);
+      this.onlineUsers.delete(userInfo.userCode);
+      this.logger.log(`User ${userInfo.userCode} cleared from client ${client.id}`);
+      // 广播在线用户列表更新
+      this.broadcastOnlineUsers();
+    }
+  }
+
+  // 广播在线用户列表
+  private broadcastOnlineUsers() {
+    const onlineUserList = Array.from(this.onlineUsers);
+    this.broadcast('onlineUsers', {
+      type: 'ONLINE_USERS',
+      users: onlineUserList,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   // 发送消息给指定客户端
@@ -114,5 +304,80 @@ export class WebSocketGatewayService
   // 广播消息给除了指定客户端外的所有客户端
   broadcastExcept(clientId: string, event: string, data: Record<string, any>) {
     this.server.emit(event, data);
+  }
+
+  // 获取聊天历史记录
+  @SubscribeMessage('getChatHistory')
+  async handleGetChatHistory(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { user1: string; user2: string; limit?: number; offset?: number },
+  ) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('Get chat history request from client without user info');
+      return {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      };
+    }
+
+    const { user1, user2, limit = 50, offset = 0 } = data;
+    const chatHistory = await this.messageService.getChatHistory(user1, user2, limit, offset);
+
+    return {
+      type: 'CHAT_HISTORY',
+      messages: chatHistory,
+      total: chatHistory.length,
+      limit,
+      offset,
+    };
+  }
+
+  // 标记消息为已读
+  @SubscribeMessage('markAsRead')
+  async handleMarkAsRead(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { messageId: string },
+  ) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('Mark as read request from client without user info');
+      return {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      };
+    }
+
+    const { messageId } = data;
+    await this.messageService.markAsRead(messageId);
+
+    return {
+      type: 'MARKED_AS_READ',
+      messageId,
+    };
+  }
+
+  // 获取未读消息数量
+  @SubscribeMessage('getUnreadCount')
+  async handleGetUnreadCount(
+    @ConnectedSocket() client: Socket,
+  ) {
+
+    const userInfo = this.clientUsers.get(client.id);
+    console.log('handleGetUnreadCount--------------', userInfo);
+    if (!userInfo) {
+      this.logger.warn('Get unread count request from client without user info');
+      return {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      };
+    }
+
+    const unreadCount = await this.messageService.getUnreadCount(userInfo.userCode);
+    console.log('unreadCount', unreadCount);
+    return {
+      type: 'UNREAD_COUNT',
+      count: unreadCount,
+    };
   }
 }

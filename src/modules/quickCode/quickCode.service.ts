@@ -19,7 +19,7 @@ export class QuickCodeService {
     private quickCodeGroupRepository: Repository<QuickCodeGroup>,
     @InjectRepository(QuickCode)
     private quickCodeRepository: Repository<QuickCode>,
-  ) {}
+  ) { }
 
   async createGroup(dto: QuickCodeGroup) {
     const exists = await this.quickCodeGroupRepository.findOneBy({
@@ -238,24 +238,15 @@ export class QuickCodeService {
   /**
    * 更新分类（支持修改 value、pid、label 等）
    */
-  async update(id: number, updateDto: Partial<QuickCode>): Promise<QuickCode> {
+  async update(updateDto: Partial<QuickCode>): Promise<QuickCode> {
     // 1. 获取原分类
-    const existing = await this.quickCodeRepository.findOneBy({ id });
+    const existing = await this.quickCodeRepository.findOneBy({ id: updateDto.id });
     if (!existing) {
-      throw new NotFoundException(`分类 ID ${id} 不存在`);
+      throw new NotFoundException(`分类 ID ${updateDto.id} 不存在`);
     }
-
-    // 2. 如果 value 被修改，检查唯一性（排除自己）
-    if (updateDto.value !== undefined && updateDto.value !== existing.value) {
-      const duplicate = await this.quickCodeRepository.findOne({
-        where: {
-          value: updateDto.value,
-          id: Not(id),
-        },
-      });
-      if (duplicate) {
-        throw new BadRequestException(`分类值 "${updateDto.value}" 已存在`);
-      }
+    console.log(updateDto, existing);
+    if (updateDto.value !== existing.value) {
+      throw new BadRequestException('不能修改快码值');
     }
 
     // 3. 如果 pid 被修改，校验新父级是否存在

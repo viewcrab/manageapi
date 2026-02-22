@@ -25,7 +25,7 @@ import {
 } from './quickCode.dto';
 @Controller('/api/quickCode')
 export class QuickCodeController {
-  constructor(private readonly quickCodeService: QuickCodeService) {}
+  constructor(private readonly quickCodeService: QuickCodeService) { }
   @UseGuards(AuthGuard('jwt'))
   @Get('/tree')
   async getTree() {
@@ -86,16 +86,15 @@ export class QuickCodeController {
   @Post('/update')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async updateByPost(@Body() data: Partial<QuickCode> & { id: number }) {
-    const { id, ...updateData } = data;
-    return await this.quickCodeService.update(id, updateData);
+    return await this.quickCodeService.update(data);
   }
 
-  @UseGuards(AuthGuard('jwt'))
-  @Put('/:id')
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  async update(@Param('id') id: number, @Body() data: Partial<QuickCode>) {
-    return await this.quickCodeService.update(id, data);
-  }
+  // @UseGuards(AuthGuard('jwt'))
+  // @Put('/:id')
+  // @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  // async update(@Param('id') id: number, @Body() data: Partial<QuickCode>) {
+  //   return await this.quickCodeService.update(id, data);
+  // }
 
   @UseGuards(AuthGuard('jwt'))
   @Delete('/:id')

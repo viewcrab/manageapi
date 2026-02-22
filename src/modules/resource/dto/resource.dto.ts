@@ -10,7 +10,8 @@ import {
   IsNotEmpty,
 } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
-import { Type, Exclude, Expose } from 'class-transformer';
+import { Type } from 'class-transformer';
+import { ResourceTreeVo } from '../vo/resource.vo';
 export enum ResourceType {
   MENU = 'MENU',
   PAGE = 'PAGE',
@@ -188,49 +189,7 @@ export class ResourceTreeQueryDto {
   terminal?: string;
 }
 
-@Exclude()
-export class ResourceTreeVo {
-  @Expose()
-  @ApiProperty({ example: 'res_user_list' })
-  id: string;
 
-  @Expose()
-  @ApiPropertyOptional({ example: 'parent_id', nullable: true })
-  pid: string | null;
-
-  @Expose()
-  @ApiProperty({ example: '用户管理' })
-  resourceName: string;
-
-  @Expose()
-  @ApiProperty({ example: '/user/list' })
-  resourcePath: string;
-
-  @Expose()
-  @ApiProperty({ enum: ['MENU', 'PAGE', 'ELEMENT'] })
-  type: string;
-
-  @Expose()
-  @ApiProperty({ isArray: true, example: ['WEB', 'APP'] })
-  resourceType: string[];
-
-  @Expose()
-  @ApiProperty({ example: 'ADMIN' })
-  system: string;
-
-  @Expose()
-  @ApiPropertyOptional({ example: 'icon-user' })
-  icon?: string;
-
-  @Expose()
-  @ApiPropertyOptional({ type: () => Object })
-  extend?: Record<string, any>;
-
-  @Expose()
-  @ApiPropertyOptional({ type: () => [ResourceTreeVo] })
-  @Type(() => ResourceTreeVo)
-  children: ResourceTreeVo[];
-}
 
 export class ResourceElemntQueryDto {
   @ApiProperty({
