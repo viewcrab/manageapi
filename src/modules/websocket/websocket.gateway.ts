@@ -249,7 +249,7 @@ export class WebSocketGatewayService
       senderName: userInfo.userCode,
       receiver: data.receiver,
       receiverName: data.receiverName,
-      timestamp: savedMessage.createdAt.toISOString(),
+      timestamp: new Date(savedMessage.createTime * 1000).toISOString(),
       isRead: savedMessage.isRead,
     };
 

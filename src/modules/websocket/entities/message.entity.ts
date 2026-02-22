@@ -1,10 +1,5 @@
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { getTimeInt } from '@app/utils';
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('chat_messages')
 export class ChatMessage {
@@ -14,13 +9,13 @@ export class ChatMessage {
   @Column({ type: 'varchar', length: 255 })
   sender: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', name: 'sender_name', length: 255 })
   senderName: string;
 
   @Column({ type: 'varchar', length: 255 })
   receiver: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', name: 'receiver_name', length: 255 })
   receiverName: string;
 
   @Column({ type: 'text' })
@@ -29,9 +24,25 @@ export class ChatMessage {
   @Column({ type: 'boolean', default: false })
   isRead: boolean;
 
-  @CreateDateColumn()
-  createdAt: Date;
+  @Column({
+    type: 'varchar',
+    default: 'NORMAL',
+    name: 'message_type',
+  })
+  messageType: string;
 
-  @UpdateDateColumn()
-  updatedAt: Date;
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
+  createTime: number;
+
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+  })
+  updateTime: number;
 }

@@ -8,7 +8,7 @@ export class MessageService {
   constructor(
     @InjectRepository(ChatMessage)
     private messageRepository: Repository<ChatMessage>,
-  ) {}
+  ) { }
 
   // 保存聊天消息
   async saveMessage(message: {
@@ -38,7 +38,7 @@ export class MessageService {
         '(message.sender = :user1 AND message.receiver = :user2) OR (message.sender = :user2 AND message.receiver = :user1)',
         { user1, user2 },
       )
-      .orderBy('message.createdAt', 'DESC')
+      .orderBy('message.createTime', 'DESC')
       .limit(limit)
       .offset(offset)
       .getMany();
@@ -60,7 +60,7 @@ export class MessageService {
   async getUnreadMessages(userId: string): Promise<ChatMessage[]> {
     return this.messageRepository.find({
       where: { receiver: userId, isRead: false },
-      order: { createdAt: 'DESC' },
+      order: { createTime: 'DESC' },
     });
   }
 }

@@ -10,7 +10,6 @@ import {
   ParseIntPipe,
   ValidationPipe,
   Param,
-  Put,
   Delete,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
@@ -18,7 +17,6 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import {
   CreateFamilyDto,
-  FamilyResponseDto,
   InviteFamilyMemberDto,
   BatchInviteFamilyMemberDto,
   ApplyFamilyMemberDto,
@@ -30,7 +28,7 @@ import type { Request as RequestReq } from 'express';
 @Controller('/api/family')
 @UseGuards(AuthGuard('jwt'))
 export class FamilyController {
-  constructor(private readonly familyService: FamilyService) {}
+  constructor(private readonly familyService: FamilyService) { }
   @Post('/create')
   @ApiOperation({ summary: '创建家庭' })
   @ApiResponse({ status: 0, description: '用户创建成功' })
