@@ -13,6 +13,15 @@ import { Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { MessageService } from './services/message.service';
 
+// 定义 WebRTC 信令消息类型
+interface WebRTCMessage {
+  type: string;
+  from: string;
+  to: string;
+  signal: any;
+  [key: string]: any;
+}
+
 // 定义TokenData类型
 interface TokenData {
   userCode: string;
@@ -64,7 +73,8 @@ interface UserInfo {
   },
 })
 export class WebSocketGatewayService
-  implements OnGatewayConnection, OnGatewayDisconnect {
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server: Server;
 
@@ -79,8 +89,7 @@ export class WebSocketGatewayService
     private messageService: MessageService,
     @Inject(JwtService)
     private jwtService: JwtService,
-  ) { }
-
+  ) {}
 
   handleConnection(client: Socket) {
     this.connectedClients.set(client.id, client);
@@ -196,13 +205,17 @@ export class WebSocketGatewayService
       this.clientUsers.set(client.id, updatedUserInfo);
       this.userClients.set(updatedUserInfo.userCode, client.id);
       this.onlineUsers.add(updatedUserInfo.userCode);
-      this.logger.log(`User ${updatedUserInfo.userCode} connected with client ${client.id}`);
+      this.logger.log(
+        `User ${updatedUserInfo.userCode} connected with client ${client.id}`,
+      );
 
       // 广播在线用户列表
       this.broadcastOnlineUsers();
 
       // 获取用户的未读消息
-      const unreadMessages = await this.messageService.getUnreadMessages(updatedUserInfo.userCode);
+      const unreadMessages = await this.messageService.getUnreadMessages(
+        updatedUserInfo.userCode,
+      );
       if (unreadMessages.length > 0) {
         this.sendToClient(client.id, 'message', {
           type: 'UNREAD_MESSAGES',
@@ -226,7 +239,9 @@ export class WebSocketGatewayService
       return;
     }
 
-    this.logger.log(`Chat message from ${userInfo.userCode} to ${data.receiver}: ${data.content}`);
+    this.logger.log(
+      `Chat message from ${userInfo.userCode} to ${data.receiver}: ${data.content}`,
+    );
 
     // 构建聊天消息
     const chatMessageData = {
@@ -270,7 +285,9 @@ export class WebSocketGatewayService
       this.userClients.delete(userInfo.userCode);
       this.clientUsers.delete(client.id);
       this.onlineUsers.delete(userInfo.userCode);
-      this.logger.log(`User ${userInfo.userCode} cleared from client ${client.id}`);
+      this.logger.log(
+        `User ${userInfo.userCode} cleared from client ${client.id}`,
+      );
       // 广播在线用户列表更新
       this.broadcastOnlineUsers();
     }
@@ -310,11 +327,14 @@ export class WebSocketGatewayService
   @SubscribeMessage('getChatHistory')
   async handleGetChatHistory(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { user1: string; user2: string; limit?: number; offset?: number },
+    @MessageBody()
+    data: { user1: string; user2: string; limit?: number; offset?: number },
   ) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
-      this.logger.warn('Get chat history request from client without user info');
+      this.logger.warn(
+        'Get chat history request from client without user info',
+      );
       return {
         type: 'ERROR',
         message: 'User not authenticated',
@@ -322,7 +342,12 @@ export class WebSocketGatewayService
     }
 
     const { user1, user2, limit = 50, offset = 0 } = data;
-    const chatHistory = await this.messageService.getChatHistory(user1, user2, limit, offset);
+    const chatHistory = await this.messageService.getChatHistory(
+      user1,
+      user2,
+      limit,
+      offset,
+    );
 
     return {
       type: 'CHAT_HISTORY',
@@ -359,25 +384,136 @@ export class WebSocketGatewayService
 
   // 获取未读消息数量
   @SubscribeMessage('getUnreadCount')
-  async handleGetUnreadCount(
-    @ConnectedSocket() client: Socket,
-  ) {
-
+  async handleGetUnreadCount(@ConnectedSocket() client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
-    console.log('handleGetUnreadCount--------------', userInfo);
     if (!userInfo) {
-      this.logger.warn('Get unread count request from client without user info');
+      this.logger.warn(
+        'Get unread count request from client without user info',
+      );
       return {
         type: 'ERROR',
         message: 'User not authenticated',
       };
     }
 
-    const unreadCount = await this.messageService.getUnreadCount(userInfo.userCode);
-    console.log('unreadCount', unreadCount);
+    const unreadCount = await this.messageService.getUnreadCount(
+      userInfo.userCode,
+    );
     return {
       type: 'UNREAD_COUNT',
       count: unreadCount,
     };
+  }
+
+  // 处理 WebRTC 信令消息
+  @SubscribeMessage('webrtc')
+  handleWebRTCMessage(client: Socket, data: WebRTCMessage) {
+    this.logger.log(
+      `WebRTC signal received from ${client.id}: ${JSON.stringify(data)}`,
+    );
+
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('WebRTC signal received from client without user info');
+      this.sendToClient(client.id, 'webrtc', {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    // 确保消息包含发送者信息
+    const webrtcMessage: WebRTCMessage = {
+      ...data,
+      from: userInfo.userCode,
+    };
+
+    // 查找接收者的客户端
+    const receiverClientId = this.userClients.get(data.to);
+    if (receiverClientId) {
+      // 转发信令消息给接收者
+      this.sendToClient(receiverClientId, 'webrtc', webrtcMessage);
+      this.logger.log(
+        `WebRTC signal forwarded from ${userInfo.userCode} to ${data.to}`,
+      );
+    } else {
+      // 接收者不在线
+      this.logger.warn(`WebRTC signal receiver ${data.to} not online`);
+      this.sendToClient(client.id, 'webrtc', {
+        type: 'ERROR',
+        message: 'Receiver not online',
+        to: data.to,
+      });
+    }
+  }
+
+  // 处理 WebRTC 连接请求
+  @SubscribeMessage('webrtc:connect')
+  handleWebRTCConnect(client: Socket, data: { to: string }) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('WebRTC connect request from client without user info');
+      this.sendToClient(client.id, 'webrtc:connect', {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const receiverClientId = this.userClients.get(data.to);
+    if (receiverClientId) {
+      // 转发连接请求给接收者
+      this.sendToClient(receiverClientId, 'webrtc:connect', {
+        type: 'REQUEST',
+        from: userInfo.userCode,
+        to: data.to,
+      });
+      this.logger.log(
+        `WebRTC connect request from ${userInfo.userCode} to ${data.to}`,
+      );
+    } else {
+      this.sendToClient(client.id, 'webrtc:connect', {
+        type: 'ERROR',
+        message: 'Receiver not online',
+        to: data.to,
+      });
+    }
+  }
+
+  // 处理 WebRTC 连接响应
+  @SubscribeMessage('webrtc:response')
+  handleWebRTCResponse(
+    client: Socket,
+    data: { to: string; accepted: boolean },
+  ) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('WebRTC response from client without user info');
+      this.sendToClient(client.id, 'webrtc:response', {
+        type: 'ERROR',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const receiverClientId = this.userClients.get(data.to);
+    if (receiverClientId) {
+      // 转发连接响应给请求者
+      this.sendToClient(receiverClientId, 'webrtc:response', {
+        type: 'RESPONSE',
+        from: userInfo.userCode,
+        to: data.to,
+        accepted: data.accepted,
+      });
+      this.logger.log(
+        `WebRTC connect response from ${userInfo.userCode} to ${data.to}: ${data.accepted}`,
+      );
+    } else {
+      this.sendToClient(client.id, 'webrtc:response', {
+        type: 'ERROR',
+        message: 'Receiver not online',
+        to: data.to,
+      });
+    }
   }
 }

@@ -9,7 +9,7 @@ import {
   UseGuards,
   UsePipes,
   ValidationPipe,
-  Req
+  Req,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { AuthGuard } from '@nestjs/passport';
@@ -44,7 +44,7 @@ export class UserController {
     private readonly userService: UserService,
     private jwtService: JwtService,
     private permissionCacheService: PermissionCacheService,
-  ) { }
+  ) {}
 
   @Post('/create')
   @UseGuards(AuthGuard('jwt'))
@@ -178,8 +178,6 @@ export class UserController {
     @Body() data: LoginDto,
   ): Promise<LoginBackDto | undefined | null> {
     const pwd = decryptWithPrivateKey(data.pwd, privateKey);
-
-    console.log('pwd', pwd);
     const res = await this.userService.loginPC(data.userCode, pwd);
     // 登录成功后，缓存用户权限
     if (res && res.token) {
@@ -250,5 +248,13 @@ export class UserController {
       system,
     );
     return menuTree;
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/message')
+  @ApiOperation({ summary: '获取当前用户信息' })
+  @ApiResponse({ status: 200, description: '获取当前用户信息' })
+  async getUserMessage(@Req() req: ReqContext) {
+    return await this.userService.findOne(req.user?.userId);
   }
 }
