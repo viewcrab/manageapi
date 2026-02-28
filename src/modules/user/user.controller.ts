@@ -53,7 +53,7 @@ export class UserController {
   @ApiResponse({ status: 201, description: '用户创建成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
   async create(@Body() dto: CreateUserDto, @Req() req: ReqContext) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     return this.userService.create(dto, userId);
   }
 
@@ -64,7 +64,7 @@ export class UserController {
   @ApiResponse({ status: 200, description: '用户更新成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
   async update(@Body() dto: UpdateUserDto, @Req() req: ReqContext) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     return this.userService.update(dto, userId);
   }
 
@@ -73,7 +73,7 @@ export class UserController {
   @ApiOperation({ summary: '删除用户' })
   @ApiResponse({ status: 200, description: '用户删除成功' })
   async remove(@Param('id') id: string, @Req() req: ReqContext) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     return this.userService.remove(id, userId);
   }
 
@@ -161,7 +161,7 @@ export class UserController {
     const user = req.user;
     return this.jwtService.sign(
       {
-        userId: user.userId,
+        id: user.id,
         userCode: user.userCode,
         mobile: user.mobile,
         tokenType: 'temp',
@@ -196,7 +196,7 @@ export class UserController {
   @ApiOperation({ summary: '获取当前用户权限' })
   @ApiResponse({ status: 200, description: '返回用户权限列表' })
   async getUserPermissions(@Req() req: ReqContext) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     if (!userId) {
       return { code: 401, message: '未登录' };
     }
@@ -214,7 +214,7 @@ export class UserController {
   @ApiOperation({ summary: '刷新当前用户权限缓存' })
   @ApiResponse({ status: 200, description: '刷新成功' })
   async refreshUserPermissions(@Req() req: ReqContext) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     if (!userId) {
       return { code: 401, message: '未登录' };
     }
@@ -242,7 +242,7 @@ export class UserController {
     @Req() req: ReqContext,
     @Query('system') system?: string,
   ) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     const menuTree = await this.permissionCacheService.getUserMenuTree(
       userId,
       system,
@@ -255,6 +255,8 @@ export class UserController {
   @ApiOperation({ summary: '获取当前用户信息' })
   @ApiResponse({ status: 200, description: '获取当前用户信息' })
   async getUserMessage(@Req() req: ReqContext) {
-    return await this.userService.findOne(req.user?.userId);
+    console.log('====================================================');
+    console.log('req.user', req.user);
+    return await this.userService.findOne(req.user?.id);
   }
 }

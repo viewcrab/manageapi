@@ -43,6 +43,7 @@ export class ChatMessage {
     name: 'update_time',
     type: 'int',
     unsigned: true,
+    default: getTimeInt(),
   })
   updateTime: number;
 }

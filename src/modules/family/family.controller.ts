@@ -72,7 +72,7 @@ export class FamilyController {
     @Body(new ValidationPipe({ transform: true })) data: ApplyFamilyMemberDto,
     @Req() req: RequestReq,
   ) {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     if (userId) {
       return await this.familyService.applyToFamily(userId, data.familyId);
     }
@@ -101,7 +101,7 @@ export class FamilyController {
     @Body(new ValidationPipe({ transform: true })) data: AuditMemberDto,
     @Req() req: RequestReq,
   ) {
-    const operatorId = req.user?.userId;
+    const operatorId = req.user?.id;
     return await this.familyService.auditMember(data, operatorId);
   }
 
@@ -114,7 +114,7 @@ export class FamilyController {
     @Param('memberId') memberId: string,
     @Req() req: RequestReq,
   ) {
-    const operatorId = req.user?.userId;
+    const operatorId = req.user?.id;
     return await this.familyService.removeMember(
       familyId,
       memberId,

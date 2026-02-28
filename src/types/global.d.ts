@@ -4,7 +4,7 @@ import { Request } from 'express';
 declare global {
   namespace Express {
     interface User {
-      userId: string;
+      id: string;
       userCode: string;
       mobile: string;
       // ... 其他你存入 user 的字段
@@ -19,7 +19,7 @@ declare global {
 // 请求上下文类型
 type ReqContext = Request & {
   user: {
-    userId: string;
+    id: string;
     userCode: string;
     mobile: string;
   };

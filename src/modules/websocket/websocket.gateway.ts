@@ -61,8 +61,18 @@ interface ChatMessageData {
 }
 
 // 定义用户信息类型
+interface UserSetItem {
+  userCode: string;
+  token: string;
+  type: string;
+}
+
+// 定义 UserInfo 类型
 interface UserInfo {
   userCode: string;
+  userId: string;
+  mobile: string;
+  tokenType: string;
   token: string;
   [key: string]: any;
 }
@@ -82,7 +92,7 @@ export class WebSocketGatewayService
   private connectedClients: Map<string, Socket> = new Map();
   private clientUsers: Map<string, UserInfo> = new Map();
   private userClients: Map<string, string> = new Map();
-  private onlineUsers: Set<string> = new Set();
+  private onlineUsers: Set<UserInfo> = new Set();
 
   constructor(
     @Inject(MessageService)
@@ -105,10 +115,15 @@ export class WebSocketGatewayService
   }
 
   handleDisconnect(client: Socket) {
-    const userId = this.clientUsers.get(client.id)?.userCode;
-    if (userId) {
-      this.userClients.delete(userId);
-      this.onlineUsers.delete(userId);
+    const userInfo = this.clientUsers.get(client.id);
+    if (userInfo) {
+      this.userClients.delete(userInfo.userCode);
+      // 从 onlineUsers 中删除用户信息
+      this.onlineUsers.forEach((user) => {
+        if (user.userCode === userInfo.userCode) {
+          this.onlineUsers.delete(user);
+        }
+      });
       // 广播在线用户列表更新
       this.broadcastOnlineUsers();
     }
@@ -139,7 +154,8 @@ export class WebSocketGatewayService
 
     // 处理不同类型的消息
     if (data.type === 'USER_INFO') {
-      this.handleUserInfo(client, data.data);
+      console.log('USER_INFO:', data.data);
+      this.handleUserInfo(client, data.data, data.token);
     } else if (data.type === 'CHAT_MESSAGE') {
       this.handleChatMessage(client, data as any);
     } else if (data.type === 'CLEAR_USER_INFO') {
@@ -164,10 +180,13 @@ export class WebSocketGatewayService
   }
 
   // 处理用户信息
-  private async handleUserInfo(client: Socket, userInfo: UserInfo) {
+  private async handleUserInfo(
+    client: Socket,
+    userInfo: UserInfo,
+    token: string,
+  ) {
     try {
       // 解析token
-      const token = userInfo.token;
       if (!token) {
         this.logger.warn('User info without token');
         this.sendToClient(client.id, 'message', {
@@ -194,17 +213,21 @@ export class WebSocketGatewayService
 
       // 更新userInfo对象，添加从token中获取的信息
       const updatedUserInfo = {
-        ...userInfo,
-        userCode: decoded.userCode,
-        userId: decoded.userId,
-        mobile: decoded.mobile,
-        tokenType: decoded.tokenType,
+        ...userInfo
       };
 
+      console.log('updatedUserInfo:=====================', updatedUserInfo);
       // 存储用户信息
       this.clientUsers.set(client.id, updatedUserInfo);
-      this.userClients.set(updatedUserInfo.userCode, client.id);
-      this.onlineUsers.add(updatedUserInfo.userCode);
+      this.userClients.set(updatedUserInfo.id, client.id);
+      // 先删除可能存在的旧用户信息
+      this.onlineUsers.forEach((user) => {
+        if (user.userCode === updatedUserInfo.userCode) {
+          this.onlineUsers.delete(user);
+        }
+      });
+      // 添加新的用户信息
+      this.onlineUsers.add(updatedUserInfo);
       this.logger.log(
         `User ${updatedUserInfo.userCode} connected with client ${client.id}`,
       );
@@ -245,8 +268,8 @@ export class WebSocketGatewayService
 
     // 构建聊天消息
     const chatMessageData = {
-      sender: userInfo.userCode,
-      senderName: userInfo.userCode, // 实际项目中应该从用户信息中获取
+      sender: userInfo.id,
+      senderName: userInfo.name || userInfo.nickName, // 实际项目中应该从用户信息中获取
       receiver: data.receiver,
       receiverName: data.receiverName,
       content: data.content,
@@ -269,13 +292,27 @@ export class WebSocketGatewayService
     };
 
     // 发送消息给接收者
-    const receiverClientId = this.userClients.get(data.receiver);
+    let receiverClientId = this.userClients.get(data.receiver);
+    // 如果找不到接收者，尝试通过 userCode 查找
+    console.log('receiverClientId:=====================', receiverClientId);
+    if (!receiverClientId) {
+      // 遍历 onlineUsers 查找匹配的用户
+      for (const user of this.onlineUsers) {
+        if (user.userCode === data.receiver || user.userId === data.receiver) {
+          receiverClientId = this.userClients.get(user.userCode);
+          break;
+        }
+      }
+    }
     if (receiverClientId) {
-      this.sendToClient(receiverClientId, 'message', chatMessage);
+      // this.sendToClient(receiverClientId, 'message', chatMessage);
+      this.logger.log(`Message sent to receiver ${data.receiver} (client: ${receiverClientId})`);
+    } else {
+      this.logger.warn(`Receiver ${data.receiver} not found`);
     }
 
     // 回复发送者
-    this.sendToClient(client.id, 'message', chatMessage);
+    // this.sendToClient(client.id, 'message', chatMessage);
   }
 
   // 处理清除用户信息
@@ -284,7 +321,12 @@ export class WebSocketGatewayService
     if (userInfo) {
       this.userClients.delete(userInfo.userCode);
       this.clientUsers.delete(client.id);
-      this.onlineUsers.delete(userInfo.userCode);
+      // 从 onlineUsers 中删除用户信息
+      this.onlineUsers.forEach((user) => {
+        if (user.userCode === userInfo.userCode) {
+          this.onlineUsers.delete(user);
+        }
+      });
       this.logger.log(
         `User ${userInfo.userCode} cleared from client ${client.id}`,
       );
@@ -295,7 +337,9 @@ export class WebSocketGatewayService
 
   // 广播在线用户列表
   private broadcastOnlineUsers() {
-    const onlineUserList = Array.from(this.onlineUsers);
+    const onlineUserList = Array.from(this.onlineUsers).map(user => ({
+      ...user
+    }));
     this.broadcast('onlineUsers', {
       type: 'ONLINE_USERS',
       users: onlineUserList,

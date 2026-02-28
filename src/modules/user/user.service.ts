@@ -164,6 +164,8 @@ export class UserService {
 
   // 获取用户详情
   async findOne(id: string): Promise<User> {
+    console.log('++++++++++++++++++++++++++++++++++++++++');
+    console.log(id);
     const user = await this.userRepository.findOneBy({ id, enabled: 'Y' });
     if (!user) {
       throw new NotFoundException('用户不存在');
@@ -185,9 +187,9 @@ export class UserService {
       return {
         token: this.jwtService.sign(
           {
-            userId: res.id,
+            id: res.id,
             userCode: res.userCode,
-            mobile: res.userCode,
+            mobile: res.mobile,
             tokenType: 'temp',
           },
           {
@@ -218,7 +220,7 @@ export class UserService {
       return {
         refershToken: this.jwtService.sign(
           {
-            userId: jsonVal.id,
+            id: jsonVal.id,
             userCode: jsonVal.userCode,
             mobile: jsonVal.userCode,
             tokenType: 'refershToken',
@@ -230,7 +232,7 @@ export class UserService {
         ),
         token: this.jwtService.sign(
           {
-            userId: jsonVal.id,
+            id: jsonVal.id,
             userCode: jsonVal.userCode,
             mobile: jsonVal.userCode,
             tokenType: 'temp',

@@ -9,7 +9,7 @@ type TokenData = {
   mobile: string;
   userCode: string;
   tokenType: string;
-  userId: string;
+  id: string;
 };
 type ReqContext = {
   user: TokenData;

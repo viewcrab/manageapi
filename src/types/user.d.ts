@@ -14,6 +14,7 @@ type UserInfo = {
   userId: string; // 身份证
   avatar: string; // 头像
   mobile: string; // 用户手机号
+  userCode: string; // 用户编码
 };
 
 type UserLoginToken = {
