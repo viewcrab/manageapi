@@ -16,6 +16,7 @@ import { AuthGuard } from '@nestjs/passport';
 import {
   generateRsaKeyPair,
   decryptWithPrivateKey,
+  decryptWithPrivateKeyFlutter
 } from '@app/utils/rsa.utils';
 import {
   ApiTags,
@@ -132,9 +133,24 @@ export class UserController {
   }
 
   @Post('/login')
+  @ApiResponse({
+    status: 200,
+    description: '返回登录信息',
+    schema: {
+      properties: {
+        refershToken: { type: 'string', description: '刷新token' }, 
+        token: { type: 'string', description: '临时token' },  
+        userCode: { type: 'string', description: '用户账号' },
+        mobile: { type: 'string', description: '手机号' },
+        nickName: { type: 'string', description: '昵称' },
+      },
+    },
+  })
   async login(@Body() data: LoginDto): Promise<LoginBackDto | undefined> {
-    const pwd = decryptWithPrivateKey(data.pwd, privateKey);
+    const pwd = decryptWithPrivateKeyFlutter(data.pwd, privateKey);
     const res = await this.userService.findUserCode(data.userCode, pwd);
+    console.log('=========================');
+    console.log(res);
     if (res) {
       return res;
     }
@@ -255,8 +271,6 @@ export class UserController {
   @ApiOperation({ summary: '获取当前用户信息' })
   @ApiResponse({ status: 200, description: '获取当前用户信息' })
   async getUserMessage(@Req() req: ReqContext) {
-    console.log('====================================================');
-    console.log('req.user', req.user);
     return await this.userService.findOne(req.user?.id);
   }
 }

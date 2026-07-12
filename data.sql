@@ -30,10 +30,10 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `lng` double DEFAULT NULL,
   `lat` double DEFAULT NULL,
   `user_id` varchar(255) NOT NULL,
-  `billing_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
+  `billing_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
   `billing_desc` varchar(500) DEFAULT NULL,
   `enabled` varchar(255) NOT NULL DEFAULT 'Y',
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
@@ -79,12 +79,49 @@ CREATE TABLE IF NOT EXISTS `chat_messages` (
   `content` text NOT NULL,
   `isRead` tinyint(4) NOT NULL DEFAULT 0,
   `message_type` varchar(255) NOT NULL DEFAULT 'NORMAL',
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113781,
-  `update_time` int(10) unsigned NOT NULL,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882184,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1772882184,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
--- 正在导出表  itv_all.chat_messages 的数据：~0 rows (大约)
+-- 正在导出表  itv_all.chat_messages 的数据：~36 rows (大约)
+REPLACE INTO `chat_messages` (`id`, `sender`, `sender_name`, `receiver`, `receiver_name`, `content`, `isRead`, `message_type`, `create_time`, `update_time`) VALUES
+	('03d77133-65f7-43b7-8b4f-b4feb197a721', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '32132131', 0, 'NORMAL', 1772292141, 1772292141),
+	('0b951ebc-c839-4e64-a8f5-a0807f67637b', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '4324324', 0, 'NORMAL', 1772292573, 1772292573),
+	('18ae6fbd-2290-4bf4-8d38-e2a09b2ad367', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', 'sadasd', 0, 'NORMAL', 1772293041, 1772293041),
+	('210b8e54-8498-4b1c-a193-beb34b462e77', 'nxm', 'nxm', 'annod', '小哥', '432432', 0, 'NORMAL', 1772290766, 1772290766),
+	('23523868-7d4c-4a6c-8c63-ede8b91caae6', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', 'webs', 0, 'NORMAL', 1772293305, 1772293305),
+	('2d201a91-c5ce-469f-a376-9be85d6cc220', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '2432432', 0, 'NORMAL', 1772292192, 1772292192),
+	('3bd51e52-e621-4919-8f77-83d262754583', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', 'AVX', 0, 'NORMAL', 1772292684, 1772292684),
+	('3c70e070-bb47-4abe-a453-1c9200b8a82d', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '432432', 0, 'NORMAL', 1772292684, 1772292684),
+	('4265b4b0-7c7c-46a3-85df-e7a4bb1e45c3', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '完五公分', 0, 'NORMAL', 1772292684, 1772292684),
+	('43fddb52-272c-434e-ad49-819323fc9eaa', 'zhangwei', 'zhangwei', '69aPXEG5d6IH3_2m', '张伟 ', '1122112', 0, 'NORMAL', 1772289173, 1772289173),
+	('446df137-025c-47a6-8fff-3c8fa6730573', 'nxm', 'nxm', 'admin', '小哥', '321321', 0, 'NORMAL', 1772285136, 1772285136),
+	('45a84941-2daa-4c02-afd5-866f200dd270', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '321321', 0, 'NORMAL', 1772292684, 1772292684),
+	('45bc578f-8c57-4c35-a4c4-f5c8c78b4c22', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '324324324', 0, 'NORMAL', 1772292684, 1772292684),
+	('4c8f8b38-95b6-44cf-9720-5424a7ce9bb1', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '321321', 0, 'NORMAL', 1772291918, 1772291918),
+	('53f72950-70de-48bf-85d0-489a92dd23bf', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '3213213', 0, 'NORMAL', 1772293273, 1772293273),
+	('5877cf75-8c49-43de-b4ca-9cc63de31dc6', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '3432423', 0, 'NORMAL', 1772292192, 1772292192),
+	('5cc22b65-b0d5-4462-864e-b90391f3f3bf', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '213213', 0, 'NORMAL', 1772292684, 1772292684),
+	('5e658e3f-6be4-4ecb-abcb-9691b54d6537', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '4324324324', 0, 'NORMAL', 1772292573, 1772292573),
+	('607256d5-4513-4fb6-b8dd-c37f4b002a7c', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', 'wq', 0, 'NORMAL', 1772292684, 1772292684),
+	('650da58a-cdc3-43df-af0a-949fb98a5e56', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '4324324', 0, 'NORMAL', 1772291305, 1772291305),
+	('798eeef4-3c54-4623-be68-0e08a2368e91', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', 'webs', 0, 'NORMAL', 1772293305, 1772293305),
+	('7b4a5885-06e5-4e31-af0e-85d288a9e9ef', 'admin', 'admin', '9fFBlumdne3OonzX', '宁大妈', 'ewrewr32432', 0, 'NORMAL', 1772290766, 1772290766),
+	('7b972069-37c9-4370-8626-f643bcd6b577', 'zhangwei', 'zhangwei', 'annod', '小哥', '324324', 0, 'NORMAL', 1772287674, 1772287674),
+	('810e50b5-a766-433b-ab49-2765327f8098', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '321321', 0, 'NORMAL', 1772293196, 1772293196),
+	('94658181-b5e9-4e6a-8930-f1a0e09434ec', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '432432', 0, 'NORMAL', 1772291305, 1772291305),
+	('a255bc22-d3b4-4125-9310-bd12b3856a58', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '321321', 0, 'NORMAL', 1772292011, 1772292011),
+	('ac37955f-b5dd-403f-86e3-3160afb18aa6', 'nxm', 'nxm', 'annod', '小哥', '4324324324', 0, 'NORMAL', 1772291152, 1772291152),
+	('afea5c79-7986-4ec5-a35f-eda245879d7e', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '321321321', 0, 'NORMAL', 1772291918, 1772291918),
+	('b36aaffe-cd61-4dcf-962b-d4be0de9b080', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '321321', 0, 'NORMAL', 1772291305, 1772291305),
+	('b52f7961-5eff-413b-a126-792d8428d573', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', 'AS', 0, 'NORMAL', 1772293305, 1772293305),
+	('d4bd67d7-2030-4c53-b44f-0cfb9d15bcdf', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', 'AVX', 0, 'NORMAL', 1772293041, 1772293041),
+	('d6e8c3b0-2271-437b-8a5c-14768908a3f6', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '无法放弃反对鬼地方', 0, 'NORMAL', 1772292684, 1772292684),
+	('db3f512d-a34c-4b4d-8197-e9759c6fb663', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '1321321', 0, 'NORMAL', 1772291305, 1772291305),
+	('f406ae97-4636-45cf-9b03-c620d1fb3475', '9fFBlumdne3OonzX', '宁大妈', 'annod', '小哥', '3213213', 0, 'NORMAL', 1772293305, 1772293305),
+	('f456cc0b-806a-4928-aa97-1470c58a5018', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', '4324324', 0, 'NORMAL', 1772293305, 1772293305),
+	('fe75c169-325e-4676-810b-48d3bdb5634d', 'annod', '小哥', '9fFBlumdne3OonzX', '宁大妈', 'dsad', 0, 'NORMAL', 1772293164, 1772293164);
 
 -- 导出  表 itv_all.exam_answer 结构
 CREATE TABLE IF NOT EXISTS `exam_answer` (
@@ -187,8 +224,8 @@ CREATE TABLE IF NOT EXISTS `family` (
   `ownerId` varchar(255) NOT NULL,
   `avatar` varchar(255) DEFAULT NULL,
   `desc` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
   PRIMARY KEY (`id`),
   KEY `FK_5dc3f0d6fc1d54fd5ca70fca5bf` (`ownerId`),
   CONSTRAINT `FK_5dc3f0d6fc1d54fd5ca70fca5bf` FOREIGN KEY (`ownerId`) REFERENCES `user` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION
@@ -207,7 +244,7 @@ CREATE TABLE IF NOT EXISTS `family_member` (
   `role` varchar(255) NOT NULL DEFAULT 'member',
   `enabled` varchar(10) NOT NULL DEFAULT 'Y',
   `desc` varchar(255) DEFAULT NULL,
-  `applied_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
+  `applied_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
   `approved_time` int(10) unsigned DEFAULT NULL,
   `rejected_time` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -345,7 +382,7 @@ CREATE TABLE IF NOT EXISTS `resource` (
   `resource_type` text NOT NULL,
   `system` varchar(50) NOT NULL,
   `icon` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned DEFAULT 1772113781,
+  `create_time` int(10) unsigned DEFAULT 1772882184,
   `sort` int(10) unsigned NOT NULL DEFAULT 1,
   `update_time` int(10) unsigned DEFAULT NULL,
   `create_user` varchar(100) DEFAULT NULL,
@@ -380,7 +417,7 @@ CREATE TABLE IF NOT EXISTS `role` (
   `system` varchar(50) NOT NULL,
   `role_type` varchar(50) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113781,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882184,
   `create_user` varchar(100) DEFAULT NULL,
   `update_time` int(10) unsigned DEFAULT NULL,
   `update_user` varchar(100) DEFAULT NULL,
@@ -402,7 +439,7 @@ CREATE TABLE IF NOT EXISTS `role_resource` (
   `role_id` varchar(16) NOT NULL,
   `resource_ids` text NOT NULL,
   `element_ids` text NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113781,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882184,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -423,8 +460,8 @@ CREATE TABLE IF NOT EXISTS `user` (
   `avatar` varchar(255) DEFAULT NULL,
   `name` varchar(255) DEFAULT NULL,
   `nickname` varchar(255) DEFAULT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
-  `update_time` int(10) unsigned NOT NULL DEFAULT 1772113779,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 1772882182,
   PRIMARY KEY (`id`),
   UNIQUE KEY `IDX_fe0500a8745daeb0ea476dc731` (`user_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -482,7 +519,7 @@ CREATE TABLE IF NOT EXISTS `user_role` (
   `id` varchar(255) NOT NULL,
   `user_id` varchar(100) NOT NULL,
   `role_id` varchar(16) NOT NULL,
-  `create_time` int(10) unsigned NOT NULL DEFAULT 1772113781,
+  `create_time` int(10) unsigned NOT NULL DEFAULT 1772882184,
   `create_user` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

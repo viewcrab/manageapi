@@ -164,8 +164,6 @@ export class UserService {
 
   // 获取用户详情
   async findOne(id: string): Promise<User> {
-    console.log('++++++++++++++++++++++++++++++++++++++++');
-    console.log(id);
     const user = await this.userRepository.findOneBy({ id, enabled: 'Y' });
     if (!user) {
       throw new NotFoundException('用户不存在');
@@ -208,16 +206,14 @@ export class UserService {
     userCode: string,
     pwd: string,
   ): Promise<UserLoginToken | null | undefined> {
-    const res = await this.userRepository.findOneBy({ userCode });
+    const res = await this.userRepository.findOneBy({ userCode, pwd });
     if (!res) {
-      throw new BadRequestException(`帐号不存在`);
-    }
-    if (pwd && pwd !== res.pwd) {
-      throw new BadRequestException(`密码错误`);
+      throw new BadRequestException(`帐号不存在或密码不正确`);
     }
     if (res) {
       const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
-      return {
+      
+      const result = {
         refershToken: this.jwtService.sign(
           {
             id: jsonVal.id,
@@ -246,6 +242,14 @@ export class UserService {
         mobile: res.mobile,
         nickName: res.nickname,
       };
+
+      
+       const user = this.userRepository.create({
+        ...jsonVal,
+        appRefreshToken: result.refershToken,
+      });
+      this.userRepository.update(user.id, user);  
+      return result;
     }
     return null;
   }

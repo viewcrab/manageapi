@@ -1,5 +1,5 @@
 type UserItem = {
-  id: number;
+  id: stromg;
   userCode: string;
   pwd: string;
   mobile: string;
@@ -7,7 +7,7 @@ type UserItem = {
 };
 
 type UserInfo = {
-  id: number;
+  id: string;
   name: string; // 用户姓名
   nickname: string; //呢称
   phone: string; // 用户手机号

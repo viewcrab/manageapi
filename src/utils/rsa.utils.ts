@@ -40,6 +40,7 @@ export function decryptWithPrivateKey(
   encryptedBase64: string,
   privateKeyPem: string,
 ): string {
+  console.log(encryptedBase64);
   console.log('Input Base64 length:', encryptedBase64.length);
   const cleanBase64 = encryptedBase64.trim().replace(/\s+/g, '');
   const encrypted = forge.util.decode64(cleanBase64);
@@ -53,6 +54,26 @@ export function decryptWithPrivateKey(
     md: forge.md.sha256.create(),
     mgf1: {
       md: forge.md.sha1.create(),
+    },
+  });
+  return decrypted;
+}
+
+
+export function decryptWithPrivateKeyFlutter(
+  encryptedBase64: string,
+  privateKeyPem: string,
+): string {
+  const cleanBase64 = encryptedBase64.trim().replace(/\s+/g, '');
+  const encrypted = forge.util.decode64(cleanBase64);
+
+  const privateKey = forge.pki.privateKeyFromPem(privateKeyPem);
+
+  // 👇 主哈希和 MGF1 都用 SHA-256
+  const decrypted = privateKey.decrypt(encrypted, 'RSA-OAEP', {
+    md: forge.md.sha256.create(),
+    mgf1: {
+      md: forge.md.sha256.create(),  // 改成 SHA-256
     },
   });
   return decrypted;

@@ -160,15 +160,15 @@ export class WebSocketGatewayService
       this.handleChatMessage(client, data as any);
     } else if (data.type === 'CLEAR_USER_INFO') {
       this.handleClearUserInfo(client);
+    } else {
+      // 广播消息给所有客户端（除了聊天消息）
+      const broadcastMessage: ReplyMessageData = {
+        from: client.id,
+        timestamp: new Date().toISOString(),
+        ...data,
+      };
+      this.server.emit('message', broadcastMessage);
     }
-
-    // 广播消息给所有客户端
-    const broadcastMessage: ReplyMessageData = {
-      from: client.id,
-      timestamp: new Date().toISOString(),
-      ...data,
-    };
-    this.server.emit('message', broadcastMessage);
 
     // 也可以只回复发送者
     const replyMessage: ReplyMessageData = {
@@ -216,7 +216,6 @@ export class WebSocketGatewayService
         ...userInfo
       };
 
-      console.log('updatedUserInfo:=====================', updatedUserInfo);
       // 存储用户信息
       this.clientUsers.set(client.id, updatedUserInfo);
       this.userClients.set(updatedUserInfo.id, client.id);
@@ -294,7 +293,6 @@ export class WebSocketGatewayService
     // 发送消息给接收者
     let receiverClientId = this.userClients.get(data.receiver);
     // 如果找不到接收者，尝试通过 userCode 查找
-    console.log('receiverClientId:=====================', receiverClientId);
     if (!receiverClientId) {
       // 遍历 onlineUsers 查找匹配的用户
       for (const user of this.onlineUsers) {
@@ -305,21 +303,22 @@ export class WebSocketGatewayService
       }
     }
     if (receiverClientId) {
-      // this.sendToClient(receiverClientId, 'message', chatMessage);
+      this.sendToClient(receiverClientId, 'message', chatMessage);
       this.logger.log(`Message sent to receiver ${data.receiver} (client: ${receiverClientId})`);
     } else {
       this.logger.warn(`Receiver ${data.receiver} not found`);
     }
 
+    chatMessage.type = 'CHAT_MESSAGE_SUCCESS';
     // 回复发送者
-    // this.sendToClient(client.id, 'message', chatMessage);
+    this.sendToClient(client.id, 'message', chatMessage);
   }
 
   // 处理清除用户信息
   private handleClearUserInfo(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      this.userClients.delete(userInfo.userCode);
+      this.userClients.delete(userInfo.id);
       this.clientUsers.delete(client.id);
       // 从 onlineUsers 中删除用户信息
       this.onlineUsers.forEach((user) => {

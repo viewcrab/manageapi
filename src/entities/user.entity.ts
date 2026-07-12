@@ -56,4 +56,8 @@ export class User {
   // 账单记录
   @OneToMany(() => Billing, (billing) => billing.user)
   billings: Billing[];
+
+  // mht 刷新token
+  @Column({ name: 'app_refresh_token', type: 'varchar', length: 1024, unique: false, nullable: true })
+  appRefreshToken: string;
 }
