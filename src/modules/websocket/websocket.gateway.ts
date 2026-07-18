@@ -157,6 +157,7 @@ export class WebSocketGatewayService
       this.handleUserInfo(client, data.data, data.token);
     } else if (data.type === 'CHAT_MESSAGE') {
       this.handleChatMessage(client, data as any);
+      return;
     } else if (data.type === 'CLEAR_USER_INFO') {
       this.handleClearUserInfo(client);
     } else {
@@ -287,7 +288,7 @@ export class WebSocketGatewayService
       id: savedMessage.id,
       content: data.content,
       sender: userInfo.userCode,
-      senderName: userInfo.userCode,
+      senderName: userInfo.name || userInfo.nickName || userInfo.userCode,
       receiver: data.receiver,
       receiverName: data.receiverName,
       timestamp: new Date(savedMessage.createTime * 1000).toISOString(),
