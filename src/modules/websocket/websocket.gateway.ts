@@ -388,10 +388,11 @@ export class WebSocketGatewayService
       this.logger.warn(
         'Get chat history request from client without user info',
       );
-      return {
+      client.emit('getChatHistory-response', {
         type: 'ERROR',
         message: 'User not authenticated',
-      };
+      });
+      return;
     }
 
     const { user1, user2, limit = 50, offset = 0 } = data;
@@ -402,13 +403,13 @@ export class WebSocketGatewayService
       offset,
     );
 
-    return {
+    client.emit('getChatHistory-response', {
       type: 'CHAT_HISTORY',
       messages: chatHistory,
       total: chatHistory.length,
       limit,
       offset,
-    };
+    });
   }
 
   // 标记消息为已读
@@ -420,19 +421,20 @@ export class WebSocketGatewayService
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
       this.logger.warn('Mark as read request from client without user info');
-      return {
+      client.emit('markAsRead-response', {
         type: 'ERROR',
         message: 'User not authenticated',
-      };
+      });
+      return;
     }
 
     const { messageId } = data;
     await this.messageService.markAsRead(messageId);
 
-    return {
+    client.emit('markAsRead-response', {
       type: 'MARKED_AS_READ',
       messageId,
-    };
+    });
   }
 
   // 获取未读消息数量
