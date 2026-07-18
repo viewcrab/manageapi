@@ -14,6 +14,7 @@ import {
   encryptWithPublicKey,
 } from '@app/utils/rsa.utils';
 import { privateKey, publicKey } from '@app/config/rsaKey';
+import { WebSocketGatewayService } from '../websocket/websocket.gateway';
 
 @Injectable()
 export class UserService {
@@ -22,6 +23,7 @@ export class UserService {
     private userRepository: Repository<User>,
     private jwtService: JwtService,
     private dataSource: DataSource,
+    private webSocketGateway: WebSocketGatewayService,
   ) {}
 
   // 创建用户
@@ -302,5 +304,33 @@ export class UserService {
     } finally {
       await queryRunner.release();
     }
+  }
+
+  async getOnlineUsers(page: number = 1, pageSize: number = 20, keyword?: string) {
+    const onlineUsers = this.webSocketGateway.getOnlineUsers();
+    
+    let filtered = onlineUsers;
+    
+    if (keyword) {
+      const lowerKeyword = keyword.toLowerCase();
+      filtered = onlineUsers.filter(user => 
+        (user.userCode && user.userCode.toLowerCase().includes(lowerKeyword)) ||
+        (user.name && user.name.toLowerCase().includes(lowerKeyword)) ||
+        (user.nickname && user.nickname.toLowerCase().includes(lowerKeyword))
+      );
+    }
+    
+    const total = filtered.length;
+    const start = (page - 1) * pageSize;
+    const end = start + pageSize;
+    const list = filtered.slice(start, end);
+    
+    return {
+      list,
+      total,
+      page,
+      pageSize,
+      onlineCount: onlineUsers.length,
+    };
   }
 }

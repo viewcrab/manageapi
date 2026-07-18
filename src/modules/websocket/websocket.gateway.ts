@@ -67,8 +67,7 @@ interface UserSetItem {
   type: string;
 }
 
-// 定义 UserInfo 类型
-interface UserInfo {
+export interface UserInfo {
   userCode: string;
   userId: string;
   mobile: string;
@@ -216,9 +215,9 @@ export class WebSocketGatewayService
         ...userInfo
       };
 
-      // 存储用户信息
+      // 存储用户信息（统一用 userCode 作为 userClients 的键）
       this.clientUsers.set(client.id, updatedUserInfo);
-      this.userClients.set(updatedUserInfo.id, client.id);
+      this.userClients.set(updatedUserInfo.userCode, client.id);
       // 先删除可能存在的旧用户信息
       this.onlineUsers.forEach((user) => {
         if (user.userCode === updatedUserInfo.userCode) {
@@ -267,11 +266,16 @@ export class WebSocketGatewayService
 
     // 构建聊天消息
     const chatMessageData = {
-      sender: userInfo.id,
-      senderName: userInfo.name || userInfo.nickName, // 实际项目中应该从用户信息中获取
+      id: '',
+      sender: userInfo.userCode,
+      senderName: userInfo.name || userInfo.nickName,
       receiver: data.receiver,
       receiverName: data.receiverName,
       content: data.content,
+      isRead: false,
+      messageType: 'text',
+      createTime: Math.floor(Date.now() / 1000),
+      updateTime: Math.floor(Date.now() / 1000),
     };
 
     // 保存消息到数据库
@@ -318,7 +322,7 @@ export class WebSocketGatewayService
   private handleClearUserInfo(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      this.userClients.delete(userInfo.id);
+      this.userClients.delete(userInfo.userCode);
       this.clientUsers.delete(client.id);
       // 从 onlineUsers 中删除用户信息
       this.onlineUsers.forEach((user) => {
@@ -344,6 +348,11 @@ export class WebSocketGatewayService
       users: onlineUserList,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  // 获取在线用户列表（公共方法，供其他模块调用）
+  getOnlineUsers(): UserInfo[] {
+    return Array.from(this.onlineUsers);
   }
 
   // 发送消息给指定客户端

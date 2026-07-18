@@ -1,21 +1,25 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule } from '@nestjs/jwt';
-import { WebSocketGatewayService } from './websocket.gateway';
 import { ChatMessage } from './entities/message.entity';
+import { WebSocketGatewayService } from './websocket.gateway';
 import { MessageService } from './services/message.service';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([ChatMessage]),
     JwtModule.register({
-      secret: process.env.JWT_SECRET as string,
-      signOptions: {
-        expiresIn: '1h',
-      },
+      secret: process.env.JWT_SECRET,
+      signOptions: { expiresIn: '1d' },
     }),
   ],
   providers: [WebSocketGatewayService, MessageService],
   exports: [WebSocketGatewayService, MessageService],
 })
-export class WebSocketModule { }
+export class WebSocketModule implements OnModuleInit {
+  constructor(private readonly messageService: MessageService) {}
+
+  async onModuleInit() {
+    await this.messageService.ensureTables();
+  }
+}

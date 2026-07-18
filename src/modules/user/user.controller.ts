@@ -149,8 +149,6 @@ export class UserController {
   async login(@Body() data: LoginDto): Promise<LoginBackDto | undefined> {
     const pwd = decryptWithPrivateKeyFlutter(data.pwd, privateKey);
     const res = await this.userService.findUserCode(data.userCode, pwd);
-    console.log('=========================');
-    console.log(res);
     if (res) {
       return res;
     }
@@ -272,5 +270,20 @@ export class UserController {
   @ApiResponse({ status: 200, description: '获取当前用户信息' })
   async getUserMessage(@Req() req: ReqContext) {
     return await this.userService.findOne(req.user?.id);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('/online')
+  @ApiOperation({ summary: '获取在线用户列表' })
+  @ApiResponse({ status: 200, description: '获取在线用户列表' })
+  @ApiQuery({ name: 'page', required: false, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, description: '每页数量', example: 20 })
+  @ApiQuery({ name: 'keyword', required: false, description: '搜索关键词（userCode/name/nickname）' })
+  async getOnlineUsers(
+    @Query('page') page: number = 1,
+    @Query('pageSize') pageSize: number = 20,
+    @Query('keyword') keyword?: string,
+  ) {
+    return await this.userService.getOnlineUsers(page, pageSize, keyword);
   }
 }

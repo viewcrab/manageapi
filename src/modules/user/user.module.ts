@@ -7,14 +7,16 @@ import { JwtService } from '@nestjs/jwt';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
 import { AuthModule } from '../auth/auth.module';
+import { WebSocketModule } from '../websocket/websocket.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
     JwtModule.register({
-      secret: process.env.JWT_SECRET, // ⚠️ 生产环境用 .env
-      signOptions: { expiresIn: '1d' }, // Token 有效期
+      secret: process.env.JWT_SECRET,
+      signOptions: { expiresIn: '1d' },
     }),
-    AuthModule, // 导入 AuthModule 以使用 PermissionCacheService
+    AuthModule,
+    WebSocketModule,
   ],
   controllers: [UserController],
   providers: [UserService, JwtService, JwtStrategy],

@@ -53,6 +53,7 @@ import { CacheModule } from '@nestjs/cache-manager';
         };
       },
     }),
+    WebSocketModule,
     UserModule,
     CategoryModule,
     QuickCodeModule,
@@ -61,7 +62,6 @@ import { CacheModule } from '@nestjs/cache-manager';
     ResourceModule,
     AuthModule,
     QuestionModule,
-    WebSocketModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
