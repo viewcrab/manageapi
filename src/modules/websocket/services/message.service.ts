@@ -19,6 +19,9 @@ export class MessageService {
         await connection.query(`
           CREATE TABLE IF NOT EXISTS \`${tableName}\` LIKE \`${templateTableName}\`
         `);
+        await connection.query(`
+          ALTER TABLE \`${tableName}\` MODIFY COLUMN \`id\` VARCHAR(36) NOT NULL DEFAULT UUID()
+        `);
       } catch (error) {
         this.logger.warn(`Failed to create table ${tableName}: ${error.message}`);
       }
@@ -30,9 +33,9 @@ export class MessageService {
     const tableName = getTableNameByUserIds(message.sender, message.receiver);
 
     const result = await this.dataSource.query(
-      `INSERT INTO \`${tableName}\` (sender, receiver, content, isRead, create_time)
-       VALUES (?, ?, ?, ?, ?)`,
-      [message.sender, message.receiver, message.content, message.isRead, message.createTime]
+      `INSERT INTO \`${tableName}\` (sender, sender_name, receiver, receiver_name, content, isRead, message_type, create_time, update_time)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [message.sender, message.senderName, message.receiver, message.receiverName, message.content, message.isRead, message.messageType, message.createTime, message.updateTime]
     );
 
     return {
@@ -57,7 +60,7 @@ export class MessageService {
       sender: msg.sender,
       receiver: msg.receiver,
       content: msg.content,
-      isRead: msg.is_read === 1,
+      isRead: msg.isRead === 1,
       createTime: msg.create_time,
     }));
   }
@@ -68,7 +71,7 @@ export class MessageService {
         const tableName = `chat_messages_${i}`;
         try {
           await this.dataSource.query(
-            `UPDATE \`${tableName}\` SET is_read = 1 WHERE id = ?`,
+            `UPDATE \`${tableName}\` SET isRead = 1 WHERE id = ?`,
             [sender]
           );
         } catch (error) {
@@ -81,8 +84,8 @@ export class MessageService {
     const tableName = getTableNameByUserIds(sender, receiver);
 
     await this.dataSource.query(
-      `UPDATE \`${tableName}\` SET is_read = 1
-       WHERE sender = ? AND receiver = ? AND is_read = 0`,
+      `UPDATE \`${tableName}\` SET isRead = 1
+       WHERE sender = ? AND receiver = ? AND isRead = 0`,
       [sender, receiver]
     );
   }
@@ -94,7 +97,7 @@ export class MessageService {
       const tableName = `chat_messages_${i}`;
       try {
         const [result] = await this.dataSource.query(
-          `SELECT COUNT(*) as count FROM \`${tableName}\` WHERE receiver = ? AND is_read = 0`,
+          `SELECT COUNT(*) as count FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0`,
           [userCode]
         );
         totalCount += parseInt(result.count) || 0;
@@ -113,7 +116,7 @@ export class MessageService {
       const tableName = `chat_messages_${i}`;
       try {
         const messages = await this.dataSource.query(
-          `SELECT * FROM \`${tableName}\` WHERE receiver = ? AND is_read = 0 ORDER BY create_time DESC LIMIT ?`,
+          `SELECT * FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0 ORDER BY create_time DESC LIMIT ?`,
           [userCode, limit]
         );
         allMessages = allMessages.concat(messages);
@@ -129,7 +132,7 @@ export class MessageService {
       sender: msg.sender,
       receiver: msg.receiver,
       content: msg.content,
-      isRead: msg.is_read === 1,
+      isRead: msg.isRead === 1,
       createTime: msg.create_time,
     }));
   }
