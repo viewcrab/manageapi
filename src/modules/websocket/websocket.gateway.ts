@@ -381,7 +381,7 @@ export class WebSocketGatewayService
   async handleGetChatHistory(
     @ConnectedSocket() client: Socket,
     @MessageBody()
-    data: { user1: string; user2: string; limit?: number; offset?: number },
+    data: { user1: string; user2: string; limit?: number; beforeTime?: number, page?: number },
   ) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
@@ -395,21 +395,16 @@ export class WebSocketGatewayService
       return;
     }
 
-    const { user1, user2, limit = 50, offset = 0 } = data;
+    const { user1, user2, limit = 30, beforeTime, page = 1 } = data;
+    console.log('getChatHistory request:', data);
     const chatHistory = await this.messageService.getChatHistory(
       user1,
       user2,
       limit,
-      offset,
+      page,
+      beforeTime,
     );
-
-    client.emit('getChatHistory-response', {
-      type: 'CHAT_HISTORY',
-      messages: chatHistory,
-      total: chatHistory.length,
-      limit,
-      offset,
-    });
+    client.emit('getChatHistory-response', chatHistory);
   }
 
   // 标记消息为已读

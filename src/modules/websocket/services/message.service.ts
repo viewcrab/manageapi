@@ -44,25 +44,59 @@ export class MessageService {
     };
   }
 
-  async getChatHistory(user1: string, user2: string, limit: number = 50, offset: number = 0) {
+  async getChatHistory(user1: string, user2: string, limit: number = 30, page: number = 1, beforeTime?: number) {
     const tableName = getTableNameByUserIds(user1, user2);
+    const offset = (page - 1) * limit;
+    console.log(tableName);
+    console.log('时间', beforeTime);
 
-    const messages = await this.dataSource.query(
-      `SELECT * FROM \`${tableName}\`
-       WHERE (sender = ? AND receiver = ?) OR (sender = ? AND receiver = ?)
-       ORDER BY create_time DESC
-       LIMIT ? OFFSET ?`,
-      [user1, user2, user2, user1, limit, offset]
-    );
+    // 1. 获取总记录数
+    const countQuery = `SELECT COUNT(*) as total FROM \`${tableName}\`
+                        WHERE (sender = ? AND receiver = ?) OR (sender = ? AND receiver = ?)`;
+    const countParams: any[] = [user1, user2, user2, user1];
+    
+    // 如果指定了 beforeTime，计数时也要加上时间条件，保持总数与查询结果一致
+    let countQueryWithCondition = countQuery;
+    const countParamsWithCondition = [...countParams];
+    if (beforeTime !== undefined) {
+        countQueryWithCondition += ' AND create_time < ?';
+        countParamsWithCondition.push(beforeTime);
+    }
+   
+    
+    const countResult = await this.dataSource.query(countQueryWithCondition, countParamsWithCondition);
+    const total = parseInt(countResult[0]?.total || 0);
 
-    return messages.map((msg: any) => ({
-      id: msg.id,
-      sender: msg.sender,
-      receiver: msg.receiver,
-      content: msg.content,
-      isRead: msg.isRead === 1,
-      createTime: msg.create_time,
-    }));
+    // 2. 获取分页数据
+    let query = `SELECT * FROM \`${tableName}\`
+                 WHERE (sender = ? AND receiver = ?) OR (sender = ? AND receiver = ?)`;
+    const params: any[] = [user1, user2, user2, user1];
+
+    if (beforeTime !== undefined) {
+      query += ' AND create_time < ?';
+      params.push(beforeTime);
+    }
+
+    query += ' ORDER BY create_time DESC LIMIT ? OFFSET ?';
+    params.push(limit, offset);
+
+    const messages = await this.dataSource.query(query, params);
+
+    return {
+      type: 'CHAT_HISTORY',
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      messages: messages.map((msg: any) => ({
+        id: msg.id,
+        sender: msg.sender,
+        receiver: msg.receiver,
+        content: msg.content,
+        isRead: msg.isRead === 1,
+        createTime: msg.create_time,
+      }))
+    };
   }
 
   async markAsRead(sender: string, receiver?: string) {
