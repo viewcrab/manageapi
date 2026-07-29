@@ -243,6 +243,8 @@ export class UserService {
         userCode: res.userCode,
         mobile: res.mobile,
         nickName: res.nickname,
+        name: res.name,
+        avatar: res.avatar,
       };
 
       

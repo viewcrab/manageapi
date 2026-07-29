@@ -7,6 +7,30 @@ import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+   app.enableCors({
+    origin: (origin, callback) => {
+      // 允许所有来源
+      callback(null, true);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+      'x-access-token',
+      'X-CSRF-Token',
+      'Platform',
+      'App-Version'
+    ],
+    exposedHeaders: ['Authorization'],
+    preflightContinue: false,
+    optionsSuccessStatus: 204,
+    maxAge: 86400,
+  });
+
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new WrapResponseInterceptor());
   const config = new DocumentBuilder()
@@ -19,18 +43,6 @@ async function bootstrap() {
 
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api-docs', app, document);
-
-  app.enableCors({
-    origin: true, // 允许所有来源，开发环境下使用
-    credentials: true, // 允许携带 cookie
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // 包含 OPTIONS 方法
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'X-Requested-With',
-      'x-access-token',
-    ], // 包含常用头
-  });
 
   // app.useGlobalPipes(
   //   new ValidationPipe({

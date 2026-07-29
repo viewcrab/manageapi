@@ -77,9 +77,16 @@ export interface UserInfo {
 }
 
 @WebSocketGateway({
+  // 明确指定路径和端口
+  path: '/socket.io', // 默认路径
   cors: {
-    origin: '*',
+    origin: '*', // 允许所有来源
+    credentials: true,
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   },
+  // 如果使用独立的 WebSocket 端口，取消注释
+  // port: 3001, // WebSocket 独立端口
 })
 export class WebSocketGatewayService
   implements OnGatewayConnection, OnGatewayDisconnect
