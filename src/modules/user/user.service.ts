@@ -240,6 +240,7 @@ export class UserService {
             expiresIn: '2h',
           },
         ),
+        id: jsonVal.id,
         userCode: res.userCode,
         mobile: res.mobile,
         nickName: res.nickname,
