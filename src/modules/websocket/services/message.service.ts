@@ -124,7 +124,7 @@ export class MessageService {
     );
   }
 
-  async getUnreadCount(userCode: string): Promise<number> {
+  async getUnreadCount(userId: string): Promise<number> {
     let totalCount = 0;
 
     for (let i = 0; i < CHAT_TABLE_COUNT; i++) {
@@ -132,7 +132,7 @@ export class MessageService {
       try {
         const [result] = await this.dataSource.query(
           `SELECT COUNT(*) as count FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0`,
-          [userCode]
+          [userId]
         );
         totalCount += parseInt(result.count) || 0;
       } catch (error) {
@@ -143,7 +143,7 @@ export class MessageService {
     return totalCount;
   }
 
-  async getUnreadMessages(userCode: string, limit: number = 100) {
+  async getUnreadMessages(userId: string, limit: number = 100) {
     let allMessages: any[] = [];
 
     for (let i = 0; i < CHAT_TABLE_COUNT; i++) {
@@ -151,7 +151,7 @@ export class MessageService {
       try {
         const messages = await this.dataSource.query(
           `SELECT * FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0 ORDER BY create_time DESC LIMIT ?`,
-          [userCode, limit]
+          [userId, limit]
         );
         allMessages = allMessages.concat(messages);
       } catch (error) {

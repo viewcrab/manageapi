@@ -123,10 +123,11 @@ export class WebSocketGatewayService
   handleDisconnect(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      this.userClients.delete(userInfo.userCode);
+      // 统一用 id 作为 userClients 的 key
+      this.userClients.delete(userInfo.id);
       // 从 onlineUsers 中删除用户信息
       this.onlineUsers.forEach((user) => {
-        if (user.userCode === userInfo.userCode) {
+        if (user.id === userInfo.id) {
           this.onlineUsers.delete(user);
         }
       });
@@ -218,32 +219,54 @@ export class WebSocketGatewayService
         return;
       }
 
-      // 更新userInfo对象，添加从token中获取的信息
-      const updatedUserInfo = {
-        ...userInfo
+      // 合并 token 中的用户身份信息（id / userCode），解决 USER_INFO 可能为空字段导致 userCode/Id 丢失的问题
+      // 关键：id 统一转成 string，避免 JWT decoded.id 为 number 而 Map key 类型不一致
+      // （Map 严格区分 number 与 string key，会导致 userClients.get('123') 查不到 set(123) 的映射）
+      const updatedUserInfo: UserInfo = {
+        ...userInfo,
+        id: String(userInfo?.id || decoded.id || ''),
+        userId: String((userInfo as any)?.userId || decoded.id || ''),
+        userCode: userInfo?.userCode || decoded.userCode,
+        mobile: userInfo?.mobile || decoded.mobile,
+        name: userInfo?.name || (userInfo as any)?.nickName || decoded.userCode,
+        nickName: (userInfo as any)?.nickName || userInfo?.name || decoded.userCode,
       };
 
-      // 存储用户信息（统一用 userCode 作为 userClients 的键）
+      // 必须保证 id 非空，否则后续分表存储、消息转发都会失败
+      if (!updatedUserInfo.id) {
+        this.logger.warn(
+          `USER_INFO 缺少 id，token decoded=${JSON.stringify(
+            decoded,
+          )}，userInfo=${JSON.stringify(userInfo)}`,
+        );
+        this.sendToClient(client.id, 'message', {
+          type: 'ERROR',
+          message: 'User info invalid (missing id)',
+        });
+        return;
+      }
+
+      // 存储用户信息（统一用 id 作为 userClients 的键）
       this.clientUsers.set(client.id, updatedUserInfo);
-      this.userClients.set(updatedUserInfo.userCode, client.id);
+      this.userClients.set(updatedUserInfo.id, client.id);
       // 先删除可能存在的旧用户信息
       this.onlineUsers.forEach((user) => {
-        if (user.userCode === updatedUserInfo.userCode) {
+        if (user.id === updatedUserInfo.id) {
           this.onlineUsers.delete(user);
         }
       });
       // 添加新的用户信息
       this.onlineUsers.add(updatedUserInfo);
       this.logger.log(
-        `User ${updatedUserInfo.userCode} connected with client ${client.id}`,
+        `User ${updatedUserInfo.userCode}(id=${updatedUserInfo.id}) connected with client ${client.id}`,
       );
 
       // 广播在线用户列表
       this.broadcastOnlineUsers();
 
-      // 获取用户的未读消息
+      // 获取用户的未读消息（统一用 id 查询）
       const unreadMessages = await this.messageService.getUnreadMessages(
-        updatedUserInfo.userCode,
+        updatedUserInfo.id,
       );
       if (unreadMessages.length > 0) {
         this.sendToClient(client.id, 'message', {
@@ -261,68 +284,98 @@ export class WebSocketGatewayService
   }
 
   // 处理聊天消息
+  // sender / receiver 统一使用用户 id（不再用 userCode）
   private async handleChatMessage(client: Socket, data: ChatMessageData) {
     const userInfo = this.clientUsers.get(client.id);
-    if (!userInfo) {
-      this.logger.warn('Chat message received from client without user info');
+
+    // 最终发送者身份：优先 socket 绑定的 userInfo.id，若缺失则回退到客户端直接带过来的 sender（兜底）
+    // 统一 String() 转换，保证与 userClients Map 的 key 类型一致
+    const senderId: string = String(userInfo?.id || (data as any).sender || '');
+    const senderName: string =
+      String(
+        userInfo?.name || userInfo?.nickName || userInfo?.userCode || '',
+      ) || String((data as any).senderName || '') || senderId;
+    const receiverId: string = String(data.receiver || '');
+
+    if (!senderId) {
+      this.logger.warn(
+        `Chat message missing sender. clientId=${client.id}, userInfo=${JSON.stringify(
+          userInfo,
+        )}, data=${JSON.stringify(data)}`,
+      );
+      return;
+    }
+    if (!receiverId) {
+      this.logger.warn(
+        `Chat message missing receiver. sender=${senderId}, data=${JSON.stringify(
+          data,
+        )}`,
+      );
       return;
     }
 
     this.logger.log(
-      `Chat message from ${userInfo.userCode} to ${data.receiver}: ${data.content}`,
+      `Chat message from ${senderId} to ${receiverId}: ${data.content}`,
     );
 
-    // 构建聊天消息
+    // 构建聊天消息（sender/receiver 均为用户 id）
     const chatMessageData = {
       id: '',
-      sender: userInfo.userCode,
-      senderName: userInfo.name || userInfo.nickName,
-      receiver: data.receiver,
+      sender: senderId,
+      senderName,
+      receiver: receiverId,
       receiverName: data.receiverName,
       content: data.content,
       isRead: false,
-      messageType: 'text',
+      messageType: (data as any).messageType || 'text',
       createTime: Math.floor(Date.now() / 1000),
       updateTime: Math.floor(Date.now() / 1000),
+      duration: (data as any).duration,
+      audioUrl: (data as any).audioUrl,
     };
 
     // 保存消息到数据库
     const savedMessage = await this.messageService.saveMessage(chatMessageData);
 
-    // 构建发送给客户端的消息
+    // 构建发送给客户端的消息（sender/receiver 用 id）
     const chatMessage = {
       type: 'CHAT_MESSAGE',
       id: savedMessage.id,
       content: data.content,
-      sender: userInfo.userCode,
-      senderName: userInfo.name || userInfo.nickName || userInfo.userCode,
-      receiver: data.receiver,
+      sender: senderId,
+      senderName,
+      receiver: receiverId,
       receiverName: data.receiverName,
+      createTime: savedMessage.createTime,
       timestamp: new Date(savedMessage.createTime * 1000).toISOString(),
       isRead: savedMessage.isRead,
+      messageType: chatMessageData.messageType,
+      duration: chatMessageData.duration,
+      audioUrl: chatMessageData.audioUrl,
     };
 
-    // 发送消息给接收者
-    let receiverClientId = this.userClients.get(data.receiver);
-    // 如果找不到接收者，尝试通过 userCode 查找
+    // 发送消息给接收者（userClients 以 id 为 key）
+    let receiverClientId = this.userClients.get(receiverId);
+    // 如果找不到接收者，遍历 onlineUsers 用 id 兜底查找
     if (!receiverClientId) {
-      // 遍历 onlineUsers 查找匹配的用户
       for (const user of this.onlineUsers) {
-        if (user.userCode === data.receiver || user.userId === data.receiver) {
-          receiverClientId = this.userClients.get(user.userCode);
+        if (user.id === receiverId) {
+          receiverClientId = this.userClients.get(user.id);
           break;
         }
       }
     }
     if (receiverClientId) {
       this.sendToClient(receiverClientId, 'message', chatMessage);
-      this.logger.log(`Message sent to receiver ${data.receiver} (client: ${receiverClientId})`);
+      this.logger.log(
+        `Message sent to receiver ${receiverId} (client: ${receiverClientId})`,
+      );
     } else {
-      this.logger.warn(`Receiver ${data.receiver} not found`);
+      this.logger.warn(`Receiver ${receiverId} not found`);
     }
 
     chatMessage.type = 'CHAT_MESSAGE_SUCCESS';
-    // 回复发送者
+    // 回复发送者（含入库生成的 id + createTime）
     this.sendToClient(client.id, 'message', chatMessage);
   }
 
@@ -330,16 +383,17 @@ export class WebSocketGatewayService
   private handleClearUserInfo(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      this.userClients.delete(userInfo.userCode);
+      // 统一用 id 作为 userClients 的 key
+      this.userClients.delete(userInfo.id);
       this.clientUsers.delete(client.id);
       // 从 onlineUsers 中删除用户信息
       this.onlineUsers.forEach((user) => {
-        if (user.userCode === userInfo.userCode) {
+        if (user.id === userInfo.id) {
           this.onlineUsers.delete(user);
         }
       });
       this.logger.log(
-        `User ${userInfo.userCode} cleared from client ${client.id}`,
+        `User ${userInfo.userCode}(id=${userInfo.id}) cleared from client ${client.id}`,
       );
       // 广播在线用户列表更新
       this.broadcastOnlineUsers();
@@ -454,7 +508,7 @@ export class WebSocketGatewayService
     }
 
     const unreadCount = await this.messageService.getUnreadCount(
-      userInfo.userCode,
+      userInfo.id,
     );
     return {
       type: 'UNREAD_COUNT',
@@ -479,19 +533,19 @@ export class WebSocketGatewayService
       return;
     }
 
-    // 确保消息包含发送者信息
+    // 确保消息包含发送者信息（from 用 id）
     const webrtcMessage: WebRTCMessage = {
       ...data,
-      from: userInfo.userCode,
+      from: userInfo.id,
     };
 
-    // 查找接收者的客户端
+    // 查找接收者的客户端（userClients 以 id 为 key）
     const receiverClientId = this.userClients.get(data.to);
     if (receiverClientId) {
       // 转发信令消息给接收者
       this.sendToClient(receiverClientId, 'webrtc', webrtcMessage);
       this.logger.log(
-        `WebRTC signal forwarded from ${userInfo.userCode} to ${data.to}`,
+        `WebRTC signal forwarded from ${userInfo.id} to ${data.to}`,
       );
     } else {
       // 接收者不在线
@@ -519,14 +573,14 @@ export class WebSocketGatewayService
 
     const receiverClientId = this.userClients.get(data.to);
     if (receiverClientId) {
-      // 转发连接请求给接收者
+      // 转发连接请求给接收者（from 用 id）
       this.sendToClient(receiverClientId, 'webrtc:connect', {
         type: 'REQUEST',
-        from: userInfo.userCode,
+        from: userInfo.id,
         to: data.to,
       });
       this.logger.log(
-        `WebRTC connect request from ${userInfo.userCode} to ${data.to}`,
+        `WebRTC connect request from ${userInfo.id} to ${data.to}`,
       );
     } else {
       this.sendToClient(client.id, 'webrtc:connect', {
@@ -555,15 +609,15 @@ export class WebSocketGatewayService
 
     const receiverClientId = this.userClients.get(data.to);
     if (receiverClientId) {
-      // 转发连接响应给请求者
+      // 转发连接响应给请求者（from 用 id）
       this.sendToClient(receiverClientId, 'webrtc:response', {
         type: 'RESPONSE',
-        from: userInfo.userCode,
+        from: userInfo.id,
         to: data.to,
         accepted: data.accepted,
       });
       this.logger.log(
-        `WebRTC connect response from ${userInfo.userCode} to ${data.to}: ${data.accepted}`,
+        `WebRTC connect response from ${userInfo.id} to ${data.to}: ${data.accepted}`,
       );
     } else {
       this.sendToClient(client.id, 'webrtc:response', {
