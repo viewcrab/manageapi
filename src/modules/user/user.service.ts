@@ -185,6 +185,7 @@ export class UserService {
     const res = await this.userRepository.findOneBy({ userCode, pwd });
     if (res) {
       return {
+        id: res.id,
         token: this.jwtService.sign(
           {
             id: res.id,
@@ -216,6 +217,7 @@ export class UserService {
       const jsonVal = JSON.parse(JSON.stringify(res)) as UserItem;
       
       const result = {
+        id: jsonVal.id,
         refershToken: this.jwtService.sign(
           {
             id: jsonVal.id,
@@ -240,7 +242,6 @@ export class UserService {
             expiresIn: '2h',
           },
         ),
-        id: jsonVal.id,
         userCode: res.userCode,
         mobile: res.mobile,
         nickName: res.nickname,

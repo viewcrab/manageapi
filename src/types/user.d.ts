@@ -18,11 +18,14 @@ type UserInfo = {
 };
 
 type UserLoginToken = {
+  id?: string;
   refershToken?: string;
   token: string;
   userCode: string;
   mobile: string;
   nickName: string | null;
+  name?: string;
+  avatar?: string;
 };
 
 type UserRegisterParams = { userCode: string; mobile: string; pwd: string };

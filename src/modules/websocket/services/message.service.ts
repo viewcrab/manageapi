@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { v4 as uuidv4 } from 'uuid'; 
 import { DataSource } from 'typeorm';
 import { ChatMessage } from '../entities/message.entity';
 import { getTableNameByUserIds, CHAT_TABLE_COUNT } from '../utils/chat-session.util';
@@ -31,24 +32,41 @@ export class MessageService {
 
   async saveMessage(message: ChatMessage): Promise<ChatMessage> {
     const tableName = getTableNameByUserIds(message.sender, message.receiver);
+    
+    // 手动生成 UUID
+    const id = uuidv4();
+    
+    // 如果 message 中已经有 id，使用它；否则生成新的
+    const messageId = message.id || id;
 
-    const result = await this.dataSource.query(
-      `INSERT INTO \`${tableName}\` (sender, sender_name, receiver, receiver_name, content, isRead, message_type, create_time, update_time)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [message.sender, message.senderName, message.receiver, message.receiverName, message.content, message.isRead, message.messageType, message.createTime, message.updateTime]
+    await this.dataSource.query(
+      `INSERT INTO \`${tableName}\` (id, sender, sender_name, receiver, receiver_name, content, isRead, message_type, create_time, update_time)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        messageId, 
+        message.sender, 
+        message.senderName, 
+        message.receiver, 
+        message.receiverName, 
+        message.content, 
+        message.isRead, 
+        message.messageType, 
+        message.createTime, 
+        message.updateTime
+      ]
     );
 
     return {
       ...message,
-      id: result.insertId.toString(),
+      id: messageId,
     };
-  }
+}
 
   async getChatHistory(user1: string, user2: string, limit: number = 30, page: number = 1, beforeTime?: number) {
+    console.error('=======================================');
+    console.error(user1, user2, limit, page, beforeTime);
     const tableName = getTableNameByUserIds(user1, user2);
     const offset = (page - 1) * limit;
-    console.log(tableName);
-    console.log('时间', beforeTime);
 
     // 1. 获取总记录数
     const countQuery = `SELECT COUNT(*) as total FROM \`${tableName}\`
