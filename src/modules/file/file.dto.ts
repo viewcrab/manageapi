@@ -1,5 +1,8 @@
 import {
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -17,6 +20,23 @@ export class ConfirmDto {
   @IsString()
   @IsNotEmpty({ message: 'tempId 不能为空' })
   tempId: string;
+}
+
+/**
+ * 批量生成访问地址 DTO
+ * type=temp  → 2 小时临时地址（每条创建一个令牌）
+ * type=permanent → 永久地址（无时限）
+ */
+export class BatchAccessDto {
+  @IsArray()
+  @ArrayNotEmpty({ message: 'ids 不能为空' })
+  @IsString({ each: true })
+  ids: string[];
+
+  @IsIn(['temp', 'permanent'], {
+    message: 'type 必须是 temp 或 permanent',
+  })
+  type: 'temp' | 'permanent';
 }
 
 /**

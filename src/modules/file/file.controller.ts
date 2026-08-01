@@ -23,7 +23,7 @@ import * as path from 'path';
 import { nanoid } from 'nanoid';
 import type { Request, Response } from 'express';
 import { FileService, MAX_FILE_SIZE } from './file.service';
-import { ConfirmDto, QueryFileDto, QueryTempFileDto } from './file.dto';
+import { ConfirmDto, QueryFileDto, QueryTempFileDto, BatchAccessDto } from './file.dto';
 
 /** uploads 根目录绝对路径 */
 const UPLOADS_ROOT = path.join(process.cwd(), 'uploads');
@@ -112,6 +112,17 @@ export class FileController {
   @ApiOperation({ summary: '生成永久访问地址（无时限，访问次数 +1）' })
   async permUrl(@Param('id') id: string) {
     return this.fileService.accessPermanent(id);
+  }
+
+  /**
+   * 批量生成访问地址：type=temp 生成 2 小时临时地址，type=permanent 生成永久地址
+   * 单条失败不影响其他，返回每条结果
+   */
+  @Post('/access/batch')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '批量生成访问地址（临时/永久）' })
+  async accessBatch(@Body() dto: BatchAccessDto) {
+    return this.fileService.accessBatch(dto);
   }
 
   /**

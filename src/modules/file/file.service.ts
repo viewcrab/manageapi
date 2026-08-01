@@ -14,7 +14,12 @@ import { FileTemp } from '@app/entities/file-temp.entity';
 import { FileRecord } from './entities/file-record.entity';
 import { FileAccessToken } from './entities/file-access-token.entity';
 import { getTimeInt } from '@app/utils';
-import { ConfirmDto, QueryFileDto, QueryTempFileDto } from './file.dto';
+import {
+  ConfirmDto,
+  QueryFileDto,
+  QueryTempFileDto,
+  BatchAccessDto,
+} from './file.dto';
 
 /** 临时文件有效期（秒）：2 小时 */
 const TEMP_EXPIRE_SECONDS = 2 * 60 * 60;
@@ -224,6 +229,61 @@ export class FileService {
       url: `/api/file/perm-stream/${record.id}`,
       accessCount: record.accessCount,
     };
+  }
+
+  /**
+   * 批量生成访问地址：复用 access / accessPermanent，逐条处理，单条失败不影响其他
+   * @param dto.ids 文件 id 列表
+   * @param dto.type temp=2小时临时地址，permanent=永久地址
+   * @returns 每条结果（成功带 url，失败带 error）
+   */
+  async accessBatch(dto: BatchAccessDto): Promise<{
+    type: 'temp' | 'permanent';
+    total: number;
+    success: number;
+    failed: number;
+    results: Array<
+      | { id: string; success: true; url: string; accessCount: number; expireAt?: number }
+      | { id: string; success: false; error: string }
+    >;
+  }> {
+    const { ids, type } = dto;
+    const results: Array<any> = [];
+    let success = 0;
+    let failed = 0;
+
+    for (const id of ids) {
+      try {
+        if (type === 'temp') {
+          const r = await this.access(id);
+          results.push({
+            id,
+            success: true as const,
+            url: r.url,
+            accessCount: r.accessCount,
+            expireAt: r.expireAt,
+          });
+        } else {
+          const r = await this.accessPermanent(id);
+          results.push({
+            id,
+            success: true as const,
+            url: r.url,
+            accessCount: r.accessCount,
+          });
+        }
+        success++;
+      } catch (e: any) {
+        results.push({
+          id,
+          success: false as const,
+          error: e?.message || '生成失败',
+        });
+        failed++;
+      }
+    }
+
+    return { type, total: ids.length, success, failed, results };
   }
 
   /**
