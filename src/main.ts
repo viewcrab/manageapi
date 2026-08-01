@@ -1,13 +1,21 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './filter/http.exception.filter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
+import { join } from 'path';
 // import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-   app.enableCors({
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // 静态文件服务：访问前缀 /static/ 对应 uploads 目录
+  // 临时文件：/static/temp/{date}/{nanoid}.ext
+  // 永久文件：/static/permanent/{date}/{nanoid}.ext
+  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
+    prefix: '/static/',
+  });
+  app.enableCors({
     origin: (origin, callback) => {
       // 允许所有来源
       callback(null, true);

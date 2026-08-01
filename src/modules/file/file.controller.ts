@@ -1,0 +1,184 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+  GoneException,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import * as fs from 'fs';
+import * as path from 'path';
+import { nanoid } from 'nanoid';
+import type { Request, Response } from 'express';
+import { FileService, MAX_FILE_SIZE } from './file.service';
+import { ConfirmDto, QueryFileDto, QueryTempFileDto } from './file.dto';
+
+/** uploads 根目录绝对路径 */
+const UPLOADS_ROOT = path.join(process.cwd(), 'uploads');
+
+/** 日期目录名 YYYYMMDD */
+function getDateDir(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+/**
+ * multer 磁盘存储：所有上传文件先保存到 uploads/temp/{date}/{nanoid}.ext
+ */
+const tempStorage = diskStorage({
+  destination: (_req, _file, cb) => {
+    const dir = path.join(UPLOADS_ROOT, 'temp', getDateDir());
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    cb(null, `${nanoid(16)}${ext}`);
+  },
+});
+
+@ApiTags('文件管理')
+@ApiBearerAuth()
+@Controller('/api/file')
+export class FileController {
+  constructor(private readonly fileService: FileService) {}
+
+  /**
+   * 上传文件
+   * multipart/form-data: file + permanentIntent(Y/N)
+   * 所有上传都先入临时区，返回临时 id + 临时 URL（2 小时有效）
+   */
+  @Post('/upload')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '上传文件（先入临时区，2 小时有效）' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: tempStorage,
+      limits: { fileSize: MAX_FILE_SIZE },
+    }),
+  )
+  async upload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('permanentIntent') permanentIntent: string = 'N',
+  ) {
+    if (!file) {
+      throw new BadRequestException('文件不能为空');
+    }
+    return this.fileService.upload(file, permanentIntent);
+  }
+
+  /** 转永久（确认入库 / 手动变永久）*/
+  @Post('/confirm')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '手动转永久（确认入库）' })
+  async confirm(@Body() dto: ConfirmDto) {
+    return this.fileService.confirm(dto);
+  }
+
+  /** 生成永久文件访问地址：accessCount +1，updateTime 刷新 */
+  @Get('/access/:id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '生成永久文件访问地址（访问次数 +1）' })
+  async access(@Param('id') id: string) {
+    return this.fileService.access(id);
+  }
+
+  /** 永久文件分页列表 */
+  @Get('/list')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '永久文件列表' })
+  async list(@Query() query: QueryFileDto) {
+    return this.fileService.findList(query);
+  }
+
+  /** 临时文件分页列表（默认只返回未过期）*/
+  @Get('/temp-list')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '临时文件列表' })
+  async tempList(@Query() query: QueryTempFileDto) {
+    return this.fileService.findTempList(query);
+  }
+
+  /** 永久文件详情 */
+  @Get('/detail/:id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '永久文件详情' })
+  async detail(@Param('id') id: string) {
+    return this.fileService.findOne(id);
+  }
+
+  /** 临时文件详情 */
+  @Get('/temp-detail/:tempId')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '临时文件详情' })
+  async tempDetail(@Param('tempId') tempId: string) {
+    return this.fileService.findOneTemp(tempId);
+  }
+
+  /** 删除永久文件：删记录 + 物理文件 */
+  @Delete('/:id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '删除永久文件' })
+  async remove(@Param('id') id: string) {
+    await this.fileService.remove(id);
+    return { id };
+  }
+
+  /** 删除临时文件：删记录 + 物理文件（手动删除）*/
+  @Delete('/temp/:tempId')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '删除临时文件' })
+  async removeTemp(@Param('tempId') tempId: string) {
+    await this.fileService.removeTemp(tempId);
+    return { tempId };
+  }
+
+  /** 手动清理过期临时文件 */
+  @Post('/cleanup')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '清理过期临时文件' })
+  async cleanup() {
+    return this.fileService.cleanupExpired();
+  }
+
+  /**
+   * 临时文件流访问（不校验 JWT，临时 URL 可被前端 <img> 直接访问）
+   * 校验未过期后返回文件流，过期返回 410 Gone
+   */
+  @Get('/temp-access/:tempId')
+  @ApiOperation({ summary: '临时文件流访问（2 小时过期校验）' })
+  async tempAccess(
+    @Param('tempId') tempId: string,
+    @Res() res: Response,
+    @Req() _req: Request,
+  ) {
+    const info = await this.fileService.getTempFileForStream(tempId);
+    if (info.expired) {
+      throw new GoneException('临时文件已过期');
+    }
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('临时文件不存在');
+    }
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    return res.sendFile(info.absPath);
+  }
+}
