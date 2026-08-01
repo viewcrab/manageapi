@@ -90,12 +90,75 @@ export class FileController {
     return this.fileService.confirm(dto);
   }
 
-  /** 生成永久文件访问地址：accessCount +1，updateTime 刷新 */
+  /**
+   * 生成「2 小时有效的临时访问地址」（永久文件）
+   * 不返回 /static/ 真实路径，而是返回 /api/file/temp-stream/:tokenId
+   * accessCount +1，updateTime 刷新
+   */
   @Get('/access/:id')
   @UseGuards(AuthGuard('jwt'))
-  @ApiOperation({ summary: '生成永久文件访问地址（访问次数 +1）' })
+  @ApiOperation({ summary: '生成临时访问地址（2 小时有效，访问次数 +1）' })
   async access(@Param('id') id: string) {
     return this.fileService.access(id);
+  }
+
+  /**
+   * 生成「永久访问地址」（无时限，永久文件）
+   * 返回 /api/file/perm-stream/:id 稳定接口，不暴露 /static/ 真实路径
+   * accessCount +1，updateTime 刷新
+   */
+  @Get('/perm-url/:id')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: '生成永久访问地址（无时限，访问次数 +1）' })
+  async permUrl(@Param('id') id: string) {
+    return this.fileService.accessPermanent(id);
+  }
+
+  /**
+   * 临时令牌流访问（不校验 JWT，临时 URL 可被前端 <img> 直接访问）
+   * 校验 token 未过期后流式返回文件，过期返回 410 Gone
+   */
+  @Get('/temp-stream/:tokenId')
+  @ApiOperation({ summary: '临时地址流访问（2 小时过期校验）' })
+  async tempStream(
+    @Param('tokenId') tokenId: string,
+    @Res() res: Response,
+  ) {
+    const info = await this.fileService.getAccessTokenFile(tokenId);
+    if (info.expired) {
+      throw new GoneException('临时访问地址已过期');
+    }
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('文件不存在');
+    }
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    return res.sendFile(info.absPath);
+  }
+
+  /**
+   * 永久地址流访问（不校验 JWT，稳定 URL 可被前端 <img> 直接访问）
+   * 按 fileId 流式返回，无时限，不暴露 /static/ 真实路径
+   */
+  @Get('/perm-stream/:id')
+  @ApiOperation({ summary: '永久地址流访问（无时限）' })
+  async permStream(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const info = await this.fileService.getPermanentFileForStream(id);
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('文件不存在');
+    }
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    return res.sendFile(info.absPath);
   }
 
   /** 永久文件分页列表 */

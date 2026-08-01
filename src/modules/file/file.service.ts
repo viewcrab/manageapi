@@ -5,13 +5,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, LessThan } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import * as fs from 'fs';
 import * as path from 'path';
 import { nanoid } from 'nanoid';
 import { FileTemp } from '@app/entities/file-temp.entity';
 import { FileRecord } from './entities/file-record.entity';
+import { FileAccessToken } from './entities/file-access-token.entity';
 import { getTimeInt } from '@app/utils';
 import { ConfirmDto, QueryFileDto, QueryTempFileDto } from './file.dto';
 
@@ -42,6 +43,8 @@ export class FileService {
     private readonly tempRepo: Repository<FileTemp>,
     @InjectRepository(FileRecord)
     private readonly recordRepo: Repository<FileRecord>,
+    @InjectRepository(FileAccessToken)
+    private readonly tokenRepo: Repository<FileAccessToken>,
   ) {}
 
   // ============================ 上传 ============================
@@ -155,27 +158,121 @@ export class FileService {
 
     return {
       fileId: saved.id,
-      permanentUrl: `/static/${newRelPath}`,
+      // 不暴露 /static/ 真实路径，返回 perm-stream 稳定接口地址
+      permanentUrl: `/api/file/perm-stream/${saved.id}`,
       accessCount: saved.accessCount,
     };
   }
 
-  // ============================ 生成访问地址 ============================
+  // ============================ 生成访问地址（永久文件）============================
 
   /**
-   * 生成永久文件访问地址：accessCount +1，updateTime 刷新
+   * 生成「2 小时有效的临时访问地址」：accessCount +1，updateTime 刷新
+   * 不返回 /static/ 真实路径，而是创建一条 FileAccessToken 令牌，
+   * 返回 /api/file/temp-stream/:tokenId，由公开流接口校验过期后回源。
    */
-  async access(id: string): Promise<{ url: string; accessCount: number }> {
+  async access(id: string): Promise<{
+    url: string;
+    accessCount: number;
+    expireAt: number;
+  }> {
     const record = await this.recordRepo.findOneBy({ id });
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
+    const now = getTimeInt();
+    const expireAt = now + TEMP_EXPIRE_SECONDS;
+
+    // 创建临时访问令牌
+    const token = this.tokenRepo.create({
+      fileId: record.id,
+      expireAt,
+      createTime: now,
+    });
+    await this.tokenRepo.save(token);
+
+    // 访问计数 +1，刷新最后访问时间
     record.accessCount += 1;
-    record.updateTime = getTimeInt();
+    record.updateTime = now;
+    await this.recordRepo.save(record);
+
+    return {
+      url: `/api/file/temp-stream/${token.id}`,
+      accessCount: record.accessCount,
+      expireAt,
+    };
+  }
+
+  /**
+   * 生成「永久访问地址」（无时限）：accessCount +1，updateTime 刷新
+   * 同样不返回 /static/ 真实路径，而是返回 /api/file/perm-stream/:id 稳定接口，
+   * 该接口按 fileId 查询后流式返回，不暴露物理存储结构。
+   */
+  async accessPermanent(id: string): Promise<{
+    url: string;
+    accessCount: number;
+  }> {
+    const record = await this.recordRepo.findOneBy({ id });
+    if (!record) {
+      throw new NotFoundException('文件不存在');
+    }
+    const now = getTimeInt();
+    record.accessCount += 1;
+    record.updateTime = now;
     await this.recordRepo.save(record);
     return {
-      url: `/static/${record.storagePath}`,
+      url: `/api/file/perm-stream/${record.id}`,
       accessCount: record.accessCount,
+    };
+  }
+
+  /**
+   * 临时令牌流访问：校验 token 是否过期，返回永久文件流所需信息
+   * 过期 → expired=true（由 controller 抛 410 Gone）
+   * 不存在 → 抛 NotFoundException
+   */
+  async getAccessTokenFile(tokenId: string): Promise<{
+    absPath: string;
+    originalName: string;
+    mimeType: string;
+    expired: boolean;
+  }> {
+    const token = await this.tokenRepo.findOneBy({ id: tokenId });
+    if (!token) {
+      throw new NotFoundException('访问令牌不存在或已失效');
+    }
+    const record = await this.recordRepo.findOneBy({ id: token.fileId });
+    if (!record) {
+      throw new NotFoundException('文件不存在');
+    }
+    const expired = token.expireAt <= getTimeInt();
+    const absPath = path.join(this.uploadsRoot, record.storagePath);
+    return {
+      absPath,
+      originalName: record.originalName,
+      mimeType: record.mimeType,
+      expired,
+    };
+  }
+
+  /**
+   * 永久地址流访问：按 fileId 直接返回文件流所需信息（无时限）
+   * 不存在 → 抛 NotFoundException
+   */
+  async getPermanentFileForStream(id: string): Promise<{
+    absPath: string;
+    originalName: string;
+    mimeType: string;
+  }> {
+    const record = await this.recordRepo.findOneBy({ id });
+    if (!record) {
+      throw new NotFoundException('文件不存在');
+    }
+    const absPath = path.join(this.uploadsRoot, record.storagePath);
+    return {
+      absPath,
+      originalName: record.originalName,
+      mimeType: record.mimeType,
     };
   }
 
@@ -328,18 +425,32 @@ export class FileService {
     return { cleaned };
   }
 
+  /**
+   * 清理过期的永久文件访问令牌：仅删记录（令牌无物理文件）
+   * 与临时文件不同，这里绝不能删物理文件——物理文件在 permanent 区。
+   */
+  async cleanupExpiredTokens(): Promise<{ cleaned: number }> {
+    const now = getTimeInt();
+    const res = await this.tokenRepo.delete({
+      expireAt: LessThan(now),
+    });
+    return { cleaned: res.affected || 0 };
+  }
+
   // ============================ 定时清理任务 ============================
 
   /**
-   * 每小时整点扫描清理过期临时文件
+   * 每小时整点扫描清理：过期临时文件 + 过期访问令牌
    * @nestjs/schedule 的 @Cron 装饰器，需 ScheduleModule.forRoot() 已注册
    */
   @Cron('0 * * * *')
   handleCronCleanup() {
-    this.logger.log('[Cron] 开始清理过期临时文件...');
-    this.cleanupExpired()
-      .then((res) =>
-        this.logger.log(`[Cron] 清理完成，共清理 ${res.cleaned} 条`),
+    this.logger.log('[Cron] 开始清理过期临时文件与访问令牌...');
+    Promise.all([this.cleanupExpired(), this.cleanupExpiredTokens()])
+      .then(([files, tokens]) =>
+        this.logger.log(
+          `[Cron] 清理完成：临时文件 ${files.cleaned} 条，访问令牌 ${tokens.cleaned} 条`,
+        ),
       )
       .catch((err) => this.logger.error('[Cron] 清理失败', err));
   }
