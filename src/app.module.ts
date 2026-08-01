@@ -18,6 +18,7 @@ import { QuestionModule } from '@modules/question/question.module';
 import { WebSocketModule } from '@modules/websocket/websocket.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { FileModule } from './modules/file/file.module';
+import { AppMgmtModule } from './modules/app/app.module';
 import { CacheModule } from '@nestjs/cache-manager';
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { CacheModule } from '@nestjs/cache-manager';
     QuestionModule,
     ScheduleModule.forRoot(),
     FileModule,
+    AppMgmtModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
