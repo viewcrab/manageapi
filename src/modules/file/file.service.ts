@@ -77,11 +77,14 @@ export class FileService {
     }
 
     const now = getTimeInt();
+    // multer(busboy) 默认用 latin1 解码 multipart 文件名，浏览器实际发送的是 UTF-8 字节，
+    // 直接用 file.originalname 会导致中文文件名乱码，需将 latin1 串转回 UTF-8 还原
+    const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     // file.path 是 multer 保存后的绝对路径，storagePath 存相对 uploads 的路径
     const relPath = path.relative(this.uploadsRoot, file.path).replace(/\\/g, '/');
 
     const temp = this.tempRepo.create({
-      originalName: file.originalname,
+      originalName,
       storageName: file.filename,
       storagePath: relPath,
       mimeType: file.mimetype,
