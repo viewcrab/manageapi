@@ -54,15 +54,13 @@ export class AppController {
   }
 
   @Get('/query')
-  @UseGuards(AuthGuard('jwt'))
-  @ApiOperation({ summary: '分页查询应用列表' })
+  @ApiOperation({ summary: '分页查询应用列表（公开，供 App 端拉取）' })
   async findAll(@Query() query: QueryAppDto) {
     return this.appService.findAll(query);
   }
 
   @Get('/detail/:id')
-  @UseGuards(AuthGuard('jwt'))
-  @ApiOperation({ summary: '应用详情（含最新版本）' })
+  @ApiOperation({ summary: '应用详情（含最新版本，公开，供 App 端拉取）' })
   async findOne(@Param('id') id: string) {
     return this.appService.findOne(id);
   }

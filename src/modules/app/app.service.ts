@@ -29,11 +29,27 @@ export class AppService {
   // ============================ 应用基础信息 ============================
 
   async create(dto: CreateAppDto) {
-    // 校验 appCode 唯一
-    const exists = await this.appRepo.findOneBy({ appCode: dto.appCode });
+    // 按 appCode 查找（不区分 enabled 状态，包含已软删除的记录）
+    const exists = await this.appRepo.findOne({
+      where: { appCode: dto.appCode },
+    });
+
     if (exists) {
-      throw new BadRequestException('应用编码已存在');
+      // 若已存在且处于启用状态，拒绝重复创建
+      if (exists.enabled === 'Y') {
+        throw new BadRequestException('应用编码已存在');
+      }
+      // 若已存在但被软删除（enabled=N），则恢复为可用并以当前提交的信息更新
+      const now = getTimeInt();
+      Object.assign(exists, {
+        ...dto,
+        enabled: 'Y',
+        updateTime: now,
+      });
+      return this.appRepo.save(exists);
     }
+
+    // 不存在则正常创建
     const now = getTimeInt();
     const app = this.appRepo.create({
       ...dto,
