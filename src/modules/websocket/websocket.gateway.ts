@@ -560,33 +560,53 @@ export class WebSocketGatewayService
 
   // 处理 WebRTC 连接请求
   @SubscribeMessage('webrtc:connect')
-  handleWebRTCConnect(client: Socket, data: { to: string }) {
+  handleWebRTCConnect(
+    client: Socket,
+    data: { to: string; callType?: 'video' | 'audio' },
+  ) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
       this.logger.warn('WebRTC connect request from client without user info');
-      this.sendToClient(client.id, 'webrtc:connect', {
+      const noAuth = {
         type: 'ERROR',
         message: 'User not authenticated',
+      };
+      this.sendToClient(client.id, 'webrtc:connect', noAuth);
+      // 同时走 response，立即失败不挂超时
+      this.sendToClient(client.id, 'webrtc:response', {
+        type: 'RESPONSE',
+        accepted: false,
+        reason: 'User not authenticated',
       });
       return;
     }
 
     const receiverClientId = this.userClients.get(data.to);
     if (receiverClientId) {
-      // 转发连接请求给接收者（from 用 id）
+      // 转发连接请求给接收者（from 用 id，带 callType 区分视频/语音）
       this.sendToClient(receiverClientId, 'webrtc:connect', {
         type: 'REQUEST',
         from: userInfo.id,
         to: data.to,
+        callType: data.callType || 'video',
       });
       this.logger.log(
-        `WebRTC connect request from ${userInfo.id} to ${data.to}`,
+        `WebRTC connect request from ${userInfo.id} to ${data.to} (${data.callType || 'video'})`,
       );
     } else {
+      // 对方不在线：同时发到 webrtc:connect（保持向后兼容）和 webrtc:response
+      // （让发起方的 completer 立即失败，而不是挂 45 秒超时）
       this.sendToClient(client.id, 'webrtc:connect', {
         type: 'ERROR',
         message: 'Receiver not online',
         to: data.to,
+      });
+      this.sendToClient(client.id, 'webrtc:response', {
+        type: 'RESPONSE',
+        from: data.to,
+        to: userInfo.id,
+        accepted: false,
+        reason: 'Receiver not online',
       });
     }
   }
@@ -595,7 +615,7 @@ export class WebSocketGatewayService
   @SubscribeMessage('webrtc:response')
   handleWebRTCResponse(
     client: Socket,
-    data: { to: string; accepted: boolean },
+    data: { to: string; accepted: boolean; reason?: string },
   ) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
@@ -609,12 +629,13 @@ export class WebSocketGatewayService
 
     const receiverClientId = this.userClients.get(data.to);
     if (receiverClientId) {
-      // 转发连接响应给请求者（from 用 id）
+      // 转发连接响应给请求者（from 用 id，带 reason 拒绝原因）
       this.sendToClient(receiverClientId, 'webrtc:response', {
         type: 'RESPONSE',
         from: userInfo.id,
         to: data.to,
         accepted: data.accepted,
+        reason: data.reason,
       });
       this.logger.log(
         `WebRTC connect response from ${userInfo.id} to ${data.to}: ${data.accepted}`,
@@ -625,6 +646,33 @@ export class WebSocketGatewayService
         message: 'Receiver not online',
         to: data.to,
       });
+    }
+  }
+
+  // 处理 WebRTC 挂断通知（任一方挂断时通知对方清理资源）
+  @SubscribeMessage('webrtc:end')
+  handleWebRTCEnd(
+    client: Socket,
+    data: { to: string; duration?: number },
+  ) {
+    const userInfo = this.clientUsers.get(client.id);
+    if (!userInfo) {
+      this.logger.warn('WebRTC end from client without user info');
+      return;
+    }
+
+    const receiverClientId = this.userClients.get(data.to);
+    if (receiverClientId) {
+      // 转发挂断通知给对方（from 用 id，带通话时长用于聊天记录）
+      this.sendToClient(receiverClientId, 'webrtc:end', {
+        type: 'END',
+        from: userInfo.id,
+        to: data.to,
+        duration: data.duration || 0,
+      });
+      this.logger.log(
+        `WebRTC end from ${userInfo.id} to ${data.to} (duration=${data.duration || 0}s)`,
+      );
     }
   }
 }
