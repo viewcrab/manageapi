@@ -28,7 +28,7 @@
       "@common/*": ["src/common/*"],
       "@services/*": ["src/services/*"]
     },
-    "typeRoots": ["src/types"]
+    "typeRoots": ["node_modules/@types", "src/types"]
   },
   "include": [
     "src/**/*.ts",
