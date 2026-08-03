@@ -23,8 +23,8 @@ import {
 
 /** 临时文件有效期（秒）：2 小时 */
 const TEMP_EXPIRE_SECONDS = 2 * 60 * 60;
-/** 50MB 上传大小限制 */
-export const MAX_FILE_SIZE = 50 * 1024 * 1024;
+/** 500MB 上传大小限制 */
+export const MAX_FILE_SIZE = 500 * 1024 * 1024;
 
 /**
  * 生成日期目录名 YYYYMMDD
