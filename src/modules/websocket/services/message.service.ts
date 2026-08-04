@@ -28,31 +28,72 @@ export class MessageService {
       }
     }
     this.logger.log(`Ensured ${CHAT_TABLE_COUNT} chat message tables`);
+
+    // 幂等补齐语音消息列（模板表 + 全部分片表）
+    await this.ensureVoiceColumns();
+  }
+
+  /**
+   * 幂等确保语音消息所需列存在：audio_url / duration
+   * 覆盖模板表 chat_messages 与 64 张分片表 chat_messages_0..N
+   * 不依赖 TypeORM synchronize（生产环境关闭），已有分片表需显式 ALTER
+   */
+  private async ensureVoiceColumns() {
+    const tables = [
+      'chat_messages',
+      ...Array.from({ length: CHAT_TABLE_COUNT }, (_, i) => `chat_messages_${i}`),
+    ];
+    const cols: Array<[string, string]> = [
+      ['audio_url', 'VARCHAR(500) NULL'],
+      ['duration', 'INT NULL'],
+    ];
+    for (const t of tables) {
+      for (const [col, def] of cols) {
+        try {
+          const rows: any[] = await this.dataSource.query(
+            `SELECT COUNT(*) AS c FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+            [t, col],
+          );
+          if (parseInt(rows[0]?.c || '0', 10) === 0) {
+            await this.dataSource.query(
+              `ALTER TABLE \`${t}\` ADD COLUMN \`${col}\` ${def}`,
+            );
+            this.logger.log(`[ensureVoiceColumns] ${t}.${col} added`);
+          }
+        } catch (e: any) {
+          // 列已存在或其他异常：仅告警，不中断启动
+          this.logger.warn(`[ensureVoiceColumns] ${t}.${col} failed: ${e?.message}`);
+        }
+      }
+    }
   }
 
   async saveMessage(message: ChatMessage): Promise<ChatMessage> {
     const tableName = getTableNameByUserIds(message.sender, message.receiver);
-    
+
     // 手动生成 UUID
     const id = uuidv4();
-    
+
     // 如果 message 中已经有 id，使用它；否则生成新的
     const messageId = message.id || id;
 
     await this.dataSource.query(
-      `INSERT INTO \`${tableName}\` (id, sender, sender_name, receiver, receiver_name, content, isRead, message_type, create_time, update_time)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO \`${tableName}\` (id, sender, sender_name, receiver, receiver_name, content, isRead, message_type, create_time, update_time, audio_url, duration)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        messageId, 
-        message.sender, 
-        message.senderName, 
-        message.receiver, 
-        message.receiverName, 
-        message.content, 
-        message.isRead, 
-        message.messageType, 
-        message.createTime, 
-        message.updateTime
+        messageId,
+        message.sender,
+        message.senderName,
+        message.receiver,
+        message.receiverName,
+        message.content,
+        message.isRead,
+        message.messageType,
+        message.createTime,
+        message.updateTime,
+        message.audioUrl ?? null,
+        message.duration ?? null,
       ]
     );
 
@@ -60,7 +101,7 @@ export class MessageService {
       ...message,
       id: messageId,
     };
-}
+  }
 
   async getChatHistory(user1: string, user2: string, limit: number = 30, page: number = 1, beforeTime?: number) {
     console.error('=======================================');
@@ -112,6 +153,9 @@ export class MessageService {
         receiver: msg.receiver,
         content: msg.content,
         isRead: msg.isRead === 1,
+        messageType: msg.message_type,
+        audioUrl: msg.audio_url,
+        duration: msg.duration,
         createTime: msg.create_time,
       }))
     };
@@ -185,6 +229,9 @@ export class MessageService {
       receiver: msg.receiver,
       content: msg.content,
       isRead: msg.isRead === 1,
+      messageType: msg.message_type,
+      audioUrl: msg.audio_url,
+      duration: msg.duration,
       createTime: msg.create_time,
     }));
   }

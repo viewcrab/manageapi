@@ -31,6 +31,14 @@ export class ChatMessage {
   })
   messageType: string;
 
+  // 语音消息：永久流地址 /api/file/perm-stream/{id}（公开可访问）
+  @Column({ name: 'audio_url', type: 'varchar', length: 500, nullable: true })
+  audioUrl: string;
+
+  // 语音消息时长（秒）
+  @Column({ type: 'int', nullable: true })
+  duration: number;
+
   @Column({
     name: 'create_time',
     type: 'int',
