@@ -206,6 +206,15 @@ export class UserController {
   }
 
   @UseGuards(AuthGuard('jwt'))
+  @Post('/logout')
+  @ApiOperation({ summary: '退出登录（清除 app_refresh_token）' })
+  @ApiResponse({ status: 200, description: '退出成功' })
+  async logout(@Req() req: ReqContext) {
+    await this.userService.clearAppRefreshToken(req.user?.id);
+    return { message: '退出成功' };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
   @Get('/permissions')
   @ApiOperation({ summary: '获取当前用户权限' })
   @ApiResponse({ status: 200, description: '返回用户权限列表' })

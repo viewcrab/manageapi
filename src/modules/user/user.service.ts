@@ -254,10 +254,18 @@ export class UserService {
         ...jsonVal,
         appRefreshToken: result.refershToken,
       });
-      this.userRepository.update(user.id, user);  
+      this.userRepository.update(user.id, user);
       return result;
     }
     return null;
+  }
+
+  // 退出登录：清除用户表中的 app_refresh_token，使刷新 token 流程失效
+  async clearAppRefreshToken(userId: string): Promise<void> {
+    if (!userId) return;
+    await this.userRepository.update(userId, {
+      appRefreshToken: null,
+    } as any);
   }
 
   findUserMobile(mobile: string): Promise<User | null> {
