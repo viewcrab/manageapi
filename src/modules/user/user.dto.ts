@@ -163,6 +163,14 @@ export class QueryUserDto {
   system?: string;
 
   @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({
+    description: '通用关键字（OR 匹配 userCode/name/mobile 任一字段）',
+    example: '张',
+  })
+  keyword?: string;
+
+  @IsOptional()
   @IsNumberString()
   @ApiPropertyOptional({ description: '页码', example: '1' })
   page?: number;

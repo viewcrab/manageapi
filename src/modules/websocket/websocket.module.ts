@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChatMessage } from './entities/message.entity';
 import { WebSocketGatewayService } from './websocket.gateway';
 import { MessageService } from './services/message.service';
+import { ChatController } from './chat.controller';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
@@ -13,6 +14,7 @@ import { JwtModule } from '@nestjs/jwt';
       signOptions: { expiresIn: '1d' },
     }),
   ],
+  controllers: [ChatController],
   providers: [WebSocketGatewayService, MessageService],
   exports: [WebSocketGatewayService, MessageService],
 })

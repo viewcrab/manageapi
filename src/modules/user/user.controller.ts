@@ -85,6 +85,12 @@ export class UserController {
   @ApiQuery({ name: 'name', required: false, type: String })
   @ApiQuery({ name: 'mobile', required: false, type: String })
   @ApiQuery({ name: 'system', required: false, type: String })
+  @ApiQuery({
+    name: 'keyword',
+    required: false,
+    type: String,
+    description: '通用关键字（OR 匹配 userCode/name/mobile）',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10 })
   @ApiResponse({
