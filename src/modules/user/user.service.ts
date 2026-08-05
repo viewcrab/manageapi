@@ -115,12 +115,17 @@ export class UserService {
 
   // 获取用户列表（支持分页和搜索）
   async findAll(query: QueryUserDto) {
-    const { userCode, name, mobile, system, keyword, page = 1, pageSize = 10 } = query;
+    const { userCode, name, mobile, system, keyword, excludeUserId, page = 1, pageSize = 10 } = query;
 
     const qb = this.userRepository
       .createQueryBuilder('user')
       .addSelect('user.pwd') // 显式选择密码字段
       .where('user.enabled = :enabled', { enabled: 'Y' });
+
+    // 排除指定用户（传值则排除，不传则不排除）
+    if (excludeUserId) {
+      qb.andWhere('user.id != :excludeUserId', { excludeUserId });
+    }
 
     // 通用关键字：OR 匹配 userCode/name/mobile 任一字段
     // 与下方三个独立字段互不干扰；admin 后台精确筛选（不传 keyword）行为不变

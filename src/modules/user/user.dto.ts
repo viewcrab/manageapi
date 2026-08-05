@@ -171,6 +171,14 @@ export class QueryUserDto {
   keyword?: string;
 
   @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({
+    description: '需要排除的用户 id（传值则结果排除该用户，不传则不排除）',
+    example: 'nanoid_16_chars',
+  })
+  excludeUserId?: string;
+
+  @IsOptional()
   @IsNumberString()
   @ApiPropertyOptional({ description: '页码', example: '1' })
   page?: number;

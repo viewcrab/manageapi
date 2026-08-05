@@ -85,6 +85,12 @@ export interface UserInfo {
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   },
+  // 心跳配置：客户端被杀（SIGKILL）时 Dart 代码来不及发离线通知，
+  // 只能靠服务端心跳超时检测。默认 25s+20s=45s 太久，缩短到 5s+3s=8s。
+  // pingInterval: 每 5 秒服务端发一次 ping
+  // pingTimeout:  3 秒没收到 pong 就认为连接断开 → 触发 disconnect → 移除在线状态并广播
+  pingInterval: 5000,
+  pingTimeout: 3000,
   // 如果使用独立的 WebSocket 端口，取消注释
   // port: 3001, // WebSocket 独立端口
 })
