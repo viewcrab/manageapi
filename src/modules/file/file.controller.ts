@@ -164,11 +164,14 @@ export class FileController {
     if (!fs.existsSync(info.absPath)) {
       throw new GoneException('文件不存在');
     }
+    const stat = fs.statSync(info.absPath);
     res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${encodeURIComponent(info.originalName)}"`,
     );
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Length', String(stat.size));
     return res.sendFile(info.absPath);
   }
 

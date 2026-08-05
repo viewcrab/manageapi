@@ -335,8 +335,50 @@ export class FileService {
     return {
       absPath,
       originalName: record.originalName,
-      mimeType: record.mimeType,
+      mimeType: this._resolveMimeType(record.originalName, record.storageName, record.mimeType),
     };
+  }
+
+  /**
+   * 解析响应的 MIME-Type。multer(busboy) 对 m4a/aac/webm 有时会误判成
+   * application/octet-stream，这里按扩展名兜底，保证 Android ExoPlayer 等
+   * 依赖 Content-Type 识别容器格式的播放器能正常解码。
+   */
+  private _resolveMimeType(
+    originalName: string,
+    storageName: string,
+    rawMimeType?: string | null,
+  ): string {
+    if (rawMimeType && rawMimeType !== 'application/octet-stream' && rawMimeType.length > 0) {
+      return rawMimeType;
+    }
+    const ext = path
+      .extname(storageName || originalName || '')
+      .toLowerCase()
+      .replace(/^\./, '');
+    switch (ext) {
+      case 'm4a':
+        return 'audio/mp4';
+      case 'aac':
+        return 'audio/aac';
+      case 'mp3':
+        return 'audio/mpeg';
+      case 'wav':
+        return 'audio/wav';
+      case 'webm':
+        return 'audio/webm';
+      case 'ogg':
+      case 'oga':
+        return 'audio/ogg';
+      case 'opus':
+        return 'audio/opus';
+      case 'mp4':
+        return 'video/mp4';
+      default:
+        return rawMimeType && rawMimeType.length > 0
+          ? rawMimeType
+          : 'application/octet-stream';
+    }
   }
 
   // ============================ 列表查询 ============================
