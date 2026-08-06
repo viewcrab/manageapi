@@ -36,10 +36,10 @@ export class Billing {
   platform?: string; // 平台：京东、超市等
 
   @Column({ length: 50 })
-  billingType?: string; // 分类：教育、医疗等
+  billingType?: string; // 账单分类：教育、医疗等（对应 quick_code BILLING_TYPE）
 
   @Column({ length: 50 })
-  type: string; // 分类：教育、医疗等
+  type: string; // 收支类型：OUTPUT=支出（花出去的钱），INPUT=收入（收到的钱）
 
   @Column({ nullable: true, length: 255 })
   address?: string; // 花费地址

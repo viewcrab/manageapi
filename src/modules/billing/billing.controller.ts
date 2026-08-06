@@ -35,7 +35,7 @@ export class BillingController {
   @ApiResponse({ status: 400, description: '请求参数错误' })
   @UsePipes(new ValidationPipe({ transform: true }))
   create(@Body() dto: CreateBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     return this.billingService.create(dto, userId);
   }
 
@@ -45,14 +45,14 @@ export class BillingController {
   @ApiResponse({ status: 400, description: '请求参数错误' })
   @UsePipes(new ValidationPipe({ transform: true }))
   createInput(@Body() dto: CreateInputDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     return this.billingService.create(dto, userId);
   }
 
   @Put('/update')
   @UsePipes(new ValidationPipe({ transform: true }))
   update(@Body() dto: UpdateBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     dto.platform = dto.platform || '';
     dto.billingType = dto.billingType || '';
     return this.billingService.update(dto, userId);
@@ -60,7 +60,7 @@ export class BillingController {
 
   @Delete(':id')
   remove(@Param('id') id: string, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     return this.billingService.softRemove(id, userId);
   }
 
@@ -103,7 +103,7 @@ export class BillingController {
     },
   })
   findUser(@Body() dto: QueryBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     dto.userId = userId;
     return this.billingService.findAll(dto);
   }
@@ -133,7 +133,7 @@ export class BillingController {
     @Query() query: BillingSummaryDto,
     @Req() req: AnyObject,
   ): Promise<PlatformSummary[]> {
-    const userId = (req.user as AnyObject).userId as string;
+    const userId = (req.user as AnyObject).id as string;
     if (!query.userId) {
       query.userId = userId;
     }

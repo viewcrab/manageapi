@@ -43,7 +43,7 @@ import { CacheModule } from '@nestjs/cache-manager';
           password: config.get('DB_PASSWORD'),
           database: config.get('DB_DATABASE'),
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
-          synchronize: process.env.NODE_ENV !== 'production', // 仅开发环境自动建表
+          synchronize: false, // 90 张表已存在且结构稳定，关闭自动建表避免 InnoDB 行大小超限 ER_TOO_BIG_ROWSIZE
           logging: process.env.NODE_ENV === 'development',
         };
       },

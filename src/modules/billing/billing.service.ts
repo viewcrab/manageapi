@@ -30,8 +30,14 @@ export class BillingService {
   ) { }
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
+    if (!userId) {
+      throw new BadRequestException('用户信息缺失，请重新登录');
+    }
+    // type 统一转大写：未传默认 OUTPUT（支出）
+    const inOutType = (dto.type || 'OUTPUT').toUpperCase() as 'OUTPUT' | 'INPUT';
     const billing = this.billingRepository.create({
       ...dto,
+      type: inOutType,
       userId,
       enabled: 'Y',
     });
@@ -197,6 +203,8 @@ export class BillingService {
     query: BillingSummaryDto,
   ): Promise<PlatformSummary[]> {
     const { userId, startTime, endTime, type } = query;
+    // type 是分组维度（'billingType' 或 'platform'），收支类型统一默认查支出 'OUTPUT'
+    const inOutType = 'OUTPUT';
 
     let qb = this.billingRepository
       .createQueryBuilder('billing')
@@ -204,7 +212,7 @@ export class BillingService {
       .addSelect('SUM(billing.value)', 'totalValue')
       .where('billing.userId = :userId', { userId })
       .andWhere('billing.enabled = :enabled', { enabled: 'Y' })
-      .andWhere('billing.type = :type', { type: 'output' });
+      .andWhere('billing.type = :inOutType', { inOutType });
 
     // 时间过滤
     if (startTime) {
@@ -223,8 +231,9 @@ export class BillingService {
     const rawResults = await qb.getRawMany();
 
     // 转换 totalValue 为 number（TypeORM 返回字符串）
+    // type 是分组维度变量（'billingType' 或 'platform'），用 row[type] 动态取对应列
     return rawResults.map((row) => ({
-      name: row.type || row.platform,
+      name: row[type] as string,
       totalValue: parseFloat(row.totalValue) || 0,
     }));
   }

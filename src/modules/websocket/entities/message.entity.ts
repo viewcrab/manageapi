@@ -6,16 +6,16 @@ export class ChatMessage {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', length: 32 }) // user id (nanoid 16, uuid 32) 足够
   sender: string;
 
-  @Column({ type: 'varchar', name: 'sender_name', length: 255 })
+  @Column({ type: 'varchar', name: 'sender_name', length: 100 }) // 昵称一般不超 100 字
   senderName: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', length: 32 })
   receiver: string;
 
-  @Column({ type: 'varchar', name: 'receiver_name', length: 255 })
+  @Column({ type: 'varchar', name: 'receiver_name', length: 100 })
   receiverName: string;
 
   @Column({ type: 'text' })
@@ -26,13 +26,15 @@ export class ChatMessage {
 
   @Column({
     type: 'varchar',
+    length: 20,
     default: 'NORMAL',
     name: 'message_type',
-  })
+  }) // NORMAL/AUDIO/IMAGE 等枚举，20 字符足够
   messageType: string;
 
   // 语音消息：永久流地址 /api/file/perm-stream/{id}（公开可访问）
-  @Column({ name: 'audio_url', type: 'varchar', length: 500, nullable: true })
+  // 改 TEXT off-page，避免 varchar(500) 占行内 2000B 导致 chat_messages* 65 张表接近行大小阈值
+  @Column({ name: 'audio_url', type: 'text', nullable: true })
   audioUrl: string;
 
   // 语音消息时长（秒）

@@ -10,24 +10,24 @@ export class User {
   id: string = nanoid(16);
 
   @Column({ name: 'user_code', type: 'char', length: 50, unique: true })
-  userCode: string; // TypeScript 属性名（驼峰），映射到数据库字段 user_id
+  userCode: string;
 
   @Column({ type: 'char', length: 16 })
   mobile: string;
 
-  @Column({ name: 'pwd', select: false }) // 查询时不返回密码
+  @Column({ name: 'pwd', type: 'text', select: false }) // bcrypt hash ≈ 60 chars，改 TEXT 避免行内占用；select:false 仍生效
   pwd: string;
 
-  @Column({ name: 'enabled', select: true }) // 是否可用
+  @Column({ name: 'enabled', type: 'char', length: 1, default: 'Y' }) // 只存 'Y'/'N'，无需 varchar(255)
   enabled: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true }) // 头像 URL 可能较长，改 TEXT off-page
   avatar: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true }) // 真实姓名一般不超 100 字
   name: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true }) // 昵称一般不超 100 字
   nickname: string;
 
   @Column({
@@ -57,7 +57,7 @@ export class User {
   @OneToMany(() => Billing, (billing) => billing.user)
   billings: Billing[];
 
-  // mht 刷新token
-  @Column({ name: 'app_refresh_token', type: 'varchar', length: 1024, unique: false, nullable: true })
+  // mht 刷新token（通常 > 512 字节，改 TEXT off-page，避免行大小超限 ER_TOO_BIG_ROWSIZE）
+  @Column({ name: 'app_refresh_token', type: 'text', nullable: true })
   appRefreshToken: string;
 }
