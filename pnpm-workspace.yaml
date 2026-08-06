@@ -1,11 +1,4 @@
 allowBuilds:
-<<<<<<< HEAD
-  '@nestjs/core': false
-  '@scarf/scarf': false
-  bcrypt: false
-  unrs-resolver: true
-=======
   '@scarf/scarf': set this to true or false
   bcrypt: set this to true or false
   unrs-resolver: set this to true or false
->>>>>>> 5e65bafe19ed66e0051b771346cd6a949eb7a268
