@@ -49,9 +49,11 @@ export class BillingService {
     if (billing.enabled !== 'Y') {
       throw new BadRequestException('无法修改已删除的账单');
     }
+    // billingTime 是「账单发生时间」，由 dto 决定，未传则保留原值
+    // 不再覆盖为当前时间；只刷新 updateTime（更新时间戳）
     Object.assign(billing, {
       ...dto,
-      billingTime: getTimeInt(),
+      updateTime: getTimeInt(),
     });
     return this.billingRepository.save(billing);
   }
