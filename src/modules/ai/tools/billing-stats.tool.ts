@@ -5,7 +5,7 @@
  * 所有账单统计相关的逻辑集中在此处，不再散落在 ai.service.ts 里。
  * 加新工具只需模仿此文件，实现 AiTool 接口即可。
  */
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as fs from 'fs';
@@ -54,9 +54,124 @@ const BILLING_STATS_SCHEMA = z.object({
     .describe(
       "按收支类型筛选：'INPUT'=只统计收入，'OUTPUT'=只统计支出。不传则同时统计收入和支出。",
     ),
+  dateRange: z
+    .enum(['today', 'thisWeek', 'thisMonth', 'thisYear'])
+    .optional()
+    .describe(
+      "相对时间范围（优先于 year/month）：'today'=今天/今日，'thisWeek'=本周/这周(周一到周日)，'thisMonth'=本月/这个月，'thisYear'=今年/本年。传此参数时工具自动计算时间范围，不需再传 year/month。",
+    ),
+  color: z
+    .string()
+    .optional()
+    .describe(
+      '整体图表颜色，支持中文（"红色""蓝色"）、英文（"red""blue"）、十六进制（"#ff0000"）。用户指定单一颜色时用此参数。',
+    ),
+  colors: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      '每个分类/平台的颜色映射，key=分类名(label)，value=颜色。用户指定每个分类不同颜色时用此参数，如 {"医疗":"红色","教育":"蓝色"}。',
+    ),
+  colorRules: z
+    .array(
+      z.object({
+        gt: z
+          .number()
+          .optional()
+          .describe('大于此值时应用该颜色'),
+        lte: z
+          .number()
+          .optional()
+          .describe('小于等于此值时应用该颜色（可选，不传则只检查 gt）'),
+        color: z
+          .string()
+          .describe('满足条件时应用的颜色，如"红色"、"blue"、"#ff0000"'),
+      }),
+    )
+    .optional()
+    .describe(
+      '按数值大小着色规则（仅柱状图/折线图）。如"超过100红色，超过50黄色" → [{gt:100,color:"红色"},{gt:50,color:"黄色"}]。工具自动按 gt 从大到小排序匹配，不匹配任何规则的柱子用默认蓝色。',
+    ),
 });
 
 export type BillingStatsArgs = z.infer<typeof BILLING_STATS_SCHEMA>;
+
+/** 颜色名称→十六进制映射（支持中文/英文，echarts 默认色板风格） */
+const COLOR_NAME_MAP: Record<string, string> = {
+  '红': '#ee6666', '红色': '#ee6666', 'red': '#ee6666',
+  '蓝': '#5470c6', '蓝色': '#5470c6', 'blue': '#5470c6',
+  '绿': '#91cc75', '绿色': '#91cc75', 'green': '#91cc75',
+  '黄': '#fac858', '黄色': '#fac858', 'yellow': '#fac858',
+  '紫': '#9a60b4', '紫色': '#9a60b4', 'purple': '#9a60b4',
+  '橙': '#fc8452', '橙色': '#fc8452', 'orange': '#fc8452',
+  '青': '#3ba272', '青色': '#3ba272', 'cyan': '#3ba272',
+  '粉': '#ee8888', '粉色': '#ee8888', 'pink': '#ee8888',
+  '灰': '#aaaaaa', '灰色': '#aaaaaa', 'gray': '#aaaaaa', 'grey': '#aaaaaa',
+  '黑': '#333333', '黑色': '#333333', 'black': '#333333',
+};
+
+/** echarts 5.x 默认饼图调色板（16 色，保证不重复） */
+const ECHARTS_DEFAULT_PALETTE = [
+  '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de',
+  '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc', '#5b8ff9',
+  '#5ad8a6', '#5d7092', '#f6bd16', '#e86452', '#6dc8ec',
+  '#945fb9',
+];
+
+/** 将颜色名解析为十六进制值，不在映射表里的原样返回（支持 #ff0000 格式） */
+function resolveColor(name: string): string {
+  const trimmed = name.trim();
+  return COLOR_NAME_MAP[trimmed.toLowerCase()] || COLOR_NAME_MAP[trimmed] || trimmed;
+}
+
+/**
+ * 为饼图每项分配唯一颜色（不重复）
+ * @param items 数据项
+ * @param colorMap 用户指定的分类→颜色映射（可选，key=label/key）
+ * @returns 颜色数组，与 items 索引一一对应
+ */
+function assignPieColors(
+  items: StatItem[],
+  colorMap?: Record<string, string>,
+): string[] {
+  const used = new Set<string>();
+  const result: string[] = [];
+  // 1. 先应用用户指定的颜色（解析为十六进制），记录已使用
+  const userAssigned: (string | undefined)[] = items.map((i) => {
+    if (!colorMap) return undefined;
+    const c = colorMap[i.label] || colorMap[i.key];
+    if (!c) return undefined;
+    const resolved = resolveColor(c);
+    used.add(resolved.toLowerCase());
+    return resolved;
+  });
+  // 2. 剩余未分配颜色的项，从 ECHARTS_DEFAULT_PALETTE 中取未使用的
+  let paletteIdx = 0;
+  for (let idx = 0; idx < items.length; idx++) {
+    if (userAssigned[idx]) {
+      result.push(userAssigned[idx]!);
+      continue;
+    }
+    // 从调色板找一个未使用的颜色
+    let picked: string | undefined;
+    while (paletteIdx < ECHARTS_DEFAULT_PALETTE.length) {
+      const candidate = ECHARTS_DEFAULT_PALETTE[paletteIdx++];
+      if (!used.has(candidate.toLowerCase())) {
+        picked = candidate;
+        break;
+      }
+    }
+    if (!picked) {
+      // 调色板用完了：按 HSL 色相步进生成
+      const hue = (paletteIdx * 137) % 360;
+      picked = `hsl(${hue}, 65%, 58%)`;
+      paletteIdx++;
+    }
+    used.add(picked.toLowerCase());
+    result.push(picked);
+  }
+  return result;
+}
 
 @Injectable()
 export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, BillingStatsArgs> {
@@ -81,6 +196,19 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     '每日支出', '每日收入', '每日账单', '每天的账单', '每日金额', '每天金额',
   ];
 
+  /**
+   * 维度 → SQL 分组表达式白名单
+   * 彻底杜绝 SQL 注入：dimension 不再通过字符串拼接进 SQL，而是从固定白名单取值。
+   * （dimension 已被 zod enum 校验为 5 个固定值之一，此处 map 取值必定命中）
+   */
+  private static readonly DIMENSION_GROUP_EXPR: Record<Dimension, string> = {
+    platform: 'billing.platform',
+    billingType: 'billing.billingType',
+    month: `FROM_UNIXTIME(billing.billingTime, '%Y-%m')`,
+    day: `FROM_UNIXTIME(billing.billingTime, '%d')`,
+    type: 'billing.type',
+  };
+
   /** 维度 → quick_code groupCode 映射（month/day/type 维度无需 quick_code，直接用固定 label） */
   private static readonly DIMENSION_TO_GROUP: Record<Exclude<Dimension, 'month' | 'day' | 'type'>, string> = {
     platform: 'PLATFORM',
@@ -92,6 +220,11 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     INPUT: '收入',
     OUTPUT: '支出',
   };
+
+  /** 单次统计返回的最大分组数（防止超大结果集撑爆 AI 上下文） */
+  private static readonly MAX_GROUPS = 200;
+  /** 单次查询超时时间（毫秒），防止慢 SQL 阻塞 AI 响应 */
+  private static readonly QUERY_TIMEOUT_MS = 5000;
 
   /** billing-stats.md 原始内容缓存（不缓存替换后内容，确保日期随调用刷新） */
   private promptRawCache: string | null = null;
@@ -148,36 +281,42 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
       {
         name: this.toolName,
         description:
-          '查询账单金额统计。按指定维度（platform=平台，billingType=账单分类，month=按月份，day=按指定月内每天1-31号，type=按收支）对所有有效账单的 value 金额求和（SUM），返回各分组的金额、占比及 echarts 图表配置。支持按年份/月份筛选时间范围，支持按收支类型（INPUT=收入，OUTPUT=支出）筛选。当用户询问"按平台/分类/月份/收支统计花了多少钱""今年3月账单""今年总收入多少""支出多少画饼图""收入支出对比""本月每天支出""本月按天统计""每日明细""8月每天账单"等问题时调用此工具。默认生成柱状图，若用户指定图表类型则按指定生成。按日维度(day)必须指定 year+month；若未传则默认当前真实年/月；该月无数据时工具直接返回一句纯文本"X年X月没有找到数据"。',
+          '查询账单金额统计。按指定维度（platform=平台，billingType=账单分类，month=按月份，day=按指定月内每天1-31号，type=按收支）对所有有效账单的 value 金额求和（SUM），返回各分组的金额、占比及 echarts 图表配置。支持按年份/月份筛选时间范围，支持按收支类型（INPUT=收入，OUTPUT=支出）筛选。支持相对时间范围 dateRange（today=今天，thisWeek=本周，thisMonth=本月，thisYear=本年），优先于 year/month。支持自定义图表颜色：color 参数设整体颜色，colors 参数设每个分类的颜色映射，colorRules 参数按数值大小着色（如超过100红色）。当用户询问"按平台/分类/月份/收支统计花了多少钱""今天花了多少""本周账单""本月支出""今年总收入""支出多少画饼图""收入支出对比""本月每天支出""每日明细""8月每天账单""超过100的用红色显示"等问题时调用此工具。默认生成柱状图，若用户指定图表类型则按指定生成。按日维度(day)必须指定 year+month；若未传则默认当前真实年/月。当指定了时间范围但该范围内无数据时，工具直接返回一句纯文本"今天/本周/本月/本年/X年X月没有找到数据"，不会查其他时间的数据。',
         schema: BILLING_STATS_SCHEMA,
-      },
+      },     
     );
   }
 
   // ================ AiTool 接口实现：execute ================
   async execute(args: BillingStatsArgs, userId?: string): Promise<string> {
+    // P0: 强制 userId 非空 —— AI 统计必须限定到当前登录用户，绝不允许跨用户查询（数据泄露）
+    if (!userId) {
+      throw new UnauthorizedException('用户未登录，无法执行账单统计');
+    }
     const now = new Date();
     const realYear = now.getFullYear();
     const realMonth = now.getMonth() + 1;
 
     // ---------- 按日维度(day) 预处理：缺 year/month 自动补成当前真实年月 ----------
     // 用户说"这个月/本月每天支出"，AI 可能漏传年月 —— 直接补上，避免查不到或查错月份
-    let { dimension, chartType = 'bar', year, month, type } = args;
+    let { dimension, chartType = 'bar', year, month, type, dateRange } = args;
     if (dimension === 'day') {
       year = year ?? realYear;
       month = month ?? realMonth;
     }
 
+    // P2: 审计日志 - 入口（userId 脱敏）
+    this.logger.log(
+      `[execute] start uid=${BillingStatsTool.maskUserId(userId)} ` +
+        `dim=${dimension} year=${year ?? '-'} month=${month ?? '-'} type=${type ?? '-'}`,
+    );
+
     const isMonthDim = dimension === 'month';
     const isDayDim = dimension === 'day';
     const isTypeDim = dimension === 'type';
 
-    // month 维度按 YYYY-MM 分组；day 维度按日号(%d)分组；其他维度按实体列名分组
-    const groupExpr = isMonthDim
-      ? `FROM_UNIXTIME(billing.billingTime, '%Y-%m')`
-      : isDayDim
-        ? `FROM_UNIXTIME(billing.billingTime, '%d')`
-        : `billing.${dimension}`;
+    // 分组表达式从白名单取值，杜绝 SQL 注入（dimension 已被 zod enum 校验为 5 个固定值之一）
+    const groupExpr = BillingStatsTool.DIMENSION_GROUP_EXPR[dimension];
 
     const qb = this.billingRepository
       .createQueryBuilder('billing')
@@ -192,7 +331,18 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     if (type) {
       qb.andWhere('billing.type = :type', { type });
     }
-    if (year) {
+    // ---- 时间范围过滤：dateRange 优先于 year/month ----
+    // dateRange（今天/本周/本月/本年）由工具自动计算起止时间戳，AI 只需传枚举值
+    // 未传 dateRange 时回退到 year/month 精确筛选
+    let timeDesc = ''; // 用于"无数据"提示
+    if (dateRange) {
+      const range = BillingStatsTool.calcDateRange(dateRange, now);
+      qb.andWhere(
+        'billing.billingTime >= :startSec AND billing.billingTime < :endSec',
+        { startSec: range.startSec, endSec: range.endSec },
+      );
+      timeDesc = range.desc;
+    } else if (year) {
       // day 维度必须强制精确到该月（不能按全年！）
       const startMonthIdx = (month ?? 1) - 1;
       const endMonthIdx = month ?? 12;
@@ -204,10 +354,10 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
         'billing.billingTime >= :startSec AND billing.billingTime < :endSec',
         { startSec, endSec },
       );
+      timeDesc = year && month ? `${year}年${month}月` : year ? `${year}年` : `${month}月`;
     }
-    if (userId) {
-      qb.andWhere('billing.userId = :userId', { userId });
-    }
+    // userId 已在入口校验非空，必须始终限定到当前用户（绝不允许跨用户查询）
+    qb.andWhere('billing.userId = :userId', { userId });
 
     qb.groupBy(groupExpr);
     // ORDER BY 'key' 会触发 MariaDB ER_PARSE_ERROR（key 是保留字）。
@@ -217,40 +367,25 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     } else {
       qb.orderBy('sumValue', 'DESC');
     }
+    // P1: 限制返回分组数，防止超大结果集撑爆 AI 上下文
+    qb.take(BillingStatsTool.MAX_GROUPS);
 
-    const rows = await qb.getRawMany<{ key: string; sumValue: string }>();
+    // P1: 查询超时保护，防止慢 SQL 阻塞 AI 响应
+    const rows = await this.withTimeout(
+      qb.getRawMany<{ key: string; sumValue: string }>(),
+      BillingStatsTool.QUERY_TIMEOUT_MS,
+      'billingStats',
+    );
 
-    // ==================== 按日维度(day)：该月无数据直接返回纯文本，AI 原样回复 ====================
-    // 用户需求："如果找不到这个月，就直接回这个月没有找到数据，这个月要判断成现在这一个月份"
-    if (isDayDim && rows.length === 0) {
-      return `${year}年${month}月没有找到数据`;
-    }
-
-    // ---------------- warning 回退保护（按日维度单独处理，不再走 warning） ----------------
-    // 当传了 year/month 但无数据时，探测是否存在其他年份数据并提示 AI 重试。
-    let warning: string | null = null;
-    if (!isDayDim && (year || month) && rows.length === 0) {
-      const probeQb = this.billingRepository
-        .createQueryBuilder('billing')
-        .select('COUNT(*)', 'c')
-        .addSelect('MIN(billing.billingTime)', 'minT')
-        .addSelect('MAX(billing.billingTime)', 'maxT')
-        .where('billing.enabled = :enabled', { enabled: 'Y' });
-      if (!isMonthDim && !isTypeDim) {
-        probeQb.andWhere(`${groupExpr} IS NOT NULL AND ${groupExpr} != ''`);
-      }
-      if (type) probeQb.andWhere('billing.type = :type', { type });
-      if (userId) probeQb.andWhere('billing.userId = :userId', { userId });
-      const probe = await probeQb.getRawOne<{ c: string; minT: number | null; maxT: number | null }>();
-      const hasAny = Number(probe?.c ?? 0) > 0;
-      if (hasAny && probe?.minT && probe?.maxT) {
-        const minYear = new Date(probe.minT * 1000).getFullYear();
-        const maxYear = new Date(probe.maxT * 1000).getFullYear();
-        warning =
-          `你传入的 year=${year ?? '未传'}${month ? `,month=${month}` : ''} 无账单数据，` +
-          `但数据库实际存在账单（年份范围 ${minYear}-${maxYear}，当前真实今年=${realYear}）。` +
-          `建议：去掉 year/month 筛选项看全量数据，或改为 year=${realYear}（今年）重试，或改用 ${minYear}~${maxYear} 中存在的年份。`;
-      }
+    // ==================== 指定时间范围无数据：直接返回纯文本，不查其他时间 ====================
+    // 用户需求：指定了时间范围（dateRange 或 year/month）就只查该范围，
+    // 查不到直接返回"没有找到数据"，不查其他时间的数据
+    if (rows.length === 0 && (dateRange || year || month)) {
+      // P2: 审计日志 - 提前返回路径也要记录
+      this.logger.log(
+        `[execute] empty uid=${BillingStatsTool.maskUserId(userId)} dim=${dimension} ${timeDesc}无数据`,
+      );
+      return `${timeDesc}没有找到数据`;
     }
 
     // ---------------- label 映射 ----------------
@@ -283,7 +418,13 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     });
     const total = items.reduce((s, i) => s + i.value, 0);
     const chartOption = items.length > 0
-      ? this.buildChartOption(dimension, items, total, chartType, { year: year ?? null, month: month ?? null })
+      ? this.buildChartOption(dimension, items, total, chartType, {
+          year: year ?? null,
+          month: month ?? null,
+          color: args.color,
+          colors: args.colors,
+          colorRules: args.colorRules,
+        })
       : null;
 
     const dimensionLabelMap: Record<Dimension, string> = {
@@ -294,18 +435,121 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
       type: '收支类型',
     };
 
+    // allowedLabels: 提取所有分组的 label 去重清单（诊断用）
+    const allowedLabels = Array.from(new Set(items.map((i) => i.label)));
+
+    // replyText: 工具直接生成的完整回复文本（含文字分析 + <<<chart>>> 标记）
+    // AI 只需原样转发 replyText，杜绝 AI 篡改 label / 简写 chartOption 的幻觉
+    let replyText: string;
+    if (items.length === 0) {
+      replyText = '暂无账单数据';
+    } else {
+      const chartTypeName = chartType === 'pie' ? '饼图' : chartType === 'line' ? '折线图' : '柱状图';
+      const dimLabel = dimensionLabelMap[dimension];
+      const lines = items.map((i) => `${i.label}：${i.value.toFixed(2)} 元`);
+      const chartJson = chartOption ? JSON.stringify(chartOption) : '';
+      replyText =
+        `你的账单按${dimLabel}统计如下：\n\n` +
+        `${lines.join('\n')}\n` +
+        `以下是${dimLabel}统计${chartTypeName}：\n` +
+        (chartJson ? `<<<chart>>>${chartJson}<<<end>>>` : '');
+    }
+
+    // P2: 审计日志 - 出口（userId 脱敏 + 结果摘要 + label 清单，便于排查 AI 篡改幻觉）
+    this.logger.log(
+      `[execute] done uid=${BillingStatsTool.maskUserId(userId)} ` +
+        `dim=${dimension} groups=${items.length} total=${total.toFixed(2)} ` +
+        `labels=[${items.map((i) => `${i.label}:¥${i.value.toFixed(2)}`).join(', ')}]`,
+    );
+
     return JSON.stringify({
+      replyText,
       dimension,
       dimensionLabel: dimensionLabelMap[dimension],
       type: type || null,
       typeLabel: type ? BillingStatsTool.TYPE_LABEL_MAP[type] : null,
       year: year || null,
       month: month || null,
+      allowedLabels,
       items,
       total: Number(total.toFixed(2)),
       chartOption,
-      warning,
     });
+  }
+
+  // ================ 辅助方法：相对时间范围计算 ================
+  /**
+   * 计算相对时间范围的起止秒级时间戳
+   * - today: 今天 00:00:00 ~ 明天 00:00:00
+   * - thisWeek: 本周一 00:00:00 ~ 下周一 00:00:00（中国习惯周一为一周开始）
+   * - thisMonth: 本月1日 00:00:00 ~ 下月1日 00:00:00
+   * - thisYear: 本年1月1日 00:00:00 ~ 明年1月1日 00:00:00
+   */
+  private static calcDateRange(
+    range: 'today' | 'thisWeek' | 'thisMonth' | 'thisYear',
+    now: Date,
+  ): { startSec: number; endSec: number; desc: string } {
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    const dayOfWeek = now.getDay(); // 0=周日, 1=周一, ..., 6=周六
+    switch (range) {
+      case 'today': {
+        return {
+          startSec: Math.floor(new Date(y, m, d).getTime() / 1000),
+          endSec: Math.floor(new Date(y, m, d + 1).getTime() / 1000),
+          desc: '今天',
+        };
+      }
+      case 'thisWeek': {
+        // 周一为一周开始：dayOfWeek=0(周日)时偏移-6，其余为 1-dayOfWeek
+        const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        return {
+          startSec: Math.floor(new Date(y, m, d + mondayOffset).getTime() / 1000),
+          endSec: Math.floor(new Date(y, m, d + mondayOffset + 7).getTime() / 1000),
+          desc: '本周',
+        };
+      }
+      case 'thisMonth': {
+        return {
+          startSec: Math.floor(new Date(y, m, 1).getTime() / 1000),
+          endSec: Math.floor(new Date(y, m + 1, 1).getTime() / 1000),
+          desc: '本月',
+        };
+      }
+      case 'thisYear': {
+        return {
+          startSec: Math.floor(new Date(y, 0, 1).getTime() / 1000),
+          endSec: Math.floor(new Date(y + 1, 0, 1).getTime() / 1000),
+          desc: '本年',
+        };
+      }
+      default:
+        return { startSec: 0, endSec: 0, desc: '' };
+    }
+  }
+
+  // ================ 辅助方法：查询超时包装 ================
+  /** P1: 查询超时包装 —— 防止慢 SQL 阻塞 AI 响应，超时抛 Error 由上层捕获 */
+  private async withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        p,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} 查询超时(${ms}ms)`)), ms);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // ================ 辅助方法：userId 脱敏 ================
+  /** P2: userId 脱敏（日志用）—— 只保留前4后4，中间用 **** 代替 */
+  private static maskUserId(userId: string): string {
+    if (userId.length <= 8) return userId.slice(0, 2) + '****';
+    return userId.slice(0, 4) + '****' + userId.slice(-4);
   }
 
   // ================ echarts option 构造 ================
@@ -314,7 +558,13 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     items: StatItem[],
     total: number,
     chartType: ChartType,
-    opts?: { year: number | null; month: number | null },
+    opts?: {
+      year: number | null;
+      month: number | null;
+      color?: string;
+      colors?: Record<string, string>;
+      colorRules?: Array<{ gt?: number; lte?: number; color: string }>;
+    },
   ) {
     const labels = items.map((i) => i.label);
     const values = items.map((i) => Number(i.value.toFixed(2)));
@@ -339,7 +589,24 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
     const effectiveChartType: ChartType =
       dimension === 'day' && chartType === 'pie' ? 'bar' : chartType;
 
+    // ---- 颜色解析 ----
+    const colorMap = opts?.colors;
+    const hasColorMap = colorMap && Object.keys(colorMap).length > 0;
+    // 每个 item 的解析后颜色（从 colors 映射查 label 或 key）
+    const resolvedItemColors = hasColorMap
+      ? items.map((i) => {
+          const c = colorMap[i.label] || colorMap[i.key];
+          return c ? resolveColor(c) : undefined;
+        })
+      : items.map(() => undefined);
+    // 整体单一颜色
+    const resolvedSingleColor = opts?.color ? resolveColor(opts.color) : undefined;
+
     if (effectiveChartType === 'pie') {
+      // 饼图：使用 assignPieColors 分配唯一不重复的颜色
+      // 用户可以用 colors 指定部分/全部分类的颜色，未指定的从 echarts 调色板取不冲突的颜色
+      // 整体单一颜色(color)对饼图无意义（会导致所有扇区同色），这里忽略它
+      const pieColors = assignPieColors(items, opts?.colors);
       return {
         title,
         tooltip: {
@@ -356,9 +623,10 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
             name: '金额',
             type: 'pie',
             radius: '50%',
-            data: items.map((i) => ({
+            data: items.map((i, idx) => ({
               name: i.label,
               value: Number(i.value.toFixed(2)),
+              itemStyle: { color: pieColors[idx] },
             })),
             emphasis: {
               itemStyle: {
@@ -375,7 +643,27 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
 
     const isLine = effectiveChartType === 'line';
     const isDay = dimension === 'day';
-    return {
+    // bar/line: 如果有 colors 映射，每个柱子单独设色（data 用对象数组含 itemStyle）
+    const hasPerItemColor = hasColorMap && resolvedItemColors.some((c) => c !== undefined);
+    const seriesData = hasPerItemColor
+      ? values.map((v, i) => ({
+          value: v,
+          itemStyle: resolvedItemColors[i]
+            ? { color: resolvedItemColors[i], borderRadius: [4, 4, 0, 0] }
+            : undefined,
+        }))
+      : values;
+    const seriesItemStyle = hasPerItemColor
+      ? undefined // 已在 data 逐项设色，不再设全局 itemStyle
+      : resolvedSingleColor
+        ? isLine
+          ? { color: resolvedSingleColor }
+          : { color: resolvedSingleColor, borderRadius: [4, 4, 0, 0] }
+        : isLine
+          ? { color: '#5470c6' }
+          : { color: '#5470c6', borderRadius: [4, 4, 0, 0] };
+
+    const option: Record<string, unknown> = {
       title,
       tooltip: {
         trigger: 'axis',
@@ -406,11 +694,9 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
         {
           name: '金额',
           type: isLine ? 'line' : 'bar',
-          data: values,
+          data: seriesData,
           smooth: isLine,
-          itemStyle: isLine
-            ? { color: '#5470c6' }
-            : { color: '#5470c6', borderRadius: [4, 4, 0, 0] },
+          itemStyle: seriesItemStyle,
           areaStyle: isLine ? { opacity: 0.15 } : undefined,
           label: {
             show: true,
@@ -420,5 +706,39 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
         },
       ],
     };
+
+    // colorRules 按数值大小着色（visualMap piecewise，仅 bar/line）
+    // echarts visualMap 优先级高于 itemStyle，会覆盖 color/colors 的设色
+    if (opts?.colorRules && opts.colorRules.length > 0) {
+      // 按 gt 从大到小排序，确保高阈值规则先匹配（如 >500 先匹配，再 >50）
+      const sortedRules = [...opts.colorRules].sort(
+        (a, b) => (b.gt ?? -Infinity) - (a.gt ?? -Infinity),
+      );
+      // 自动补全 lte：每条规则的 lte = 上一条规则的 gt，确保规则之间无重叠
+      // 例：[{gt:500,红}, {gt:50,黄}] → [{gt:500,红}, {gt:50,lte:500,黄}]
+      // 效果：>500 红，50-500 黄，≤50 默认蓝
+      const pieces = sortedRules.map((rule, idx) => {
+        const piece: Record<string, unknown> = { color: resolveColor(rule.color) };
+        if (rule.gt !== undefined) piece.gt = rule.gt;
+        if (rule.lte !== undefined) {
+          piece.lte = rule.lte;
+        } else if (idx > 0 && sortedRules[idx - 1].gt !== undefined) {
+          // 未指定 lte 时，用上一条规则的 gt 作为上限
+          piece.lte = sortedRules[idx - 1].gt;
+        }
+        return piece;
+      });
+      option.visualMap = {
+        type: 'piecewise',
+        pieces,
+        outOfRange: { color: '#5470c6' }, // 不匹配任何规则的柱子用默认蓝色
+        show: true,
+        right: 10,
+        top: 'middle',
+        textStyle: { fontSize: 11 },
+      };
+    }
+
+    return option;
   }
 }

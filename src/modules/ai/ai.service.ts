@@ -254,20 +254,35 @@ export class AiService implements OnModuleInit {
           const dt = Date.now() - t0;
           // 解析 JSON 摘要（前 N 条 items 的 label/value）给日志，避免打印整段大 JSON
           let itemsSummary = '';
+          let directReply: string | null = null;
           try {
             const parsed = JSON.parse(result);
+            if (parsed && typeof parsed.replyText === 'string') {
+              // 工具已生成完整回复（replyText），直接输出，跳过模型生成（杜绝 AI 篡改 label）
+              directReply = parsed.replyText;
+            }
             if (parsed && Array.isArray(parsed.items)) {
               const firstN = parsed.items.slice(0, 5).map((it: any) => `${it.label ?? it.key}:¥${it.value}`);
               itemsSummary = ` items(${parsed.items.length})=[${firstN.join(', ')}${
                 parsed.items.length > 5 ? `, …+${parsed.items.length - 5}` : ''
               }]`;
             }
-            if (parsed?.warning) itemsSummary += ` warning=【${String(parsed.warning).slice(0, 120)}】`;
             if (parsed?.dimensionLabel) itemsSummary = ` dim=${parsed.dimensionLabel} total=¥${parsed.total}${itemsSummary}`;
           } catch {
-            // 非 JSON 就原样截断
+            // 非 JSON 纯文本（如"今天没有找到数据"），直接输出
+            directReply = result;
             itemsSummary = ` rawResult(非JSON)=${String(result).slice(0, 160)}`;
           }
+          if (directReply !== null) {
+            // 工具已生成完整回复（replyText 或纯文本），直接通过 onToken 输出
+            // 不让模型再基于工具结果重新组织语言 —— 这是杜绝 AI 篡改 label 的根本措施
+            onToken(directReply);
+            this.logger.log(
+              `[streamChat] route=${tool.toolName} round=${round} ${target.toolName} directReply (${dt}ms) len=${directReply.length}${itemsSummary}`,
+            );
+            return;
+          }
+          // 工具返回 JSON 但无 replyText → 回塞给模型，让模型生成回复
           this.logger.log(
             `[streamChat] route=${tool.toolName} round=${round} ${target.toolName} 执行成功 (${dt}ms) args=${JSON.stringify(
               tc.args,

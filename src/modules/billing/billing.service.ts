@@ -120,9 +120,9 @@ export class BillingService {
       qb.andWhere('billing.platform IN (:...platform)', { platform });
     }
 
-    // type 精确匹配（多个）
+    // billingType 精确匹配（多个）
     if (billingType?.length) {
-      qb.andWhere('billing.type IN (:...billingType)', { billingType });
+      qb.andWhere('billing.billingType IN (:...billingType)', { billingType });
     }
 
     // address 模糊搜索
