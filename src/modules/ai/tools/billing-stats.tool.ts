@@ -447,9 +447,21 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
       const chartTypeName = chartType === 'pie' ? '饼图' : chartType === 'line' ? '折线图' : '柱状图';
       const dimLabel = dimensionLabelMap[dimension];
       const lines = items.map((i) => `${i.label}：${i.value.toFixed(2)} 元`);
+      // 颜色规则摘要（用于回复文本中提示用户）
+      let colorHint = '';
+      if (args.colorRules && args.colorRules.length > 0) {
+        const ruleDescs = args.colorRules.map((r) => {
+          const colorName = r.color;
+          if (r.gt !== undefined && r.lte !== undefined) return `${r.lte}~${r.gt}元${colorName}`;
+          if (r.gt !== undefined) return `超过${r.gt}元${colorName}`;
+          if (r.lte !== undefined) return `${r.lte}元以下${colorName}`;
+          return colorName;
+        });
+        colorHint = `（${ruleDescs.join('，')}）`;
+      }
       const chartJson = chartOption ? JSON.stringify(chartOption) : '';
       replyText =
-        `你的账单按${dimLabel}统计如下：\n\n` +
+        `你的账单按${dimLabel}统计如下${colorHint}：\n\n` +
         `${lines.join('\n')}\n` +
         `以下是${dimLabel}统计${chartTypeName}：\n` +
         (chartJson ? `<<<chart>>>${chartJson}<<<end>>>` : '');
@@ -643,18 +655,49 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
 
     const isLine = effectiveChartType === 'line';
     const isDay = dimension === 'day';
+
+    // ---- colorRules 数值着色：为每个数据点计算颜色（优先级最高，覆盖 color/colors） ----
+    // 直接在 data 数组逐项设 itemStyle.color，比 visualMap 更可靠：
+    // visualMap 依赖 ECharts 运行时正确解析 piecewise 规则，且可能被 series.itemStyle 覆盖。
+    // 把颜色写死在 data 里，不依赖任何运行时映射。
+    const hasColorRules = opts?.colorRules && opts.colorRules.length > 0;
+    let perItemColorByRule: (string | undefined)[] = items.map(() => undefined);
+    if (hasColorRules) {
+      // 按 gt 从大到小排序，确保高阈值规则先匹配
+      const sortedRules = [...opts.colorRules!].sort(
+        (a, b) => (b.gt ?? -Infinity) - (a.gt ?? -Infinity),
+      );
+      perItemColorByRule = items.map((item) => {
+        for (const rule of sortedRules) {
+          if (rule.gt !== undefined && item.value > rule.gt) {
+            // 如果同时有 lte 约束，检查是否 <= lte
+            if (rule.lte !== undefined && item.value > rule.lte) continue;
+            return resolveColor(rule.color);
+          }
+          if (rule.lte !== undefined && item.value <= rule.lte && rule.gt === undefined) {
+            return resolveColor(rule.color);
+          }
+        }
+        return undefined; // 不匹配任何规则 → 用默认色
+      });
+    }
+
     // bar/line: 如果有 colors 映射，每个柱子单独设色（data 用对象数组含 itemStyle）
-    const hasPerItemColor = hasColorMap && resolvedItemColors.some((c) => c !== undefined);
-    const seriesData = hasPerItemColor
-      ? values.map((v, i) => ({
-          value: v,
-          itemStyle: resolvedItemColors[i]
-            ? { color: resolvedItemColors[i], borderRadius: [4, 4, 0, 0] }
-            : undefined,
-        }))
+    const hasPerItemColor =
+      hasColorMap && resolvedItemColors.some((c) => c !== undefined);
+    // 逐项构建 series data：优先 colorRules > colors 映射 > 未指定则 undefined
+    const seriesData = (hasColorRules || hasPerItemColor)
+      ? values.map((v, i) => {
+          const colorFromRule = perItemColorByRule[i];
+          const colorFromMap = resolvedItemColors[i];
+          const finalColor = colorFromRule || colorFromMap;
+          return finalColor
+            ? { value: v, itemStyle: { color: finalColor, borderRadius: isLine ? undefined : [4, 4, 0, 0] } }
+            : v;
+        })
       : values;
-    const seriesItemStyle = hasPerItemColor
-      ? undefined // 已在 data 逐项设色，不再设全局 itemStyle
+    const seriesItemStyle = (hasColorRules || hasPerItemColor)
+      ? undefined // 已在 data 逐项设色，不设全局 itemStyle（避免覆盖逐项颜色）
       : resolvedSingleColor
         ? isLine
           ? { color: resolvedSingleColor }
@@ -707,23 +750,18 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
       ],
     };
 
-    // colorRules 按数值大小着色（visualMap piecewise，仅 bar/line）
-    // echarts visualMap 优先级高于 itemStyle，会覆盖 color/colors 的设色
+    // visualMap 仅作为图例指示器（颜色已在 data 数组中逐项设好，不依赖 visualMap 着色）
+    // 保留 visualMap 让用户看到颜色规则说明（右下角的图例块）
     if (opts?.colorRules && opts.colorRules.length > 0) {
-      // 按 gt 从大到小排序，确保高阈值规则先匹配（如 >500 先匹配，再 >50）
       const sortedRules = [...opts.colorRules].sort(
         (a, b) => (b.gt ?? -Infinity) - (a.gt ?? -Infinity),
       );
-      // 自动补全 lte：每条规则的 lte = 上一条规则的 gt，确保规则之间无重叠
-      // 例：[{gt:500,红}, {gt:50,黄}] → [{gt:500,红}, {gt:50,lte:500,黄}]
-      // 效果：>500 红，50-500 黄，≤50 默认蓝
       const pieces = sortedRules.map((rule, idx) => {
         const piece: Record<string, unknown> = { color: resolveColor(rule.color) };
         if (rule.gt !== undefined) piece.gt = rule.gt;
         if (rule.lte !== undefined) {
           piece.lte = rule.lte;
         } else if (idx > 0 && sortedRules[idx - 1].gt !== undefined) {
-          // 未指定 lte 时，用上一条规则的 gt 作为上限
           piece.lte = sortedRules[idx - 1].gt;
         }
         return piece;
@@ -731,7 +769,7 @@ export class BillingStatsTool implements AiTool<typeof BILLING_STATS_SCHEMA, Bil
       option.visualMap = {
         type: 'piecewise',
         pieces,
-        outOfRange: { color: '#5470c6' }, // 不匹配任何规则的柱子用默认蓝色
+        outOfRange: { color: '#5470c6' },
         show: true,
         right: 10,
         top: 'middle',

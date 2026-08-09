@@ -373,7 +373,7 @@ export class AiService implements OnModuleInit {
   /**
    * 统一对话入口：根据 isMatch 路由
    * - 命中任一工具 → streamChatWithMatchedTool（绑该工具 + 注入该工具的 systemPrompt）
-   * - 否则 → streamChat（普通对话，无工具无统计 prompt）
+   * - 否则 → 直接返回"暂不支持该功能"，杜绝 AI 被用于与业务无关的闲聊、越狱或 token 浪费
    */
   async streamChatAuto(
     messages: ChatMessage[],
@@ -385,11 +385,12 @@ export class AiService implements OnModuleInit {
     const lastUser = this.extractLastUserText(messages);
     if (!matched) {
       this.logger.log(
-        `[streamChat] route=plain-chat（不匹配任何工具） userId=${
+        `[streamChat] route=not-supported（不匹配任何工具） userId=${
           userId ?? 'anon'
         } lastUser=${JSON.stringify(lastUser.slice(0, 80))}`,
       );
-      return this.streamChat(messages, onToken);
+      onToken('暂不支持该功能，目前仅支持账单统计查询。你可以尝试问我"本月支出多少"、"按平台统计账单"等问题。');
+      return;
     }
     this.logger.log(
       `[streamChat] 命中工具 ${matched.toolName} userId=${
