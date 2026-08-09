@@ -6,12 +6,14 @@ import {
   Req,
   UseGuards,
   Logger,
+  HttpStatus,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AiService } from './ai.service';
 import { ChatDto } from './ai.dto';
+import { AiRateLimitGuard } from '@app/common/guards/ai-rate-limit.guard';
 
 /**
  * AI 对话接口
@@ -24,7 +26,7 @@ import { ChatDto } from './ai.dto';
 @ApiTags('AI 助手')
 @ApiBearerAuth()
 @Controller('/api/ai')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), AiRateLimitGuard)
 export class AiController {
   private readonly logger = new Logger(AiController.name);
 
@@ -51,9 +53,9 @@ export class AiController {
         res.write(token);
       }, userId);
     } catch (err: any) {
-      this.logger.error('AI stream error: %s', err?.message);
-      // 错误以纯文本追加，前端会作为 assistant 消息内容显示
-      res.write(`\n[AI 服务异常: ${err?.message || '未知错误'}]`);
+      this.logger.error('AI stream error: %s', err?.stack || err?.message);
+      // 安全：仅返回通用错误提示，不泄露内部异常细节给客户端
+      res.write(`\n[AI 服务暂时不可用，请稍后重试]`);
     } finally {
       res.end();
     }
