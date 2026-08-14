@@ -106,7 +106,8 @@ export class WebSocketGatewayService
   private logger = new Logger('WebSocketGateway');
   private connectedClients: Map<string, Socket> = new Map();
   private clientUsers: Map<string, UserInfo> = new Map();
-  private userClients: Map<string, string> = new Map();
+  // 多端登录：一个用户 id → 多个客户端 socket id（PC / Flutter 同时在线）
+  private userClients: Map<string, Set<string>> = new Map();
   private onlineUsers: Set<UserInfo> = new Set();
 
   constructor(
@@ -134,16 +135,21 @@ export class WebSocketGatewayService
   handleDisconnect(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      // 统一用 id 作为 userClients 的 key
-      this.userClients.delete(userInfo.id);
-      // 从 onlineUsers 中删除用户信息
-      this.onlineUsers.forEach((user) => {
-        if (user.id === userInfo.id) {
-          this.onlineUsers.delete(user);
-        }
-      });
-      // 广播在线用户列表更新
-      this.broadcastOnlineUsers();
+      // 多端登录：仅当该用户最后一个客户端断开时才移除在线状态
+      const isLast = this.removeUserClient(userInfo.id, client.id);
+      if (isLast) {
+        // 从 onlineUsers 中删除用户信息
+        this.onlineUsers.forEach((user) => {
+          if (user.id === userInfo.id) {
+            this.onlineUsers.delete(user);
+          }
+        });
+        // 广播在线用户列表更新
+        this.broadcastOnlineUsers();
+      }
+      this.logger.log(
+        `User ${userInfo.userCode}(id=${userInfo.id}) client ${client.id} disconnected${isLast ? ' (last)' : ''}`,
+      );
     }
     this.clientUsers.delete(client.id);
     this.connectedClients.delete(client.id);
@@ -257,9 +263,9 @@ export class WebSocketGatewayService
         return;
       }
 
-      // 存储用户信息（统一用 id 作为 userClients 的键）
+      // 存储用户信息（统一用 id 作为 userClients 的键，多端登录允许多个 client 同时在线）
       this.clientUsers.set(client.id, updatedUserInfo);
-      this.userClients.set(updatedUserInfo.id, client.id);
+      this.addUserClient(updatedUserInfo.id, client.id);
       // 先删除可能存在的旧用户信息
       this.onlineUsers.forEach((user) => {
         if (user.id === updatedUserInfo.id) {
@@ -371,29 +377,27 @@ export class WebSocketGatewayService
       audioUrl: chatMessageData.audioUrl,
     };
 
-    // 发送消息给接收者（userClients 以 id 为 key）
-    let receiverClientId = this.userClients.get(receiverId);
-    // 如果找不到接收者，遍历 onlineUsers 用 id 兜底查找
-    if (!receiverClientId) {
-      for (const user of this.onlineUsers) {
-        if (user.id === receiverId) {
-          receiverClientId = this.userClients.get(user.id);
-          break;
-        }
-      }
-    }
-    if (receiverClientId) {
-      this.sendToClient(receiverClientId, 'message', chatMessage);
+    // 发送给接收者的所有在线客户端（多端同时接收）
+    const receiverSent = this.sendToUser(receiverId, 'message', chatMessage);
+    if (receiverSent > 0) {
       this.logger.log(
-        `Message sent to receiver ${receiverId} (client: ${receiverClientId})`,
+        `Message sent to receiver ${receiverId} (${receiverSent} clients)`,
       );
     } else {
       this.logger.warn(`Receiver ${receiverId} not found`);
     }
 
-    chatMessage.type = 'CHAT_MESSAGE_SUCCESS';
-    // 回复发送者（含入库生成的 id + createTime）
-    this.sendToClient(client.id, 'message', chatMessage);
+    // 同步给发送者的其他设备（多端登录：PC 发消息，Flutter 也能看到这条已发送消息）
+    for (const cid of this.getUserClientIds(senderId)) {
+      if (cid === client.id) continue;
+      this.sendToClient(cid, 'message', chatMessage);
+    }
+
+    // 回复发送者本设备（含入库生成的 id + createTime）
+    this.sendToClient(client.id, 'message', {
+      ...chatMessage,
+      type: 'CHAT_MESSAGE_SUCCESS',
+    });
   }
 
   // 处理群聊消息：校验成员 → 落库 → 广播给所有在线成员（除发送者）
@@ -450,25 +454,17 @@ export class WebSocketGatewayService
       audioUrl: (data as any).audioUrl,
     };
 
-    // 广播给所有在线成员（除发送者）
+    // 广播给所有在线成员的所有设备（含发送者的其他设备，多端同步）
     const memberIds = await this.groupChatService.getMemberIds(groupId);
     for (const memberId of memberIds) {
-      if (memberId === senderId) continue;
-      let receiverClientId = this.userClients.get(memberId);
-      if (!receiverClientId) {
-        for (const user of this.onlineUsers) {
-          if (user.id === memberId) {
-            receiverClientId = this.userClients.get(user.id);
-            break;
-          }
-        }
-      }
-      if (receiverClientId) {
-        this.sendToClient(receiverClientId, 'message', chatMessage);
+      for (const cid of this.getUserClientIds(memberId)) {
+        // 发送者本设备稍后用 CHAT_MESSAGE_SUCCESS 回发，这里跳过
+        if (memberId === senderId && cid === client.id) continue;
+        this.sendToClient(cid, 'message', chatMessage);
       }
     }
 
-    // 回发发送者（含入库生成的 id + createTime）
+    // 回发发送者本设备（含入库生成的 id + createTime）
     this.sendToClient(client.id, 'message', {
       ...chatMessage,
       type: 'CHAT_MESSAGE_SUCCESS',
@@ -479,20 +475,22 @@ export class WebSocketGatewayService
   private handleClearUserInfo(client: Socket) {
     const userInfo = this.clientUsers.get(client.id);
     if (userInfo) {
-      // 统一用 id 作为 userClients 的 key
-      this.userClients.delete(userInfo.id);
+      // 多端登录：仅当最后一个客户端被清除时才移除在线状态
+      const isLast = this.removeUserClient(userInfo.id, client.id);
       this.clientUsers.delete(client.id);
-      // 从 onlineUsers 中删除用户信息
-      this.onlineUsers.forEach((user) => {
-        if (user.id === userInfo.id) {
-          this.onlineUsers.delete(user);
-        }
-      });
+      if (isLast) {
+        // 从 onlineUsers 中删除用户信息
+        this.onlineUsers.forEach((user) => {
+          if (user.id === userInfo.id) {
+            this.onlineUsers.delete(user);
+          }
+        });
+        // 广播在线用户列表更新
+        this.broadcastOnlineUsers();
+      }
       this.logger.log(
-        `User ${userInfo.userCode}(id=${userInfo.id}) cleared from client ${client.id}`,
+        `User ${userInfo.userCode}(id=${userInfo.id}) cleared from client ${client.id}${isLast ? ' (last)' : ''}`,
       );
-      // 广播在线用户列表更新
-      this.broadcastOnlineUsers();
     }
   }
 
@@ -521,6 +519,50 @@ export class WebSocketGatewayService
       return true;
     }
     return false;
+  }
+
+  // ==================== 多端登录辅助方法 ====================
+
+  /** 用户新增一个在线客户端 */
+  private addUserClient(userId: string, clientId: string) {
+    let set = this.userClients.get(userId);
+    if (!set) {
+      set = new Set();
+      this.userClients.set(userId, set);
+    }
+    set.add(clientId);
+  }
+
+  /** 移除用户的某个客户端，返回是否为其最后一个客户端 */
+  private removeUserClient(userId: string, clientId: string): boolean {
+    const set = this.userClients.get(userId);
+    if (!set) return true;
+    set.delete(clientId);
+    if (set.size === 0) {
+      this.userClients.delete(userId);
+      return true;
+    }
+    return false;
+  }
+
+  /** 获取某用户的所有在线客户端 id */
+  private getUserClientIds(userId: string): string[] {
+    const set = this.userClients.get(userId);
+    return set ? Array.from(set) : [];
+  }
+
+  /** 发送给某用户的所有在线客户端（多端同时接收），返回成功发送数量 */
+  private sendToUser(
+    userId: string,
+    event: string,
+    data: Record<string, any>,
+  ): number {
+    const ids = this.getUserClientIds(userId);
+    let sent = 0;
+    for (const cid of ids) {
+      if (this.sendToClient(cid, event, data)) sent++;
+    }
+    return sent;
   }
 
   // 广播消息给所有客户端
@@ -635,13 +677,14 @@ export class WebSocketGatewayService
       from: userInfo.id,
     };
 
-    // 查找接收者的客户端（userClients 以 id 为 key）
-    const receiverClientId = this.userClients.get(data.to);
-    if (receiverClientId) {
-      // 转发信令消息给接收者
-      this.sendToClient(receiverClientId, 'webrtc', webrtcMessage);
+    // 查找接收者的所有在线客户端（多端同时接收信令）
+    const receiverClientIds = this.getUserClientIds(data.to);
+    if (receiverClientIds.length > 0) {
+      for (const cid of receiverClientIds) {
+        this.sendToClient(cid, 'webrtc', webrtcMessage);
+      }
       this.logger.log(
-        `WebRTC signal forwarded from ${userInfo.id} to ${data.to}`,
+        `WebRTC signal forwarded from ${userInfo.id} to ${data.to} (${receiverClientIds.length} clients)`,
       );
     } else {
       // 接收者不在线
@@ -677,17 +720,19 @@ export class WebSocketGatewayService
       return;
     }
 
-    const receiverClientId = this.userClients.get(data.to);
-    if (receiverClientId) {
-      // 转发连接请求给接收者（from 用 id，带 callType 区分视频/语音）
-      this.sendToClient(receiverClientId, 'webrtc:connect', {
-        type: 'REQUEST',
-        from: userInfo.id,
-        to: data.to,
-        callType: data.callType || 'video',
-      });
+    const receiverClientIds = this.getUserClientIds(data.to);
+    if (receiverClientIds.length > 0) {
+      // 转发连接请求给接收者的所有设备（from 用 id，带 callType 区分视频/语音）
+      for (const cid of receiverClientIds) {
+        this.sendToClient(cid, 'webrtc:connect', {
+          type: 'REQUEST',
+          from: userInfo.id,
+          to: data.to,
+          callType: data.callType || 'video',
+        });
+      }
       this.logger.log(
-        `WebRTC connect request from ${userInfo.id} to ${data.to} (${data.callType || 'video'})`,
+        `WebRTC connect request from ${userInfo.id} to ${data.to} (${data.callType || 'video'}, ${receiverClientIds.length} clients)`,
       );
     } else {
       // 对方不在线：同时发到 webrtc:connect（保持向后兼容）和 webrtc:response
@@ -723,16 +768,18 @@ export class WebSocketGatewayService
       return;
     }
 
-    const receiverClientId = this.userClients.get(data.to);
-    if (receiverClientId) {
-      // 转发连接响应给请求者（from 用 id，带 reason 拒绝原因）
-      this.sendToClient(receiverClientId, 'webrtc:response', {
-        type: 'RESPONSE',
-        from: userInfo.id,
-        to: data.to,
-        accepted: data.accepted,
-        reason: data.reason,
-      });
+    const receiverClientIds = this.getUserClientIds(data.to);
+    if (receiverClientIds.length > 0) {
+      // 转发连接响应给请求者的所有设备（from 用 id，带 reason 拒绝原因）
+      for (const cid of receiverClientIds) {
+        this.sendToClient(cid, 'webrtc:response', {
+          type: 'RESPONSE',
+          from: userInfo.id,
+          to: data.to,
+          accepted: data.accepted,
+          reason: data.reason,
+        });
+      }
       this.logger.log(
         `WebRTC connect response from ${userInfo.id} to ${data.to}: ${data.accepted}`,
       );
@@ -757,15 +804,17 @@ export class WebSocketGatewayService
       return;
     }
 
-    const receiverClientId = this.userClients.get(data.to);
-    if (receiverClientId) {
-      // 转发挂断通知给对方（from 用 id，带通话时长用于聊天记录）
-      this.sendToClient(receiverClientId, 'webrtc:end', {
-        type: 'END',
-        from: userInfo.id,
-        to: data.to,
-        duration: data.duration || 0,
-      });
+    const receiverClientIds = this.getUserClientIds(data.to);
+    if (receiverClientIds.length > 0) {
+      // 转发挂断通知给对方的所有设备（from 用 id，带通话时长用于聊天记录）
+      for (const cid of receiverClientIds) {
+        this.sendToClient(cid, 'webrtc:end', {
+          type: 'END',
+          from: userInfo.id,
+          to: data.to,
+          duration: data.duration || 0,
+        });
+      }
       this.logger.log(
         `WebRTC end from ${userInfo.id} to ${data.to} (duration=${data.duration || 0}s)`,
       );
