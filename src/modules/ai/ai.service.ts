@@ -252,19 +252,23 @@ export class AiService implements OnModuleInit {
       const stream = await bound.stream(conversation);
       let finalChunk: AIMessageChunk | null = null;
       let toolStarted = false;
+      let textBuffer = '';
 
       for await (const chunk of stream) {
         finalChunk = finalChunk ? finalChunk.concat(chunk) : chunk;
         const text = this.extractText(chunk);
-        if (text) onToken(text);
+        if (text) textBuffer += text;
         if (!toolStarted && chunk.tool_call_chunks && chunk.tool_call_chunks.length > 0) {
           toolStarted = true;
+          textBuffer = ''; // 丢弃本轮已缓冲文本（模型"思考"过程，非正式输出）
           onToken(`\n> 正在调用 ${tool.toolName}...\n\n`);
         }
       }
 
       const toolCalls = finalChunk?.tool_calls || [];
       if (toolCalls.length === 0) {
+        // 本轮无 tool_calls → 输出缓冲文本（非工具场景的正常回复）
+        if (textBuffer) onToken(textBuffer);
         this.logger.log(
           `[streamChat] route=${tool.toolName} round=${round} → AI 无 tool_calls，结束（纯文本直答，长度=${
             (typeof finalChunk?.content === 'string' ? finalChunk.content : '').length

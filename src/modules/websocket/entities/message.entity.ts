@@ -18,6 +18,17 @@ export class ChatMessage {
   @Column({ type: 'varchar', name: 'receiver_name', length: 100 })
   receiverName: string;
 
+  @Column({
+    type: 'varchar',
+    length: 10,
+    default: 'SINGLE',
+    name: 'chat_type',
+  }) // SINGLE | GROUP
+  chatType?: string;
+
+  @Column({ type: 'varchar', length: 32, name: 'group_id', nullable: true })
+  groupId?: string;
+
   @Column({ type: 'text' })
   content: string;
 

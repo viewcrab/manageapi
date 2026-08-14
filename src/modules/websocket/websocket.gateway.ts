@@ -12,6 +12,7 @@ import { Logger } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { MessageService } from './services/message.service';
+import { GroupChatService } from './services/group.service';
 
 // 定义 WebRTC 信令消息类型
 interface WebRTCMessage {
@@ -57,6 +58,8 @@ interface ChatMessageData {
   content: string;
   receiver: string;
   receiverName: string;
+  chatType?: string; // 'single' | 'group'
+  groupId?: string;
   [key: string]: any;
 }
 
@@ -109,6 +112,8 @@ export class WebSocketGatewayService
   constructor(
     @Inject(MessageService)
     private messageService: MessageService,
+    @Inject(GroupChatService)
+    private groupChatService: GroupChatService,
     @Inject(JwtService)
     private jwtService: JwtService,
   ) {}
@@ -292,6 +297,12 @@ export class WebSocketGatewayService
   // 处理聊天消息
   // sender / receiver 统一使用用户 id（不再用 userCode）
   private async handleChatMessage(client: Socket, data: ChatMessageData) {
+    // 群聊消息：chatType='group' 或带 groupId
+    if (data.chatType === 'group' || data.groupId) {
+      await this.handleGroupChatMessage(client, data as any);
+      return;
+    }
+
     const userInfo = this.clientUsers.get(client.id);
 
     // 最终发送者身份：优先 socket 绑定的 userInfo.id，若缺失则回退到客户端直接带过来的 sender（兜底）
@@ -383,6 +394,85 @@ export class WebSocketGatewayService
     chatMessage.type = 'CHAT_MESSAGE_SUCCESS';
     // 回复发送者（含入库生成的 id + createTime）
     this.sendToClient(client.id, 'message', chatMessage);
+  }
+
+  // 处理群聊消息：校验成员 → 落库 → 广播给所有在线成员（除发送者）
+  private async handleGroupChatMessage(client: Socket, data: any) {
+    const userInfo = this.clientUsers.get(client.id);
+    const senderId: string = String(userInfo?.id || data.sender || '');
+    const groupId: string = String(data.groupId || data.receiver || '');
+
+    if (!senderId) {
+      this.logger.warn(`Group message missing sender. clientId=${client.id}`);
+      return;
+    }
+    if (!groupId) {
+      this.logger.warn(`Group message missing groupId. sender=${senderId}`);
+      return;
+    }
+
+    // 校验发送者是群成员
+    const isMember = await this.groupChatService.isMember(groupId, senderId);
+    if (!isMember) {
+      this.logger.warn(`Group message sender not member: sender=${senderId} group=${groupId}`);
+      return;
+    }
+
+    // 群内显示名：成员昵称优先，回退 user 表 name/nickname
+    const senderName =
+      (await this.groupChatService.getMemberDisplayName(groupId, senderId)) ||
+      String(userInfo?.name || userInfo?.nickName || data.senderName || '') ||
+      senderId;
+
+    const saved = await this.groupChatService.saveGroupMessage({
+      groupId,
+      sender: senderId,
+      senderName,
+      content: data.content,
+      messageType: (data as any).messageType || 'text',
+      audioUrl: (data as any).audioUrl,
+      duration: (data as any).duration,
+    });
+
+    const chatMessage = {
+      type: 'CHAT_MESSAGE',
+      chatType: 'group',
+      groupId,
+      id: saved.id,
+      content: data.content,
+      sender: senderId,
+      senderName,
+      receiver: groupId,
+      createTime: saved.createTime,
+      timestamp: new Date(saved.createTime * 1000).toISOString(),
+      messageType: (data as any).messageType || 'text',
+      duration: (data as any).duration,
+      audioUrl: (data as any).audioUrl,
+    };
+
+    // 广播给所有在线成员（除发送者）
+    const memberIds = await this.groupChatService.getMemberIds(groupId);
+    for (const memberId of memberIds) {
+      if (memberId === senderId) continue;
+      let receiverClientId = this.userClients.get(memberId);
+      if (!receiverClientId) {
+        for (const user of this.onlineUsers) {
+          if (user.id === memberId) {
+            receiverClientId = this.userClients.get(user.id);
+            break;
+          }
+        }
+      }
+      if (receiverClientId) {
+        this.sendToClient(receiverClientId, 'message', chatMessage);
+      }
+    }
+
+    // 回发发送者（含入库生成的 id + createTime）
+    this.sendToClient(client.id, 'message', {
+      ...chatMessage,
+      type: 'CHAT_MESSAGE_SUCCESS',
+    });
   }
 
   // 处理清除用户信息
