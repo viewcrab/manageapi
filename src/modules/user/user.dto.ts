@@ -217,3 +217,11 @@ export class TokenLoginBackDto {
   @ApiProperty({ description: '新的访问令牌' })
   token: string;
 }
+
+// 扫码登录 DTO
+export class QrLoginDto {
+  @IsNotEmpty()
+  @IsString()
+  @ApiProperty({ description: '扫码会话 ticket', example: 'uuid' })
+  ticket: string;
+}

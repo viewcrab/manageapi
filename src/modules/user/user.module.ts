@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UserService } from './user.service';
+import { QrLoginService } from './qr-login.service';
 import { UserController } from './user.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '@app/entities/user.entity';
@@ -19,6 +20,6 @@ import { WebSocketModule } from '../websocket/websocket.module';
     WebSocketModule,
   ],
   controllers: [UserController],
-  providers: [UserService, JwtService, JwtStrategy],
+  providers: [UserService, JwtService, JwtStrategy, QrLoginService],
 })
 export class UserModule {}

@@ -12,6 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { UserService } from './user.service';
+import { QrLoginService } from './qr-login.service';
 import { AuthGuard } from '@nestjs/passport';
 import {
   generateRsaKeyPair,
@@ -33,6 +34,7 @@ import {
   UpdateUserDto,
   QueryUserDto,
   UserIdDto,
+  QrLoginDto,
 } from './user.dto';
 import { privateKey } from '@app/config/rsaKey';
 import { JwtService } from '@nestjs/jwt';
@@ -45,6 +47,7 @@ export class UserController {
     private readonly userService: UserService,
     private jwtService: JwtService,
     private permissionCacheService: PermissionCacheService,
+    private readonly qrLoginService: QrLoginService,
   ) {}
 
   @Post('/create')
@@ -215,6 +218,35 @@ export class UserController {
     }
 
     return res;
+  }
+
+  @Post('/login/qr/create')
+  @ApiOperation({ summary: '创建扫码登录会话（返回一次性 ticket）' })
+  async createQrSession() {
+    return this.qrLoginService.create();
+  }
+
+  @Get('/login/qr/status')
+  @ApiOperation({ summary: '轮询扫码登录状态（confirmed 时下发 PC token）' })
+  @ApiQuery({ name: 'ticket', required: true, type: String })
+  async getQrStatus(@Query('ticket') ticket: string) {
+    return this.qrLoginService.getStatus(ticket);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/login/qr/scan')
+  @ApiOperation({ summary: 'App 扫码后标记已扫码（PC 端显示待确认）' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async scanQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
+    return this.qrLoginService.scan(dto.ticket, req.user?.id);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/login/qr/confirm')
+  @ApiOperation({ summary: 'App 确认登录（PC 端随后轮询拿到 token）' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async confirmQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
+    return this.qrLoginService.confirm(dto.ticket, req.user?.id);
   }
 
   @UseGuards(AuthGuard('jwt'))
