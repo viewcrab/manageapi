@@ -19,8 +19,8 @@ import { WebSocketModule } from '@modules/websocket/websocket.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { FileModule } from './modules/file/file.module';
 import { AppMgmtModule } from './modules/app/app.module';
-import { AiModule } from './modules/ai/ai.module';
 import { CacheModule } from '@nestjs/cache-manager';
+import { AiModule } from '@modules/ai/ai.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
