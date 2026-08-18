@@ -1,8 +1,7 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { Cache } from 'cache-manager';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, In } from 'typeorm';
+import Redis from 'ioredis';
 import { UserRole } from './entities/user-role.entity';
 import { RoleResource } from './entities/role-resource.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
@@ -32,19 +31,22 @@ export interface UserPermissions {
 
 @Injectable()
 export class PermissionCacheService {
+  private readonly logger = new Logger(PermissionCacheService.name);
+  
   // 缓存 key 前缀
   private readonly CACHE_KEY_PREFIX = 'user:permissions:';
+  // 缓存过期时间：15分钟（秒）
+  private readonly CACHE_TTL_SECONDS = 15 * 60;
 
   constructor(
-    @Inject(CACHE_MANAGER)
-    private cacheManager: Cache,
+    @Inject('REDIS_CLIENT')
+    private readonly redis: Redis,
     @InjectRepository(UserRole)
     private userRoleRepo: Repository<UserRole>,
     @InjectRepository(RoleResource)
     private roleResourceRepo: Repository<RoleResource>,
     @InjectRepository(Resource)
     private resourceRepo: Repository<Resource>,
-    private dataSource: DataSource,
   ) {}
 
   // 生成缓存 key
@@ -93,49 +95,78 @@ export class PermissionCacheService {
     };
   }
 
-  // 缓存用户权限
+  // 缓存用户权限（使用 Redis，15分钟过期）
   async cacheUserPermissions(userId: string): Promise<UserPermissions> {
     const permissions = await this.queryUserPermissionsFromDb(userId);
-
     const cacheKey = this.getCacheKey(userId);
 
-    // 缓存1小时
-    await this.cacheManager.set(cacheKey, permissions, 3600 * 1000);
+    try {
+      // 序列化并存入 Redis，设置 15 分钟过期
+      await this.redis.set(
+        cacheKey,
+        JSON.stringify(permissions),
+        'EX',
+        this.CACHE_TTL_SECONDS,
+      );
+      this.logger.debug(`缓存用户权限成功: ${userId}, TTL=${this.CACHE_TTL_SECONDS}s`);
+    } catch (error) {
+      this.logger.error(`缓存用户权限失败: ${userId}`, error);
+    }
 
     return permissions;
   }
 
-  // 获取用户权限（先查缓存，再查数据库）
+  // 获取用户权限（先查 Redis，再查数据库）
   async getUserPermissions(userId: string): Promise<UserPermissions | null> {
     const cacheKey = this.getCacheKey(userId);
 
-    // 1. 先查缓存
-    const cached = await this.cacheManager.get<UserPermissions>(cacheKey);
-    if (cached) {
-      return cached;
+    try {
+      // 1. 先查 Redis
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as UserPermissions;
+        this.logger.debug(`命中缓存: ${userId}`);
+        return parsed;
+      }
+    } catch (error) {
+      this.logger.error(`读取缓存失败: ${userId}`, error);
     }
 
     // 2. 缓存未命中，查数据库并缓存
+    this.logger.debug(`缓存未命中，查询数据库: ${userId}`);
     return this.cacheUserPermissions(userId);
   }
 
   // 清除用户权限缓存
   async clearUserPermissions(userId: string): Promise<void> {
     const cacheKey = this.getCacheKey(userId);
-    await this.cacheManager.del(cacheKey);
+    try {
+      await this.redis.del(cacheKey);
+      this.logger.debug(`清除用户缓存: ${userId}`);
+    } catch (error) {
+      this.logger.error(`清除缓存失败: ${userId}`, error);
+    }
   }
 
   // 批量清除缓存（当角色权限变更时调用）
   async clearPermissionsByRoleId(roleId: string): Promise<void> {
-    // 查询该角色下的所有用户
-    const userRoles = await this.userRoleRepo.find({
-      where: { roleId },
-      select: ['userId'],
-    });
+    try {
+      // 查询该角色下的所有用户
+      const userRoles = await this.userRoleRepo.find({
+        where: { roleId },
+        select: ['userId'],
+      });
 
-    // 清除这些用户的缓存
-    for (const ur of userRoles) {
-      await this.clearUserPermissions(ur.userId);
+      // 清除这些用户的缓存
+      if (userRoles.length > 0) {
+        const keys = userRoles.map((ur) => this.getCacheKey(ur.userId));
+        if (keys.length > 0) {
+          await this.redis.del(...keys);
+          this.logger.debug(`批量清除缓存: roleId=${roleId}, 用户数=${keys.length}`);
+        }
+      }
+    } catch (error) {
+      this.logger.error(`批量清除缓存失败: roleId=${roleId}`, error);
     }
   }
 
@@ -178,7 +209,6 @@ export class PermissionCacheService {
     let currentIds = [...resourceIds];
 
     while (currentIds.length > 0) {
-      // 查询当前这批资源的父元素
       const parents = await this.resourceRepo.find({
         where: {
           id: In(currentIds),
@@ -187,19 +217,17 @@ export class PermissionCacheService {
         select: ['pid'],
       });
 
-      // 获取父ID列表（排除 null 和已存在的）
       const parentIds = parents
         .map((p) => p.pid)
         .filter((pid): pid is string => !!pid && !allResourceIds.has(pid));
 
       if (parentIds.length === 0) break;
 
-      // 将父ID加入集合
       parentIds.forEach((id) => allResourceIds.add(id));
       currentIds = parentIds;
     }
 
-    // 4. 查询所有资源（包括权限资源和父元素）
+    // 4. 查询所有资源
     const whereCondition: any = {
       id: In([...allResourceIds]),
       enabled: 'Y',
@@ -224,7 +252,6 @@ export class PermissionCacheService {
     const map = new Map<string, MenuTreeNode>();
     const roots: MenuTreeNode[] = [];
 
-    // 首先创建所有节点的映射
     resources.forEach((resource) => {
       map.set(resource.id, {
         id: resource.id,
@@ -240,7 +267,6 @@ export class PermissionCacheService {
       });
     });
 
-    // 然后构建树形结构
     resources.forEach((resource) => {
       const node = map.get(resource.id)!;
       if (resource.pid && map.has(resource.pid)) {
@@ -251,18 +277,15 @@ export class PermissionCacheService {
       }
     });
 
-    // 移除空的 children 数组并排序
     const cleanAndSort = (items: MenuTreeNode[]) => {
       items.forEach((item) => {
         if (item.children && item.children.length === 0) {
           delete item.children;
         } else if (item.children) {
-          // 子节点排序
           item.children.sort((a, b) => a.sort - b.sort);
           cleanAndSort(item.children);
         }
       });
-      // 根节点排序
       items.sort((a, b) => a.sort - b.sort);
     };
     cleanAndSort(roots);

@@ -19,18 +19,17 @@ import { WebSocketModule } from '@modules/websocket/websocket.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { FileModule } from './modules/file/file.module';
 import { AppMgmtModule } from './modules/app/app.module';
-import { CacheModule } from '@nestjs/cache-manager';
 import { AiModule } from '@modules/ai/ai.module';
+import { RedisModule } from './modules/redis/redis.module';
+
+// 注意：移除 CacheModule 的导入
+
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-    }), // 全局可用
-    CacheModule.register({
-      isGlobal: true,
-      max: 100, // 最多缓存100条
-      ttl: 3600 * 1000, // 默认缓存1小时（毫秒）
     }),
+    // 移除 CacheModule.register(...)
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -43,7 +42,7 @@ import { AiModule } from '@modules/ai/ai.module';
           password: config.get('DB_PASSWORD'),
           database: config.get('DB_DATABASE'),
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
-          synchronize: false, // 90 张表已存在且结构稳定，关闭自动建表避免 InnoDB 行大小超限 ER_TOO_BIG_ROWSIZE
+          synchronize: false,
           logging: process.env.NODE_ENV === 'development',
         };
       },
@@ -57,6 +56,7 @@ import { AiModule } from '@modules/ai/ai.module';
         };
       },
     }),
+    RedisModule, // 添加 Redis 模块
     WebSocketModule,
     UserModule,
     CategoryModule,

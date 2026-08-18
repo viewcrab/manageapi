@@ -9,11 +9,13 @@ import { UserRole } from '@app/modules/auth/entities/user-role.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 import { PermissionCacheService } from './permission-cache.service';
 import { WebSocketModule } from '../websocket/websocket.module';
+import { RedisModule } from '../redis/redis.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, RoleResource, Role, UserRole, Resource]),
     WebSocketModule,
+    RedisModule,
   ],
   controllers: [RoleController],
   providers: [
