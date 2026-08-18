@@ -42,7 +42,7 @@ import { RedisModule } from './modules/redis/redis.module';
           password: config.get('DB_PASSWORD'),
           database: config.get('DB_DATABASE'),
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
-          synchronize: false,
+          synchronize: process.env.NODE_ENV === 'development',
           logging: process.env.NODE_ENV === 'development',
         };
       },

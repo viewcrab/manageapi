@@ -4,15 +4,18 @@ import { ResourceController } from './resource.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 import { JwtModule } from '@nestjs/jwt';
+import { ResourceModule as ResourceModuleEntity } from './entities/resource-module.entity';
+import { ResourceModuleService } from './resource-module.service';
+import { ResourceModuleController } from './resource-module.controller';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Resource]),
+    TypeOrmModule.forFeature([Resource, ResourceModuleEntity]),
     JwtModule.register({
       secret: process.env.JWT_SECRET, // ⚠️ 生产环境用 .env
       signOptions: { expiresIn: '1d' }, // Token 有效期
     }),
   ],
-  controllers: [ResourceController],
-  providers: [ResourceService],
+  controllers: [ResourceController, ResourceModuleController],
+  providers: [ResourceService, ResourceModuleService],
 })
 export class ResourceModule {}

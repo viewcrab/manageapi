@@ -118,14 +118,13 @@ export class CreateResourceDto {
   icon?: string;
 
   @ApiPropertyOptional({
-    type: () => ExtendDto,
+    type: () => Object,
     description: '扩展配置（JSON 对象）',
   })
   @IsOptional()
   @IsObject()
-  @ValidateNested()
-  @Type(() => ExtendDto)
-  extend?: ExtendDto;
+  @Type(() => Object)
+  extend?: Record<string, any>;
 }
 
 export class UpdateResourceDto extends PartialType(CreateResourceDto) {
