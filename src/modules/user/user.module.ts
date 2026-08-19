@@ -1,3 +1,4 @@
+// src/modules/user/user.module.ts
 import { Module } from '@nestjs/common';
 import { UserService } from './user.service';
 import { QrLoginService } from './qr-login.service';
@@ -9,6 +10,9 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from '@app/common/guards/jwt.strategy';
 import { AuthModule } from '../auth/auth.module';
 import { WebSocketModule } from '../websocket/websocket.module';
+import { RedisModule } from '../redis/redis.module'; // ✅ 新增
+import { ScheduleModule } from '@nestjs/schedule';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
@@ -18,8 +22,11 @@ import { WebSocketModule } from '../websocket/websocket.module';
     }),
     AuthModule,
     WebSocketModule,
+    RedisModule, // ✅ 注入 RedisModule
+    ScheduleModule.forRoot(),
   ],
   controllers: [UserController],
   providers: [UserService, JwtService, JwtStrategy, QrLoginService],
+  exports: [UserService],
 })
 export class UserModule {}

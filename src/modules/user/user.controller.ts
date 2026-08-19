@@ -339,4 +339,27 @@ export class UserController {
   ) {
     return await this.userService.getOnlineUsers(page, pageSize, keyword);
   }
+
+  // ============================================================
+  //  ✅ 新增：取消扫码登录
+  // ============================================================
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/login/qr/cancel')
+  @ApiOperation({ summary: '取消扫码登录会话（PC 端关闭页面时调用）' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async cancelQr(@Body() dto: QrLoginDto) {
+    await this.qrLoginService.cancel(dto.ticket);
+    return { success: true };
+  }
+
+  // ============================================================
+  //  ✅ 新增：手动清理过期会话（管理接口）
+  // ============================================================
+  @UseGuards(AuthGuard('jwt'))
+  @Post('/login/qr/cleanup')
+  @ApiOperation({ summary: '清理过期的扫码会话' })
+  async cleanupQr() {
+    const cleaned = await this.qrLoginService.cleanupExpired();
+    return { cleaned };
+  }
 }
