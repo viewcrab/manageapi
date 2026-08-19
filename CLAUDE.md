@@ -1,214 +1,369 @@
-# 项目架构说明：NestJS 全栈应用
+# NestJS 项目架构文档
 
-## 1. 项目概述
+## 📋 项目概述
 
-这是一个基于 **NestJS** 构建的企业级全栈应用，采用 **模块化** 设计，集成了以下核心能力：
+这是一个基于 **NestJS** 的企业级全栈应用，采用模块化架构，集成了以下核心功能：
 
-- **认证与授权**：JWT + RBAC（基于角色的访问控制），支持权限缓存（Redis）
-- **即时通讯**：基于 [Socket.IO](https://socket.io/) 的 WebSocket 服务，支持单聊、群聊、历史消息、在线状态
-- **文件管理**：上传（临时区）→ 确认入库（永久区）→ 生成访问地址（临时/永久令牌）
-- **AI 代理**：NestJS 作为 BFF，鉴权后转发请求至 Python AI 服务（aiapi）
-- **多端支持**：PC、App、小程序（资源权限按终端类型隔离）
-- **基础设施**：MySQL（TypeORM）、Redis（缓存/会话/限流）、JWT、RSA 加密
-
-------
-
-## 2. 技术栈
-
-| 分类      | 技术                                        |
-| :-------- | :------------------------------------------ |
-| 框架      | NestJS 11                                   |
-| 数据库    | MySQL (TypeORM)                             |
-| 缓存/会话 | Redis (ioredis)                             |
-| 实时通信  | [Socket.IO](https://socket.io/) (WebSocket) |
-| 认证      | Passport (JWT Strategy)                     |
-| 加密      | RSA (node-forge), AES (crypto-js)           |
-| 文档      | Swagger (OpenAPI)                           |
-| 测试      | Jest (单元 + E2E)                           |
-| 语言      | TypeScript                                  |
+- 🔐 **JWT 认证与权限管理**（RBAC）
+- 💬 **实时聊天系统**（WebSocket + 群聊/单聊）
+- 📁 **文件管理**（上传/临时存储/永久存储/流式访问）
+- 🤖 **AI 对话代理**（对接 DeepSeek API）
+- 👨‍👩‍👧 **家庭管理**（家庭创建/成员邀请/审核）
+- 💰 **账单管理**（收支记录/分类统计）
+- 🔄 **快码系统**（数据字典/缓存）
+- 📱 **扫码登录**（PC + App 双端）
 
 ------
 
-## 3. 目录结构与分层职责
+## 🏗️ 架构分层
 
 text
 
 ```
 src/
-├── main.ts                     # 应用入口：全局管道/过滤器/拦截器/CORS/Swagger
-├── app.module.ts               # 根模块：导入所有子模块、全局配置
-├── common/                     # 通用组件
-│   ├── decorators/             # 自定义装饰器（@Public, @RateLimit）
-│   ├── guards/                 # 守卫（JwtAuthGuard, AiRateLimitGuard, JwtStrategy）
-│   ├── interceptors/           # 拦截器（RateLimitHeaderInterceptor）
-│   └── vo/                     # 通用视图对象（PaginatedVo）
-├── config/                     # 配置文件（RSA 密钥）
-├── controller/                 # 根控制器（/api/hello, /api/about）
-├── service/                    # 根服务
-├── entities/                   # 全局实体（User, Category, FileTemp）
-├── filter/                     # 全局异常过滤器 + 响应包装拦截器
-├── modules/                    # 业务模块（按领域划分）
-│   ├── ai/                     # AI 代理模块
-│   ├── app/                    # 应用管理模块
-│   ├── auth/                   # 权限管理模块（角色/资源/缓存）
-│   ├── billing/                # 账单模块
-│   ├── category/               # 分类模块
-│   ├── family/                 # 家庭模块
-│   ├── file/                   # 文件管理模块
-│   ├── quickCode/              # 快码模块（字典数据）
-│   ├── redis/                  # Redis 模块（全局提供 REDIS_CLIENT）
-│   ├── resource/               # 资源管理模块（菜单/页面/按钮权限）
-│   ├── user/                   # 用户模块（登录/注册/扫码/权限）
-│   └── websocket/              # WebSocket 模块（聊天/信令）
-├── types/                      # 全局类型定义（.d.ts）
-└── utils/                      # 工具函数（加密/日志/精确计算）
+├── main.ts                    # 应用入口（全局配置、Swagger、CORS）
+├── app.module.ts              # 根模块（导入所有子模块）
+├── controller/                # 基础控制器（示例）
+├── service/                   # 基础服务（示例）
+├── common/                    # 公共模块
+│   ├── decorators/            # 装饰器（Public、RateLimit、ToNumber）
+│   ├── guards/                # 守卫（JwtAuthGuard、AiRateLimitGuard、JwtStrategy）
+│   ├── interceptors/          # 拦截器（RateLimitHeaderInterceptor）
+│   └── vo/                    # 视图对象（PaginatedVo）
+├── config/                    # 配置（RSA 密钥）
+├── entities/                  # 全局实体（User、Category、FileTemp）
+├── filter/                    # 全局过滤器（异常处理、响应包装）
+├── modules/                   # 业务模块（核心）
+│   ├── ai/                    # AI 代理模块
+│   ├── app/                   # 应用管理模块
+│   ├── auth/                  # 认证授权模块
+│   ├── billing/               # 账单模块
+│   ├── category/              # 分类模块
+│   ├── family/                # 家庭模块
+│   ├── file/                  # 文件管理模块
+│   ├── quickCode/             # 快码模块
+│   ├── redis/                 # Redis 模块
+│   ├── resource/              # 资源管理模块
+│   ├── user/                  # 用户模块
+│   └── websocket/             # WebSocket 聊天模块
+├── types/                     # TypeScript 类型定义
+└── utils/                     # 工具函数（RSA、精确计算、日志）
 ```
 
 
 
 ------
 
-## 4. 核心模块详解
+## 📦 核心模块详解
 
-### 4.1 认证与授权 (Auth + User + Resource)
+### 1. 🔐 认证与权限模块 (`auth/`)
 
-- **JWT 策略** (`jwt.strategy.ts`)：支持从 Header、Cookie、Query 提取 token，校验 `tokenType`（`temp`/`refershToken`），注入 `req.user`
-- **JWT 守卫** (`jwt-auth.guard.ts`)：支持 `@Public()` 跳过认证
-- **RBAC**：
-  - `Resource`：菜单/页面/按钮（带 `system` + `resourceType` 终端隔离）
-  - `Role`：角色（关联 `RoleResource` 表）
-  - `UserRole`：用户关联角色
-- **权限缓存** (`PermissionCacheService`)：Redis 缓存用户权限（15分钟），支持按角色批量失效
+| 文件                               | 功能                             |
+| :--------------------------------- | :------------------------------- |
+| `auth.module.ts`                   | 模块定义，导入 TypeORM、Redis    |
+| `role.controller.ts`               | 角色 CRUD、分配权限、管理用户    |
+| `role.service.ts`                  | 角色业务逻辑 + 权限缓存清除      |
+| `permission-cache.service.ts`      | Redis 缓存用户权限（15分钟 TTL） |
+| `entities/role.entity.ts`          | 角色实体                         |
+| `entities/role-resource.entity.ts` | 角色-资源关联                    |
+| `entities/user-role.entity.ts`     | 用户-角色关联                    |
+| `dto/auth.dto.ts`                  | 角色 DTO                         |
+| `vo/auth.vo.ts`                    | 角色响应 VO                      |
 
-### 4.2 用户模块 (User)
-
-- **登录**：RSA 加密传输密码，支持 `token` + `refreshToken` 双令牌
-- **扫码登录**：基于 Redis 的会话管理（ticket 状态机：pending → scanned → confirmed）
-- **在线状态**：通过 WebSocket 维护，支持多端登录（同一用户多设备同时在线）
-
-### 4.3 文件管理 (File)
-
-- **上传流程**：
-  1. 上传 → 存至 `uploads/temp/{date}/` 并写入 `file_temp` 表（2小时过期）
-  2. 确认入库 → 移动至 `uploads/permanent/{date}/` 并写入 `file_record` 表
-  3. 生成访问地址（临时令牌 / 永久流地址），访问次数 +1
-- **访问控制**：临时令牌（`file_access_token`）2小时过期；永久地址（`/api/file/perm-stream/:id`）无时限
-- **定时清理**：每小时清理过期临时文件和访问令牌
-
-### 4.4 即时通讯 (WebSocket)
-
-- **架构**：NestJS WebSocket Gateway，基于 [Socket.IO](https://socket.io/)
-- **消息存储**：64 张分片表（`chat_messages_0` ~ `chat_messages_63`），按用户 ID 哈希分片
-- **单聊**：`sender`/`receiver` 存用户 `id`，支持多端同步
-- **群聊**：
-  - 群元数据：`chat_group` + 成员表 `chat_group_member`
-  - 群消息同样写入分片表（`group_id` 作为分片键）
-  - 群已读：基于 `last_read_time` 计算未读数
-- **WebRTC 信令**：支持 `webrtc:connect`/`response`/`end`，用于音视频通话
-
-### 4.5 AI 代理 (Ai)
-
-- **职责**：NestJS 作为 BFF，JWT 鉴权后，将请求转发至 Python AI 服务（aiapi:8000）
-- **限流**：`AiRateLimitGuard` 基于 Redis 限流（默认每用户每分钟 10 次）
-- **流式响应**：绕过全局响应包装，直接透传 SSE 流
-
-### 4.6 快码 (QuickCode)
-
-- **用途**：字典数据（如 `PLATFORM`、`BILLING_TYPE`）
-- **缓存**：按 `groupValue` 缓存至 Redis（1小时），减少数据库查询
-
-------
-
-## 5. 数据流向与关键设计
-
-### 5.1 请求生命周期
+**权限模型：**
 
 text
 
 ```
-HTTP Request
-  → 全局 ValidationPipe（校验 DTO）
-  → 全局 JwtAuthGuard（认证，@Public 跳过）
-  → 路由守卫（如 AiRateLimitGuard）
-  → 控制器（Controller）
-  → 服务（Service）
-  → 全局 WrapResponseInterceptor（包装 { code, data, message }）
-  → 全局 HttpExceptionFilter（统一异常格式）
-  → HTTP Response
+用户 → 角色 → 资源（菜单/页面/按钮）
 ```
 
 
 
-### 5.2 文件上传流程
+- 支持 **ADMIN**（全权限）和 **NORMAL** 两种角色类型
+- 资源分：`MENU`（菜单）、`PAGE`（页面）、`ELEMENT`（按钮）
+- 权限缓存：Redis 15 分钟，变更时自动清除
+
+------
+
+### 2. 👤 用户模块 (`user/`)
+
+| 文件                  | 功能                           |
+| :-------------------- | :----------------------------- |
+| `user.controller.ts`  | 用户 CRUD、登录/注册、扫码登录 |
+| `user.service.ts`     | 用户业务逻辑、JWT 签发         |
+| `qr-login.service.ts` | 扫码登录会话管理（Redis）      |
+| `user.dto.ts`         | 登录/注册/查询 DTO             |
+
+**登录方式：**
+
+1. **账号密码登录**（RSA 加密传输）
+2. **扫码登录**（PC 生成二维码 → App 扫码 → 确认）
+3. **Token 刷新**（refresh token 有效期 360 天）
+
+**用户状态：** `enabled: 'Y' | 'N'`
+
+------
+
+### 3. 📁 文件管理模块 (`file/`)
+
+| 文件                                   | 功能                    |
+| :------------------------------------- | :---------------------- |
+| `file.controller.ts`                   | 上传/确认/访问/删除     |
+| `file.service.ts`                      | 文件存储逻辑 + 定时清理 |
+| `entities/file-record.entity.ts`       | 永久文件记录            |
+| `entities/file-access-token.entity.ts` | 临时访问令牌            |
+| `src/entities/file-temp.entity.ts`     | 临时文件记录            |
+
+**存储流程：**
 
 text
 
 ```
-客户端上传 → multer 存至 temp 区 → 返回 tempId
-  → 客户端调用 /confirm → 移动至 permanent 区 → 返回 fileId
-  → 客户端调用 /access/:id → 生成 2 小时临时令牌 → 返回 /temp-stream/:tokenId
-  → 浏览器访问临时地址 → 校验令牌 → 流式返回文件
+上传 → 临时区（2h 过期）→ 确认 → 永久区 → 生成访问地址
 ```
 
 
 
-### 5.3 WebSocket 消息流程
+**访问方式：**
+
+- **临时地址**：`/api/file/temp-stream/:tokenId`（2h 有效期）
+- **永久地址**：`/api/file/perm-stream/:id`（无时限）
+- **批量生成**：支持一次生成多个文件的访问地址
+
+**定时清理：** 每小时清理过期临时文件和访问令牌
+
+------
+
+### 4. 💬 WebSocket 聊天模块 (`websocket/`)
+
+| 文件                          | 功能                             |
+| :---------------------------- | :------------------------------- |
+| `websocket.gateway.ts`        | WebSocket 网关（连接/消息/信令） |
+| `websocket.module.ts`         | 模块定义，启动时建表             |
+| `services/message.service.ts` | 消息存储/查询/已读               |
+| `services/group.service.ts`   | 群聊 CRUD/成员管理               |
+| `entities/message.entity.ts`  | 消息实体（分片表）               |
+| `utils/chat-session.util.ts`  | 分片表路由（64 张表）            |
+| `chat.controller.ts`          | REST 接口（会话列表/群管理）     |
+
+**消息分片策略：**
+
+- 64 张分片表：`chat_messages_0` ~ `chat_messages_63`
+- **单聊**：按 `userId1 + userId2` 哈希路由
+- **群聊**：按 `groupId` 哈希路由
+
+**支持功能：**
+
+- ✅ 单聊/群聊实时消息
+- ✅ 历史消息分页查询
+- ✅ 未读消息统计
+- ✅ 多端登录（PC + App 同时在线）
+- ✅ WebRTC 信令转发（视频/语音通话）
+
+------
+
+### 5. 🤖 AI 代理模块 (`ai/`)
+
+| 文件               | 功能                     |
+| :----------------- | :----------------------- |
+| `ai.controller.ts` | 流式对话接口             |
+| `ai.service.ts`    | 转发请求到 Python AI API |
+| `ai.dto.ts`        | 消息 DTO（含校验）       |
+| `ai.module.ts`     | 模块定义                 |
+
+**流程：**
 
 text
 
 ```
-客户端连接 → 发送 USER_INFO（含 JWT）→ 服务端验证 → 加入在线列表
-  → 发送 CHAT_MESSAGE（单聊/群聊）
-  → 服务端落库（分片表）→ 推送给接收方所有在线设备
-  → 发送方收到 CHAT_MESSAGE_SUCCESS 回执
+前端 → NestJS（JWT 鉴权 + 限流）→ Python AI API（DeepSeek）
 ```
 
 
 
-### 5.4 权限数据流
+**限流：** 默认每用户每分钟 10 次请求（可配置 `AI_RATE_LIMIT_MAX_REQUESTS`）
 
-text
+------
+
+### 6. 🏠 家庭模块 (`family/`)
+
+| 文件                               | 功能                |
+| :--------------------------------- | :------------------ |
+| `family.controller.ts`             | 创建/邀请/申请/审核 |
+| `family.service.ts`                | 家庭业务逻辑        |
+| `entities/family.entity.ts`        | 家庭实体            |
+| `entities/family.member.entity.ts` | 家庭成员实体        |
+
+**成员状态：**
+
+- `PENDING(0)`：待审核
+- `APPROVED(1)`：已加入
+- `REJECTED(2)`：已拒绝
+- `INVITE(4)`：邀请中
+- `DISABLED(5)`：黑名单
+
+**N+1 优化：** 批量查询家庭成员数量，避免循环查询
+
+------
+
+### 7. 💰 账单模块 (`billing/`)
+
+| 文件                    | 功能                     |
+| :---------------------- | :----------------------- |
+| `billing.controller.ts` | 创建/更新/删除/查询/汇总 |
+| `billing.service.ts`    | 账单业务逻辑             |
+| `billing.entity.ts`     | 账单实体                 |
+
+**字段：** `value`（金额）、`platform`（平台）、`billingType`（分类）、`type`（收支）
+
+**汇总：** 按 `platform` 或 `billingType` 分组统计
+
+------
+
+### 8. 📊 快码模块 (`quickCode/`)
+
+| 文件                         | 功能                     |
+| :--------------------------- | :----------------------- |
+| `quickCode.controller.ts`    | 快码组/快码 CRUD         |
+| `quickCode.service.ts`       | 快码业务逻辑             |
+| `quickCode.cache.service.ts` | Redis 缓存（1 小时 TTL） |
+| `quickCode.entity.ts`        | 快码组/快码实体          |
+
+**用途：** 数据字典（平台类型、账单分类、应用类型等）
+
+------
+
+### 9. 🗂️ 资源管理模块 (`resource/`)
+
+| 文件                            | 功能                       |
+| :------------------------------ | :------------------------- |
+| `resource.controller.ts`        | 资源 CRUD + 树形查询       |
+| `resource.service.ts`           | 资源业务逻辑               |
+| `resource-module.controller.ts` | 资源模块 CRUD              |
+| `entities/resource.entity.ts`   | 资源实体（菜单/页面/按钮） |
+
+**资源类型：**
+
+- `MENU`：侧边栏菜单
+- `PAGE`：页面入口
+- `ELEMENT`：按钮/操作
+
+------
+
+### 10. 📱 应用管理模块 (`app/`)
+
+| 文件                             | 功能           |
+| :------------------------------- | :------------- |
+| `app.controller.ts`              | 应用/版本 CRUD |
+| `app.service.ts`                 | 应用业务逻辑   |
+| `entities/app.entity.ts`         | 应用实体       |
+| `entities/app-version.entity.ts` | 应用版本实体   |
+
+------
+
+## 🔧 公共组件
+
+### Guards（守卫）
+
+| 文件                     | 功能                                 |
+| :----------------------- | :----------------------------------- |
+| `jwt-auth.guard.ts`      | JWT 认证（支持 `@Public()` 跳过）    |
+| `jwt.strategy.ts`        | JWT 策略（支持 Header/Cookie/Query） |
+| `ai-rate-limit.guard.ts` | AI 接口限流（Redis 计数）            |
+
+### Interceptors（拦截器）
+
+| 文件                               | 功能                                   |
+| :--------------------------------- | :------------------------------------- |
+| `wrapResponseInterceptor.ts`       | 统一响应格式 `{ data, code, message }` |
+| `rate-limit-header.interceptor.ts` | 添加限流响应头                         |
+
+### Decorators（装饰器）
+
+| 文件                      | 功能                      |
+| :------------------------ | :------------------------ |
+| `public.decorator.ts`     | `@Public()` 跳过 JWT 认证 |
+| `rate-limit.decorator.ts` | `@RateLimit()` 自定义限流 |
+
+### Filters（过滤器）
+
+| 文件                       | 功能                       |
+| :------------------------- | :------------------------- |
+| `http.exception.filter.ts` | 统一异常处理（含日志分级） |
+
+------
+
+## 🗄️ 数据库设计要点
+
+### 分片表策略
+
+- **聊天消息**：64 张分片表（`chat_messages_0` ~ `63`）
+- **路由算法**：哈希取模
+
+### 主键策略
+
+- **UUID**：使用 `nanoid(16)` 生成
+- **自增 ID**：部分表使用 `PrimaryGeneratedColumn`
+
+### 时间字段
+
+- 统一使用 **秒级时间戳**（`getTimeInt()`）
+- `createTime`、`updateTime`、`billingTime`
+
+------
+
+## 🚀 启动方式
+
+bash
 
 ```
-用户登录 → JWT 签发
-  → 请求受保护接口 → JwtAuthGuard 解析 token → req.user 注入
-  → 权限校验（如 @Roles 或自定义守卫）
-  → PermissionCacheService.getUserPermissions(userId) → Redis 缓存 → 若未命中则查 DB 并缓存
-  → 返回权限列表 / 菜单树
+# 开发模式
+pnpm start:dev
+
+# 生产模式
+pnpm build
+pnpm start:prod
+
+# 测试
+pnpm test
+pnpm test:e2e
 ```
 
 
 
 ------
 
-## 6. 环境变量关键配置 (.env)
+## 📚 API 文档
 
-| 变量                          | 说明                                                   |
-| :---------------------------- | :----------------------------------------------------- |
-| `JWT_SECRET`                  | JWT 签名密钥                                           |
-| `TOKEN_NAME`                  | 自定义 Header 中的 Token 名称（默认 `x-access-token`） |
-| `REDIS_HOST/PORT/PASSWORD/DB` | Redis 连接配置                                         |
-| `AI_API_URL`                  | AI 服务地址（Python）                                  |
-| `AI_INTERNAL_KEY`             | NestJS → AI 服务的内部共享密钥                         |
-| `LOG_LEVEL`                   | 日志级别（debug/warn/error）                           |
-| `NODE_ENV`                    | 环境（development/production）                         |
+启动后访问：`http://localhost:3000/api-docs`（Swagger UI）
 
 ------
 
-## 7. 测试策略
+## 🔑 环境变量（`.env`）
 
-- **单元测试**：`*.spec.ts`（Service 层为主，使用 Jest Mock）
-- **E2E 测试**：`test/*.e2e-spec.ts`（Supertest 模拟 HTTP 请求）
-- **覆盖模块**：Billing、Family、User、PermissionCache、RateLimitGuard 等
+| 变量         | 说明        |
+| :----------- | :---------- |
+| `DB_HOST`    | 数据库地址  |
+| `JWT_SECRET` | JWT 密钥    |
+| `REDIS_HOST` | Redis 地址  |
+| `AI_API_URL` | AI API 地址 |
+| `LOG_LEVEL`  | 日志级别    |
 
 ------
 
-## 8. 重要设计决策
+## 🧪 测试文件分布
 
-1. **多端登录**：一个用户可同时多设备在线（PC + App），消息和信令同步到所有设备
-2. **消息分片**：64 张表避免单表过大，按用户 ID 或群 ID 哈希路由
-3. **权限缓存**：Redis 缓存用户权限，角色变更时批量失效
-4. **文件安全**：永久文件不暴露真实路径，通过令牌或流接口访问
-5. **限流降级**：Redis 异常时采用降级策略（允许通过），避免服务完全不可用
-6. **RSA 加密**：密码前端加密传输，后端使用私钥解密
-7. **群聊已读**：基于 `last_read_time` 计算未读数，而非依赖 `isRead` 字段（避免海量更新）
+| 文件                               | 测试对象       |
+| :--------------------------------- | :------------- |
+| `ai-rate-limit.guard.spec.ts`      | AI 限流守卫    |
+| `permission-cache.service.spec.ts` | 权限缓存服务   |
+| `billing.service.spec.ts`          | 账单服务       |
+| `family.service.spec.ts`           | 家庭服务       |
+| `user.service.spec.ts`             | 用户服务       |
+| `logger.spec.ts`                   | 日志工具       |
+| `preciseMath.spec.ts`              | 精确计算工具   |
+| `app.e2e-spec.ts`                  | 端到端测试     |
+| `auth.e2e-spec.ts`                 | 认证端到端测试 |
+
+本回答由 AI 生成，内容仅供参考，请仔细甄别

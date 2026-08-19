@@ -20,6 +20,7 @@ import { FileModule } from './modules/file/file.module';
 import { AppMgmtModule } from './modules/app/app.module';
 import { AiModule } from '@modules/ai/ai.module';
 import { RedisModule } from './modules/redis/redis.module';
+import { ArchitectureModule } from '@modules/architecture/architecture.module';
 
 // 注意：移除 CacheModule 的导入
 
@@ -48,7 +49,7 @@ import { RedisModule } from './modules/redis/redis.module';
           password: config.get('DB_PASSWORD'),
           database: config.get('DB_DATABASE'),
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
-          synchronize: process.env.NODE_ENV === 'development',
+          synchronize: false,
           logging: process.env.NODE_ENV === 'development',
         };
       },
@@ -82,6 +83,7 @@ import { RedisModule } from './modules/redis/redis.module';
     FileModule,
     AppMgmtModule,
     AiModule,
+    ArchitectureModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
