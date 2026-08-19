@@ -16,6 +16,7 @@ import {
 } from './dto/family.dto';
 import { plainToInstance } from 'class-transformer';
 import { getTimeInt } from '@app/utils';
+
 @Injectable()
 export class FamilyService {
   constructor(
@@ -24,10 +25,9 @@ export class FamilyService {
     @InjectRepository(FamilyMember)
     private familyMemberRepository: Repository<FamilyMember>,
     private dataSource: DataSource,
-    // 👈 注入
   ) {}
+
   async create(dto: CreateFamilyDto): Promise<Family> {
-    // ✅ 可选：检查家庭名称是否已存在（全局唯一 or 用户唯一）
     const existing = await this.familyRepository.findOne({
       where: { familyName: dto.familyName },
     });
@@ -38,26 +38,38 @@ export class FamilyService {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
-    // 创建家庭实体
-    const family = this.familyRepository.create({
-      familyName: dto.familyName,
-      desc: dto.desc || '',
-      avatar: dto.avatar || '',
-      ownerId: dto.ownerId,
-    });
 
-    const savedFamily = await queryRunner.manager.save(family);
-    // 保存到数据库
-    const familyMember = this.familyMemberRepository.create({
-      userId: dto.ownerId,
-      familyId: savedFamily.id,
-      role: 'owner',
-      status: 1,
-    });
-    await queryRunner.manager.save(familyMember);
-    await queryRunner.commitTransaction();
-    return savedFamily;
+    try {
+      const family = this.familyRepository.create({
+        familyName: dto.familyName,
+        desc: dto.desc || '',
+        avatar: dto.avatar || '',
+        ownerId: dto.ownerId,
+      });
+
+      const savedFamily = await queryRunner.manager.save(family);
+
+      const familyMember = this.familyMemberRepository.create({
+        userId: dto.ownerId,
+        familyId: savedFamily.id,
+        role: 'owner',
+        status: MemberStatus.APPROVED,
+      });
+      await queryRunner.manager.save(familyMember);
+
+      await queryRunner.commitTransaction();
+      return savedFamily;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
+
+  // ============================================================
+  // ✅ 优化：批量查询家庭成员数量（修复 N+1 问题）
+  // ============================================================
 
   async findAllWithOwner(page: number, pageSize: number, keyword?: string) {
     const skip = (page - 1) * pageSize;
@@ -79,10 +91,8 @@ export class FamilyService {
         'owner.avatar',
       ]);
 
-    // ✅ 添加模糊搜索条件（如果 keyword 存在）
     if (keyword) {
-      const searchKeyword = `%${keyword.trim()}%`; // %张% → 匹配包含“张”的字符串
-
+      const searchKeyword = `%${keyword.trim()}%`;
       queryBuilder.andWhere(
         new Brackets((qb) => {
           qb.where('LOWER(family.familyName) LIKE LOWER(:keyword)', {
@@ -99,7 +109,44 @@ export class FamilyService {
       .take(take)
       .getManyAndCount();
 
-    const list = plainToInstance(FamilyResponseDto, families);
+    if (families.length === 0) {
+      return {
+        list: [],
+        total,
+        page,
+        pageSize,
+      };
+    }
+
+    // ============================================================
+    // ✅ 修复 N+1 查询：批量查询所有家庭的成员数量
+    // ============================================================
+    const familyIds = families.map((f) => f.id);
+
+    // 方案一：使用 TypeORM QueryBuilder 批量查询成员数
+    const memberCounts = await this.familyMemberRepository
+      .createQueryBuilder('member')
+      .select('member.familyId', 'familyId')
+      .addSelect('COUNT(*)', 'count')
+      .where('member.familyId IN (:...familyIds)', { familyIds })
+      .andWhere('member.status = :status', { status: MemberStatus.APPROVED })
+      .groupBy('member.familyId')
+      .getRawMany();
+
+    // 建立 Map：familyId -> memberCount
+    const memberCountMap = new Map<string, number>();
+    for (const row of memberCounts) {
+      memberCountMap.set(row.familyId, parseInt(row.count, 10));
+    }
+
+    // 将成员数量附加到每个家庭
+    const list = families.map((family) => {
+      const familyDto = plainToInstance(FamilyResponseDto, family);
+      return {
+        ...familyDto,
+        memberCount: memberCountMap.get(family.id) || 0,
+      };
+    });
 
     return {
       list,
@@ -108,20 +155,125 @@ export class FamilyService {
       pageSize,
     };
   }
-  // 申请加入家庭
+
+  /**
+   * 方案二：使用原生 SQL 批量查询成员数（性能更优）
+   */
+  async findAllWithOwnerRaw(page: number, pageSize: number, keyword?: string) {
+    const skip = (page - 1) * pageSize;
+    const take = pageSize;
+
+    // 1. 查询家庭列表
+    let query = `
+      SELECT 
+        f.id,
+        f.family_name,
+        f.desc,
+        f.avatar,
+        f.create_time,
+        u.id AS owner_id,
+        u.name AS owner_name,
+        u.nickname AS owner_nickname,
+        u.user_code AS owner_user_code,
+        u.avatar AS owner_avatar
+      FROM family f
+      LEFT JOIN user u ON f.owner_id = u.id
+      WHERE 1=1
+    `;
+
+    const params: any[] = [];
+
+    if (keyword) {
+      query += ` AND (LOWER(f.family_name) LIKE LOWER(?) OR LOWER(f.desc) LIKE LOWER(?))`;
+      const searchKeyword = `%${keyword.trim()}%`;
+      params.push(searchKeyword, searchKeyword);
+    }
+
+    query += ` ORDER BY f.create_time DESC LIMIT ? OFFSET ?`;
+    params.push(pageSize, skip);
+
+    const families = await this.dataSource.query(query, params);
+
+    if (families.length === 0) {
+      return {
+        list: [],
+        total: 0,
+        page,
+        pageSize,
+      };
+    }
+
+    // 2. 查询总数
+    let countQuery = `SELECT COUNT(*) AS total FROM family f WHERE 1=1`;
+    const countParams: any[] = [];
+    if (keyword) {
+      countQuery += ` AND (LOWER(f.family_name) LIKE LOWER(?) OR LOWER(f.desc) LIKE LOWER(?))`;
+      const searchKeyword = `%${keyword.trim()}%`;
+      countParams.push(searchKeyword, searchKeyword);
+    }
+    const countResult = await this.dataSource.query(countQuery, countParams);
+    const total = parseInt(countResult[0]?.total || '0', 10);
+
+    // 3. 批量查询成员数
+    const familyIds = families.map((f: any) => f.id);
+    const memberCountQuery = `
+      SELECT 
+        family_id,
+        COUNT(*) AS count
+      FROM family_member
+      WHERE family_id IN (${familyIds.map(() => '?').join(',')})
+        AND status = ?
+      GROUP BY family_id
+    `;
+    const memberCounts = await this.dataSource.query(memberCountQuery, [
+      ...familyIds,
+      MemberStatus.APPROVED,
+    ]);
+
+    const memberCountMap = new Map<string, number>();
+    for (const row of memberCounts) {
+      memberCountMap.set(row.family_id, parseInt(row.count, 10));
+    }
+
+    // 4. 组装返回数据
+    const list = families.map((family: any) => ({
+      id: family.id,
+      familyName: family.family_name,
+      desc: family.desc,
+      avatar: family.avatar,
+      createTime: family.create_time,
+      memberCount: memberCountMap.get(family.id) || 0,
+      owner: {
+        id: family.owner_id,
+        name: family.owner_name,
+        nickname: family.owner_nickname,
+        userCode: family.owner_user_code,
+        avatar: family.owner_avatar,
+      },
+    }));
+
+    return {
+      list,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  // ============================================================
+  // 以下方法保持不变
+  // ============================================================
+
   async applyToFamily(userId: string, familyId: string): Promise<void> {
-    // 1. 检查家庭是否存在
     const family = await this.familyRepository.findOneBy({ id: familyId });
     if (!family) {
       throw new NotFoundException('家庭不存在');
     }
 
-    // 2. 不能申请加入自己创建的家庭（可选规则）
     if (family.ownerId === userId) {
       throw new BadRequestException('你已是该家庭的家主，无需申请');
     }
 
-    // 3. 检查是否已申请或已加入
     const existing = await this.familyMemberRepository.findOneBy({
       userId,
       familyId,
@@ -134,18 +286,13 @@ export class FamilyService {
       if (existing.status === MemberStatus.PENDING) {
         throw new BadRequestException('你已提交申请，请勿重复操作');
       }
-
       if (existing.status === MemberStatus.DISABLED) {
-        throw new BadRequestException('你已经被该家庭拉入黑名单, 不能申请');
+        throw new BadRequestException('你已经被该家庭拉入黑名单，不能申请');
       }
-
       if (existing.status === MemberStatus.INVITE) {
-        throw new BadRequestException(
-          '你已经被邀请加入该家庭, 请点击同意即可加入',
-        );
+        throw new BadRequestException('你已经被邀请加入该家庭，请点击同意即可加入');
       }
 
-      // 如果是 rejected，允许重新申请 → 可更新状态为 pending
       existing.status = MemberStatus.PENDING;
       await this.familyMemberRepository.save(existing);
       return;
@@ -159,20 +306,16 @@ export class FamilyService {
     await this.familyMemberRepository.save(application);
   }
 
-  // 邀请用户加入家庭
   async inviteToFamily(userId: string, familyId: string): Promise<void> {
-    // 1. 检查家庭是否存在
     const family = await this.familyRepository.findOneBy({ id: familyId });
     if (!family) {
       throw new NotFoundException('家庭不存在');
     }
 
-    // 2. 不能申请加入自己创建的家庭（可选规则）
     if (family.ownerId === userId) {
       throw new BadRequestException('不能邀请家主加入家庭');
     }
 
-    // 3. 检查是否已申请或已加入
     const existing = await this.familyMemberRepository.findOneBy({
       userId,
       familyId,
@@ -185,16 +328,13 @@ export class FamilyService {
       if (existing.status === MemberStatus.PENDING) {
         throw new BadRequestException('该用户已经申请加入该家庭，请审核一下');
       }
-
       if (existing.status === MemberStatus.DISABLED) {
-        throw new BadRequestException('该用户已经被该家庭拉入黑名单, 不能申请');
+        throw new BadRequestException('该用户已经被该家庭拉入黑名单，不能申请');
       }
-
       if (existing.status === MemberStatus.INVITE) {
-        throw new BadRequestException('该用已经被邀请加入该家庭, 等待用户同意');
+        throw new BadRequestException('该用户已经被邀请加入该家庭，等待用户同意');
       }
 
-      // 如果是 rejected，允许重新申请 → 可更新状态为 pending
       existing.status = MemberStatus.PENDING;
       await this.familyMemberRepository.save(existing);
       return;
@@ -208,32 +348,28 @@ export class FamilyService {
     await this.familyMemberRepository.save(application);
   }
 
-  // 批量邀请用户加入家庭
   async batchInviteToFamily(
     userIds: string[],
     familyId: string,
   ): Promise<{ success: boolean; message: string }> {
-    // 1. 检查家庭是否存在
     const family = await this.familyRepository.findOneBy({ id: familyId });
     if (!family) {
       throw new NotFoundException('家庭不存在');
     }
 
-    // 2. 过滤掉家主
     const validUserIds = userIds.filter((userId) => userId !== family.ownerId);
     if (validUserIds.length === 0) {
       return { success: false, message: '没有有效的用户可以邀请' };
     }
 
-    // 3. 批量处理邀请
     const results: Array<{
       userId: string;
       success: boolean;
       message: string;
     }> = [];
+
     for (const userId of validUserIds) {
       try {
-        // 检查是否已申请或已加入
         const existing = await this.familyMemberRepository.findOneBy({
           userId,
           familyId,
@@ -256,26 +392,23 @@ export class FamilyService {
             });
             continue;
           }
-
           if (existing.status === MemberStatus.DISABLED) {
             results.push({
               userId,
               success: false,
-              message: '该用户已经被该家庭拉入黑名单, 不能申请',
+              message: '该用户已经被该家庭拉入黑名单，不能申请',
             });
             continue;
           }
-
           if (existing.status === MemberStatus.INVITE) {
             results.push({
               userId,
               success: false,
-              message: '该用已经被邀请加入该家庭, 等待用户同意',
+              message: '该用户已经被邀请加入该家庭，等待用户同意',
             });
             continue;
           }
 
-          // 如果是 rejected，允许重新申请 → 可更新状态为 pending
           existing.status = MemberStatus.PENDING;
           await this.familyMemberRepository.save(existing);
           results.push({ userId, success: true, message: '邀请成功' });
@@ -300,7 +433,6 @@ export class FamilyService {
     };
   }
 
-  // 获取家庭成员列表
   async getFamilyMembers(familyId: string, status?: number) {
     const queryBuilder = this.familyMemberRepository
       .createQueryBuilder('member')
@@ -310,6 +442,7 @@ export class FamilyService {
     if (status !== undefined) {
       queryBuilder.andWhere('member.status = :status', { status });
     }
+
     const members = await queryBuilder
       .select([
         'member.id',
@@ -339,18 +472,19 @@ export class FamilyService {
       desc: m.desc,
       appliedTime: m.appliedTime,
       approvedTime: m.approvedTime,
-      name: m.user.name,
-      nickname: m.user.nickname,
-      avatar: m.user.avatar,
-      mobile: m.user.mobile,
+      name: m.user?.name,
+      nickname: m.user?.nickname,
+      avatar: m.user?.avatar,
+      mobile: m.user?.mobile,
     }));
   }
 
-  // 审核家庭成员
-  async auditMember(dto: AuditMemberDto, operatorId?: string) {
+  async auditMember(
+    dto: AuditMemberDto,
+    operatorId?: string,
+  ): Promise<{ success: boolean; message: string }> {
     const { memberId, status, desc } = dto;
 
-    // 1. 查找成员记录
     const member = await this.familyMemberRepository.findOne({
       where: { id: memberId },
       relations: ['family'],
@@ -360,7 +494,6 @@ export class FamilyService {
       throw new NotFoundException('成员记录不存在');
     }
 
-    // 2. 检查操作人权限（只有家主或管理员可以审核）
     const family = await this.familyRepository.findOneBy({
       id: member.familyId,
     });
@@ -368,10 +501,8 @@ export class FamilyService {
       throw new NotFoundException('家庭不存在');
     }
 
-    // 检查是否是家主
     const isOwner = family.ownerId === operatorId;
 
-    // 检查是否是管理员
     const operatorMember = await this.familyMemberRepository.findOneBy({
       familyId: member.familyId,
       userId: operatorId,
@@ -385,14 +516,11 @@ export class FamilyService {
       throw new ForbiddenException('只有家主或管理员可以审核成员');
     }
 
-    // 3. 更新状态
     if (status === 1) {
-      // 通过
       member.status = MemberStatus.APPROVED;
       member.approvedTime = getTimeInt();
       member.desc = desc || '审核通过';
     } else if (status === 2) {
-      // 拒绝
       member.status = MemberStatus.REJECTED;
       member.rejectedTime = getTimeInt();
       member.desc = desc || '审核未通过';
@@ -406,13 +534,11 @@ export class FamilyService {
     };
   }
 
-  // 从家庭中移除成员
   async removeMember(
     familyId: string,
     memberId: string,
     operatorId?: string,
   ): Promise<{ success: boolean; message: string }> {
-    // 1. 查找成员记录
     const member = await this.familyMemberRepository.findOne({
       where: { id: memberId, familyId },
       relations: ['family'],
@@ -422,21 +548,17 @@ export class FamilyService {
       throw new NotFoundException('成员记录不存在');
     }
 
-    // 2. 不能移除自己
     if (member.userId === operatorId) {
       throw new ForbiddenException('不能移除自己，如需退出请使用退出功能');
     }
 
-    // 3. 检查操作人权限
     const family = await this.familyRepository.findOneBy({ id: familyId });
     if (!family) {
       throw new NotFoundException('家庭不存在');
     }
 
-    // 家主可以移除任何人
     const isOwner = family.ownerId === operatorId;
 
-    // 管理员可以移除普通成员
     const operatorMember = await this.familyMemberRepository.findOneBy({
       familyId,
       userId: operatorId,
@@ -446,12 +568,10 @@ export class FamilyService {
       operatorMember &&
       (operatorMember.role === 'admin' || operatorMember.role === 'owner');
 
-    // 不能移除家主
     if (member.role === 'owner') {
       throw new ForbiddenException('不能移除家主');
     }
 
-    // 被移除的是管理员，只有家主可以操作
     if (member.role === 'admin' && !isOwner) {
       throw new ForbiddenException('只有家主可以移除管理员');
     }
@@ -460,7 +580,6 @@ export class FamilyService {
       throw new ForbiddenException('只有家主或管理员可以移除成员');
     }
 
-    // 4. 执行移除（软删除，将状态改为已退出）
     member.status = MemberStatus.QUIT;
     member.desc = '被管理员移除';
     await this.familyMemberRepository.save(member);

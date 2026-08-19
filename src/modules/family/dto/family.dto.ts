@@ -44,9 +44,9 @@ export class FamilyResponseDto {
   desc?: string;
   avatar?: string;
   createdAt: Date;
-  owner: ownerDto; // 家主信息
+  owner: ownerDto;
+  memberCount?: number; // ✅ 新增：家庭成员数量
 }
-
 export class QueryFamilyDto {
   @IsOptional()
   @IsInt()
@@ -109,3 +109,5 @@ export class AuditMemberDto {
   @IsString()
   desc?: string;
 }
+
+

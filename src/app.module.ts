@@ -14,7 +14,6 @@ import { FamilyModule } from '@modules/family/family.module';
 import { BillingModule } from '@modules/billing/billing.module';
 import { ResourceModule } from '@modules/resource/resource.module';
 import { AuthModule } from '@modules/auth/auth.module';
-import { QuestionModule } from '@modules/question/question.module';
 import { WebSocketModule } from '@modules/websocket/websocket.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { FileModule } from './modules/file/file.module';
@@ -65,7 +64,6 @@ import { RedisModule } from './modules/redis/redis.module';
     BillingModule,
     ResourceModule,
     AuthModule,
-    QuestionModule,
     ScheduleModule.forRoot(),
     FileModule,
     AppMgmtModule,

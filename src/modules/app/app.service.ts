@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { App } from './entities/app.entity';
 import { AppVersion } from './entities/app-version.entity';
 import { getTimeInt } from '@app/utils';
@@ -29,17 +29,14 @@ export class AppService {
   // ============================ 应用基础信息 ============================
 
   async create(dto: CreateAppDto) {
-    // 按 appCode 查找（不区分 enabled 状态，包含已软删除的记录）
     const exists = await this.appRepo.findOne({
       where: { appCode: dto.appCode },
     });
 
     if (exists) {
-      // 若已存在且处于启用状态，拒绝重复创建
       if (exists.enabled === 'Y') {
         throw new BadRequestException('应用编码已存在');
       }
-      // 若已存在但被软删除（enabled=N），则恢复为可用并以当前提交的信息更新
       const now = getTimeInt();
       Object.assign(exists, {
         ...dto,
@@ -49,7 +46,6 @@ export class AppService {
       return this.appRepo.save(exists);
     }
 
-    // 不存在则正常创建
     const now = getTimeInt();
     const app = this.appRepo.create({
       ...dto,
@@ -65,7 +61,6 @@ export class AppService {
     if (!app) {
       throw new NotFoundException('应用不存在');
     }
-    // 若改了 appCode，校验唯一
     if (dto.appCode && dto.appCode !== app.appCode) {
       const exists = await this.appRepo.findOneBy({ appCode: dto.appCode });
       if (exists && exists.id !== dto.id) {
@@ -76,7 +71,6 @@ export class AppService {
     return this.appRepo.save(app);
   }
 
-  /** 软删除：enabled=N */
   async remove(id: string) {
     const app = await this.appRepo.findOneBy({ id });
     if (!app) {
@@ -109,17 +103,90 @@ export class AppService {
       .take(pageSize)
       .getManyAndCount();
 
-    // 批量查每个应用的最新版本
-    const latestVersions = await Promise.all(
-      list.map((a) => this.findLatestVersion(a.id)),
-    );
-    const listWithLatest = list.map((a, idx) => ({
-      ...a,
-      latestVersion: latestVersions[idx],
-    }));
+    // ============================================================
+    // ✅ 修复 N+1 查询：批量查询所有应用的最新版本
+    // ============================================================
+    const listWithLatest = await this.batchAttachLatestVersions(list);
 
     return { list: listWithLatest, total, page, pageSize };
   }
+
+  /**
+   * ✅ 批量查询应用的最新版本（修复 N+1 问题）
+   *
+   * 原理：
+   * 1. 收集所有应用 ID
+   * 2. 一次性查询所有应用的所有版本
+   * 3. 在内存中建立 Map 映射（按 appId 取 createTime 最大的版本）
+   * 4. 将最新版本附加到每个应用上
+   */
+  private async batchAttachLatestVersions(
+    apps: App[],
+  ): Promise<(App & { latestVersion: AppVersion | null })[]> {
+    if (apps.length === 0) {
+      return [];
+    }
+
+    const appIds = apps.map((app) => app.id);
+
+    // ✅ 方案一：使用 TypeORM QueryBuilder（推荐）
+    // 一次性查出所有应用的所有版本（按 createTime 降序）
+    const allVersions = await this.versionRepo
+      .createQueryBuilder('v')
+      .where('v.appId IN (:...appIds)', { appIds })
+      .andWhere('v.enabled = :enabled', { enabled: 'Y' })
+      .orderBy('v.createTime', 'DESC')
+      .getMany();
+
+    // 在内存中建立 Map：appId -> 最新版本（按 createTime 降序取第一条）
+    const versionMap = new Map<string, AppVersion>();
+    for (const version of allVersions) {
+      if (!versionMap.has(version.appId)) {
+        versionMap.set(version.appId, version);
+      }
+    }
+
+    // 将最新版本附加到每个应用上
+    return apps.map((app) => ({
+      ...app,
+      latestVersion: versionMap.get(app.id) || null,
+    }));
+  }
+
+  /**
+   * ✅ 方案一优化版：使用 DISTINCT ON 或 ROW_NUMBER（PostgreSQL）
+   * 如果使用 PostgreSQL，可以这样优化：
+   */
+  private async batchAttachLatestVersionsPg(
+    apps: App[],
+  ): Promise<(App & { latestVersion: AppVersion | null })[]> {
+    if (apps.length === 0) {
+      return [];
+    }
+
+    const appIds = apps.map((app) => app.id);
+
+    // PostgreSQL 使用 DISTINCT ON
+    const latestVersions = await this.versionRepo
+      .createQueryBuilder('v')
+      .distinctOn(['v.appId'])
+      .where('v.appId IN (:...appIds)', { appIds })
+      .andWhere('v.enabled = :enabled', { enabled: 'Y' })
+      .orderBy('v.appId', 'ASC')
+      .addOrderBy('v.createTime', 'DESC')
+      .getMany();
+
+    const versionMap = new Map<string, AppVersion>();
+    for (const version of latestVersions) {
+      versionMap.set(version.appId, version);
+    }
+
+    return apps.map((app) => ({
+      ...app,
+      latestVersion: versionMap.get(app.id) || null,
+    }));
+  }
+
 
   async findOne(id: string) {
     const app = await this.appRepo.findOneBy({ id, enabled: 'Y' });
@@ -132,7 +199,6 @@ export class AppService {
 
   // ============================ 版本记录 ============================
 
-  /** 获取某应用最新版本（按 createTime 降序取第一条） */
   private async findLatestVersion(appId: string): Promise<AppVersion | null> {
     return this.versionRepo.findOne({
       where: { appId, enabled: 'Y' },
@@ -141,12 +207,10 @@ export class AppService {
   }
 
   async createVersion(dto: CreateAppVersionDto) {
-    // 校验应用存在
     const app = await this.appRepo.findOneBy({ id: dto.appId, enabled: 'Y' });
     if (!app) {
       throw new NotFoundException('应用不存在');
     }
-    // 校验同一应用下 version 唯一
     const dup = await this.versionRepo.findOneBy({
       appId: dto.appId,
       version: dto.version,
@@ -154,7 +218,6 @@ export class AppService {
     if (dup) {
       throw new BadRequestException('该版本号已存在');
     }
-    // packageFileId 与 accessUrl 至少填一个
     if (!dto.packageFileId && !dto.accessUrl) {
       throw new BadRequestException('包文件和访问 URL 至少填写一个');
     }
@@ -173,7 +236,6 @@ export class AppService {
     if (!ver) {
       throw new NotFoundException('版本不存在');
     }
-    // 若改了 version，校验同应用下唯一
     if (dto.version && dto.version !== ver.version) {
       const dup = await this.versionRepo.findOneBy({
         appId: ver.appId,
@@ -183,9 +245,10 @@ export class AppService {
         throw new BadRequestException('该版本号已存在');
       }
     }
-    // 若同时清空了包文件和 URL（两者都为空字符串或 undefined），校验
-    const newPkg = dto.packageFileId !== undefined ? dto.packageFileId : ver.packageFileId;
-    const newUrl = dto.accessUrl !== undefined ? dto.accessUrl : ver.accessUrl;
+    const newPkg =
+      dto.packageFileId !== undefined ? dto.packageFileId : ver.packageFileId;
+    const newUrl =
+      dto.accessUrl !== undefined ? dto.accessUrl : ver.accessUrl;
     if (!newPkg && !newUrl) {
       throw new BadRequestException('包文件和访问 URL 至少保留一个');
     }

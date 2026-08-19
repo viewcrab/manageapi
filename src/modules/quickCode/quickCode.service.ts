@@ -139,6 +139,7 @@ export class QuickCodeService {
     return QuickCode;
   }
 
+
   async create(dto: QuickCode): Promise<QuickCode> {
     // 1. 检查 value 唯一性
     const exists = await this.quickCodeRepository.findOneBy({
@@ -316,4 +317,17 @@ export class QuickCodeService {
       await this.rebuildPathAndChildren(child);
     }
   }
+
+  /**
+ * 根据 ID 查询快码组（用于缓存清除前获取 groupValue）
+ */
+  async findGroupById(id: number): Promise<QuickCodeGroup> {
+    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    if (!group) {
+      throw new NotFoundException(`快码组 ID ${id} 不存在`);
+    }
+    return group;
+  }
+
+  
 }
