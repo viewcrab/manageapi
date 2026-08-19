@@ -39,9 +39,11 @@ import {
 import { privateKey } from '@app/config/rsaKey';
 import { JwtService } from '@nestjs/jwt';
 import { PermissionCacheService } from '../auth/permission-cache.service';
-
+import { JwtAuthGuard } from '@app/common/guards/jwt-auth.guard';
+import { Public } from '@app/common/decorators/public.decorator';
 @ApiTags('用户管理')
 @Controller('/api/user')
+@UseGuards(JwtAuthGuard)
 export class UserController {
   constructor(
     private readonly userService: UserService,
@@ -51,7 +53,6 @@ export class UserController {
   ) {}
 
   @Post('/create')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '创建用户' })
   @ApiBody({ type: CreateUserDto })
   @ApiResponse({ status: 201, description: '用户创建成功' })
@@ -62,7 +63,6 @@ export class UserController {
   }
 
   @Post('/update')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '更新用户' })
   @ApiBody({ type: UpdateUserDto })
   @ApiResponse({ status: 200, description: '用户更新成功' })
@@ -73,7 +73,6 @@ export class UserController {
   }
 
   @Delete(':id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除用户' })
   @ApiResponse({ status: 200, description: '用户删除成功' })
   async remove(@Param('id') id: string, @Req() req: ReqContext) {
@@ -82,7 +81,6 @@ export class UserController {
   }
 
   @Get('/query')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '获取用户列表（支持分页和搜索）' })
   @ApiQuery({ name: 'userCode', required: false, type: String })
   @ApiQuery({ name: 'name', required: false, type: String })
@@ -133,7 +131,6 @@ export class UserController {
   }
 
   @Get('/detail')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '获取用户详情' })
   @ApiQuery({ name: 'id', required: true, type: String })
   @ApiResponse({ status: 200, description: '返回用户详情' })
@@ -146,7 +143,7 @@ export class UserController {
     const res = await this.userService.findUserCode('admin', 'admin');
     return res;
   }
-
+  @Public()
   @Post('/login')
   @ApiResponse({
     status: 200,
@@ -169,6 +166,7 @@ export class UserController {
     }
   }
 
+  @Public()
   @Post('/register')
   async register(@Body() data: UserRegisterParams) {
     return {
@@ -179,12 +177,12 @@ export class UserController {
     };
   }
 
+  @Public()
   @Get('/rsa')
   getRsaKey() {
     return generateRsaKeyPair();
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/login/token')
   tokenLogin(@Req() req: ReqContext): string {
     const user = req.user;
@@ -201,7 +199,7 @@ export class UserController {
       },
     );
   }
-
+  @Public()
   @Post('/login/pc')
   async loginPc(
     @Body() data: LoginDto,
@@ -220,12 +218,14 @@ export class UserController {
     return res;
   }
 
+  @Public()
   @Post('/login/qr/create')
   @ApiOperation({ summary: '创建扫码登录会话（返回一次性 ticket）' })
   async createQrSession() {
     return this.qrLoginService.create();
   }
 
+  @Public()
   @Get('/login/qr/status')
   @ApiOperation({ summary: '轮询扫码登录状态（confirmed 时下发 PC token）' })
   @ApiQuery({ name: 'ticket', required: true, type: String })
@@ -233,7 +233,6 @@ export class UserController {
     return this.qrLoginService.getStatus(ticket);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Post('/login/qr/scan')
   @ApiOperation({ summary: 'App 扫码后标记已扫码（PC 端显示待确认）' })
   @UsePipes(new ValidationPipe({ transform: true }))
@@ -241,7 +240,6 @@ export class UserController {
     return this.qrLoginService.scan(dto.ticket, req.user?.id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Post('/login/qr/confirm')
   @ApiOperation({ summary: 'App 确认登录（PC 端随后轮询拿到 token）' })
   @UsePipes(new ValidationPipe({ transform: true }))
@@ -249,7 +247,6 @@ export class UserController {
     return this.qrLoginService.confirm(dto.ticket, req.user?.id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Post('/logout')
   @ApiOperation({ summary: '退出登录（清除 app_refresh_token）' })
   @ApiResponse({ status: 200, description: '退出成功' })
@@ -258,7 +255,6 @@ export class UserController {
     return { message: '退出成功' };
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/permissions')
   @ApiOperation({ summary: '获取当前用户权限' })
   @ApiResponse({ status: 200, description: '返回用户权限列表' })
@@ -276,7 +272,6 @@ export class UserController {
     };
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Post('/permissions/refresh')
   @ApiOperation({ summary: '刷新当前用户权限缓存' })
   @ApiResponse({ status: 200, description: '刷新成功' })
@@ -295,7 +290,6 @@ export class UserController {
     };
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/menu-tree')
   @ApiOperation({ summary: '获取当前用户的菜单树' })
   @ApiQuery({
@@ -317,7 +311,6 @@ export class UserController {
     return menuTree;
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/message')
   @ApiOperation({ summary: '获取当前用户信息' })
   @ApiResponse({ status: 200, description: '获取当前用户信息' })
@@ -325,7 +318,6 @@ export class UserController {
     return await this.userService.findOne(req.user?.id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/online')
   @ApiOperation({ summary: '获取在线用户列表' })
   @ApiResponse({ status: 200, description: '获取在线用户列表' })
@@ -343,7 +335,6 @@ export class UserController {
   // ============================================================
   //  ✅ 新增：取消扫码登录
   // ============================================================
-  @UseGuards(AuthGuard('jwt'))
   @Post('/login/qr/cancel')
   @ApiOperation({ summary: '取消扫码登录会话（PC 端关闭页面时调用）' })
   @UsePipes(new ValidationPipe({ transform: true }))
@@ -355,7 +346,6 @@ export class UserController {
   // ============================================================
   //  ✅ 新增：手动清理过期会话（管理接口）
   // ============================================================
-  @UseGuards(AuthGuard('jwt'))
   @Post('/login/qr/cleanup')
   @ApiOperation({ summary: '清理过期的扫码会话' })
   async cleanupQr() {

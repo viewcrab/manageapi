@@ -5,9 +5,13 @@ import {
   IsOptional,
   IsIn,
   IsNumberString,
+  Min,
+  Max,
+  IsInt,
+  IsBoolean
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
+import { Type } from 'class-transformer';
 // 登录 DTO
 export class LoginDto {
   @IsNotEmpty()
@@ -17,7 +21,6 @@ export class LoginDto {
 
   @IsNotEmpty()
   @IsString()
-  @Length(5, 32)
   @ApiProperty({
     description: '密码（RSA加密后）',
     example: 'encrypted_password',
@@ -179,14 +182,27 @@ export class QueryUserDto {
   excludeUserId?: string;
 
   @IsOptional()
-  @IsNumberString()
-  @ApiPropertyOptional({ description: '页码', example: '1' })
+  @Type(() => Number)  // ✅ 自动将字符串转为数字
+  @IsInt()             // ✅ 验证是否为整数
+  @Min(1)              // ✅ 最小值为 1
   page?: number;
 
   @IsOptional()
-  @IsNumberString()
+  @Type(() => Number)  // ✅ 自动将字符串转为数字
+  @IsInt()             // ✅ 验证是否为整数
+  @Min(1)              // ✅ 最小值为 1
+  @Max(100)            // ✅ 最大值为 100
   @ApiPropertyOptional({ description: '每页数量', example: '10' })
   pageSize?: number;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  @ApiPropertyOptional({
+    description: '是否在线（true=在线，false=离线，不传=全部）',
+    example: true,
+  })
+  isOnline?: boolean;
 }
 
 // 用户ID DTO

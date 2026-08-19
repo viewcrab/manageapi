@@ -27,6 +27,13 @@ import { RedisModule } from './modules/redis/redis.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: (config) => {
+        // ✅ 启动时校验关键配置
+        if (!config.JWT_SECRET) {
+          throw new Error('JWT_SECRET is required in environment variables');
+        }
+        return config;
+      },
     }),
     // 移除 CacheModule.register(...)
     TypeOrmModule.forRootAsync({
@@ -49,9 +56,16 @@ import { RedisModule } from './modules/redis/redis.module';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error('JWT_SECRET is not configured');
+        }
         return {
-          secret: config.get<string>('JWT_SECRET'),
-          signOptions: { expiresIn: config.get('JWT_EXPIRES_IN', '3600s') },
+          secret,
+          signOptions: {
+            expiresIn: config.get('JWT_EXPIRES_IN', '3600s'),
+            issuer: config.get('JWT_ISSUER', 'my-app'),
+          },
         };
       },
     }),
