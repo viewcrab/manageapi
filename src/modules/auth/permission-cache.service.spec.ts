@@ -1,0 +1,94 @@
+// modules/auth/permission-cache.service.spec.ts
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { PermissionCacheService } from './permission-cache.service';
+import { UserRole } from './entities/user-role.entity';
+import { RoleResource } from './entities/role-resource.entity';
+import { Resource } from '@app/modules/resource/entities/resource.entity';
+import Redis from 'ioredis';
+
+describe('PermissionCacheService', () => {
+  let service: PermissionCacheService;
+  let mockRedis: jest.Mocked<Redis>;
+
+  beforeEach(async () => {
+    mockRedis = {
+      get: jest.fn(),
+      set: jest.fn(),
+      del: jest.fn(),
+    } as any;
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        PermissionCacheService,
+        {
+          provide: 'REDIS_CLIENT',
+          useValue: mockRedis,
+        },
+        {
+          provide: getRepositoryToken(UserRole),
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: getRepositoryToken(RoleResource),
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: getRepositoryToken(Resource),
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<PermissionCacheService>(PermissionCacheService);
+  });
+
+  it('应该被定义', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('getUserPermissions', () => {
+    it('缓存命中时返回缓存数据', async () => {
+      const mockPermissions = {
+        userId: 'user_123',
+        roleIds: ['role_1', 'role_2'],
+        resourceIds: ['res_1', 'res_2'],
+        elementIds: ['elem_1'],
+        cachedAt: Date.now(),
+      };
+
+      mockRedis.get.mockResolvedValue(JSON.stringify(mockPermissions));
+
+      const result = await service.getUserPermissions('user_123');
+
+      expect(result).toEqual(mockPermissions);
+      expect(mockRedis.get).toHaveBeenCalled();
+    });
+
+    it('缓存未命中时查询数据库并缓存', async () => {
+      mockRedis.get.mockResolvedValue(null);
+      mockRedis.set.mockResolvedValue('OK');
+
+      const result = await service.getUserPermissions('user_123');
+
+      expect(result).toBeDefined();
+      expect(mockRedis.set).toHaveBeenCalled();
+    });
+  });
+
+  describe('clearUserPermissions', () => {
+    it('应该清除用户缓存', async () => {
+      mockRedis.del.mockResolvedValue(1);
+
+      await service.clearUserPermissions('user_123');
+
+      expect(mockRedis.del).toHaveBeenCalledWith(expect.stringContaining('user_123'));
+    });
+  });
+});

@@ -1,4 +1,4 @@
-// billing.controller.ts
+// modules/billing/billing.controller.ts
 import {
   Controller,
   Get,
@@ -12,6 +12,7 @@ import {
   UsePipes,
   ValidationPipe,
   Req,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { BillingService } from './billing.service';
@@ -25,15 +26,17 @@ import {
 } from './billing.dto';
 import { Billing } from './billing.entity';
 import { AuthGuard } from '@nestjs/passport';
+
 @Controller('/api/billings')
 @UseGuards(AuthGuard('jwt'))
+@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}
+
   @Post('/create')
   @ApiOperation({ summary: '创建新账单' })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
-  @UsePipes(new ValidationPipe({ transform: true }))
   create(@Body() dto: CreateBillingDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     return this.billingService.create(dto, userId);
@@ -43,14 +46,12 @@ export class BillingController {
   @ApiOperation({ summary: '创建收入' })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
-  @UsePipes(new ValidationPipe({ transform: true }))
   createInput(@Body() dto: CreateInputDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     return this.billingService.create(dto, userId);
   }
 
   @Put('/update')
-  @UsePipes(new ValidationPipe({ transform: true }))
   update(@Body() dto: UpdateBillingDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     dto.platform = dto.platform || '';
@@ -58,35 +59,13 @@ export class BillingController {
     return this.billingService.update(dto, userId);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string, @Req() req: AnyObject) {
+  @Delete('/:id')
+  remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     return this.billingService.softRemove(id, userId);
   }
 
   @Post('/query')
-  @UsePipes(new ValidationPipe({ transform: true }))
-  @ApiResponse({
-    status: 200,
-    description: '查询成功',
-    schema: {
-      properties: {
-        data: {
-          type: 'array',
-          items: { $ref: '#/components/schemas/Billing' },
-        },
-        total: { type: 'number' },
-        page: { type: 'number' },
-        pageSize: { type: 'number' },
-      },
-    },
-  })
-  findAll(@Body() dto: QueryBillingDto) {
-    return this.billingService.findAll(dto);
-  }
-
-  @Post('/query')
-  @UsePipes(new ValidationPipe({ transform: true }))
   @ApiResponse({
     status: 200,
     description: '查询成功',
@@ -128,7 +107,6 @@ export class BillingController {
       },
     },
   })
-  @UsePipes(new ValidationPipe({ transform: true }))
   async getSummaryByPlatform(
     @Query() query: BillingSummaryDto,
     @Req() req: AnyObject,

@@ -35,17 +35,14 @@ export class AiRateLimitGuard implements CanActivate {
   private readonly keyPrefix: string;
 
   constructor(@Inject('REDIS_CLIENT') private readonly redis: Redis) {
-    // 从环境变量读取配置，支持灵活调整
     this.maxRequests = parseInt(process.env.AI_RATE_LIMIT_MAX_REQUESTS || '10', 10);
     this.windowSeconds = parseInt(process.env.AI_RATE_LIMIT_WINDOW_SECONDS || '60', 10);
     this.keyPrefix = process.env.AI_RATE_LIMIT_KEY_PREFIX || 'ai:ratelimit';
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    
     const request = context.switchToHttp().getRequest();
 
-    // 优先用 JWT 用户 ID 作为限流 key，未登录用 IP fallback
     const userId: string | undefined = (request.user as any)?.id;
     const ip =
       request.ip ||
@@ -58,7 +55,6 @@ export class AiRateLimitGuard implements CanActivate {
       const current = await this.redis.get(key);
 
       if (!current) {
-        // 首次请求：设置计数为 1，并设置过期时间
         await this.redis.set(key, '1', 'EX', this.windowSeconds);
         return true;
       }
@@ -66,20 +62,22 @@ export class AiRateLimitGuard implements CanActivate {
       const count = parseInt(current, 10);
 
       if (count >= this.maxRequests) {
-        // 获取剩余时间，返回给客户端
         const ttl = await this.redis.ttl(key);
+        const remainingSeconds = ttl > 0 ? ttl : 1;
+
         this.logger.warn(
           `[RATE-LIMIT] key=${key} count=${count}/${this.maxRequests} ` +
-            `window=${this.windowSeconds}s — 已拒绝，剩余 ${ttl}s 后重置`,
+          `window=${this.windowSeconds}s — 已拒绝，剩余 ${remainingSeconds}s 后重置`,
         );
-        // 抛出 HTTP 429 状态码，更符合 RESTful 规范
+
+        // ✅ 直接抛出 HttpException，不要被 catch 捕获
         throw new HttpException(
           {
             code: 429,
             success: false,
-            message: `请求过于频繁，请 ${ttl} 秒后重试`,
+            message: `请求过于频繁，请 ${remainingSeconds} 秒后重试`,
             data: {
-              retryAfter: ttl,
+              retryAfter: remainingSeconds,
               limit: this.maxRequests,
               remaining: 0,
             },
@@ -88,9 +86,7 @@ export class AiRateLimitGuard implements CanActivate {
         );
       }
 
-      // 原子递增
       const newCount = await this.redis.incr(key);
-      // 确保过期时间存在（防止计数未过期但过期时间丢失的极端情况）
       await this.redis.expire(key, this.windowSeconds);
 
       this.logger.debug(
@@ -99,7 +95,12 @@ export class AiRateLimitGuard implements CanActivate {
 
       return true;
     } catch (error) {
-      // Redis 异常时，采用熔断策略：允许通过（避免影响业务）
+      // ✅ 如果是 HttpException，重新抛出（不处理）
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // ✅ 只有 Redis 异常时才走降级策略
       this.logger.error(`[RATE-LIMIT] Redis 操作失败: ${error.message}，采用降级策略允许通过`);
       return true;
     }

@@ -7,24 +7,35 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
 import { join } from 'path';
 import { getLogLevels, isProduction } from './utils/logger';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
-  // ✅ 使用统一的日志配置
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: getLogLevels(),
     abortOnError: !isProduction(),
   });
 
-  // ✅ 直接创建 Logger 实例，而不是从容器获取
   const logger = new Logger('Bootstrap');
+
+  // ✅ 全局验证管道
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // 自动过滤 DTO 中未定义的字段
+      forbidNonWhitelisted: true, // 如果有未定义字段，直接报错
+      transform: true, // 自动将 payload 转为 DTO 类实例
+      transformOptions: {
+        enableImplicitConversion: true, // 启用隐式类型转换
+      },
+      // 开发环境显示详细错误信息，生产环境简化
+      disableErrorMessages: !isProduction() ? false : true,
+    }),
+  );
 
   // 静态文件服务
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/static/',
   });
 
-  // CORS 配置
   app.enableCors({
     origin: (origin, callback) => {
       callback(null, true);
@@ -65,15 +76,12 @@ async function bootstrap() {
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
 
-  // ✅ 使用统一 Logger 记录启动信息
   logger.log(`🚀 应用已启动: http://localhost:${port}`);
   logger.log(`📚 API 文档: http://localhost:${port}/api-docs`);
   logger.log(`🌍 环境: ${process.env.NODE_ENV || 'development'}`);
-  logger.log(`📝 日志级别: ${process.env.LOG_LEVEL || 'default'}`);
 }
 
 bootstrap().catch((error) => {
-  // ✅ 使用统一的错误日志
   const logger = new Logger('Bootstrap');
   logger.error('启动应用失败:', error.stack);
   process.exit(1);

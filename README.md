@@ -44,18 +44,18 @@ $ pnpm run start:dev
 $ pnpm run start:prod
 ```
 
-## Run tests
+# 运行所有单元测试
+pnpm test --clearCache
+pnpm test
 
-```bash
-# unit tests
-$ pnpm run test
+# 监听模式
+pnpm test:watch
 
-# e2e tests
-$ pnpm run test:e2e
+# 生成覆盖率报告
+pnpm test:cov
 
-# test coverage
-$ pnpm run test:cov
-```
+# 运行 E2E 测试
+pnpm test:e2e
 
 ## Deployment
 

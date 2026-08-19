@@ -1,35 +1,43 @@
 const fs = require('fs');
 const path = require('path');
 
-// 配置项
-const SRC_DIR = path.join(__dirname, 'src');
+// ================= 配置项 =================
+// 1. 支持配置多个需要读取的文件夹
+const SOURCE_DIRS = [
+  path.join(__dirname, 'src'),
+  path.join(__dirname, 'test'),
+  path.join(__dirname, 'uploads'),
+  // 你可以继续添加更多文件夹，例如: path.join(__dirname, 'lib')
+];
+
 // 额外需要读取的根目录文件（包含环境变量文件）
-const ROOT_FILES_TO_INCLUDE = ['.env', '.env.production']; 
+const ROOT_FILES_TO_INCLUDE = ['.env', '.env.production', 'package.json']; 
 const OUTPUT_FILE = path.join(__dirname, 'say/index.md');
 
 // 允许读取的代码文件后缀
-const ALLOWED_EXTENSIONS = ['.js', '.ts', '.jsx', '.tsx', '.vue', '.css', '.scss', '.html', '.json', '.md'];
+const ALLOWED_EXTENSIONS = ['.js', '.ts', '.jsx', '.tsx', '.vue', '.css', '.scss', '.html', '.json', '.md', '.swift', '.plist', '.xml', '.kt', '.java', '.dart'];
+
+// ================= 工具函数 =================
 
 // 递归读取文件夹内容的函数
-async function readDirRecursive(dir, results = []) {
+// 增加 baseDir 参数，用于计算相对路径
+async function readDirRecursive(dir, baseDir, results = []) {
   const files = await fs.promises.readdir(dir, { withFileTypes: true });
 
   for (const file of files) {
     const fullPath = path.join(dir, file.name);
     if (file.isDirectory()) {
-      // 如果是文件夹，继续递归读取
-      await readDirRecursive(fullPath, results);
+      await readDirRecursive(fullPath, baseDir, results);
     } else {
-      // 提取文件后缀
       const ext = path.extname(file.name).toLowerCase();
-      // 判断是否为允许的代码文件
       const isAllowedCodeFile = ALLOWED_EXTENSIONS.includes(ext);
 
       if (isAllowedCodeFile) {
         try {
           const content = await fs.promises.readFile(fullPath, 'utf-8');
           results.push({
-            path: path.relative(SRC_DIR, fullPath),
+            // 2. 使用传入的 baseDir 来计算相对路径
+            path: path.relative(baseDir, fullPath),
             content: content
           });
         } catch (err) {
@@ -47,71 +55,84 @@ function getLanguage(filePath) {
   const langMap = {
     js: 'javascript', ts: 'typescript', jsx: 'jsx', tsx: 'tsx',
     vue: 'vue', css: 'css', scss: 'scss', html: 'html', json: 'json', md: 'markdown',
-    env: 'dotenv' // 为 .env 文件指定高亮语言
+    env: 'dotenv' 
   };
   return langMap[ext] || ext || 'text';
 }
 
-// 主执行函数
+// ================= 主执行函数 =================
 async function main() {
-  if (!fs.existsSync(SRC_DIR)) {
-    console.error('错误: 找不到 src 文件夹，请确保脚本在正确的目录下运行。');
+  // 3. 过滤掉不存在的目录，并给出提示
+  const validDirs = SOURCE_DIRS.filter(dir => {
+    const exists = fs.existsSync(dir);
+    if (!exists) {
+      console.warn(`⚠️ 警告: 找不到文件夹 ${dir}，已跳过。`);
+    }
+    return exists;
+  });
+
+  if (validDirs.length === 0 && ROOT_FILES_TO_INCLUDE.length === 0) {
+    console.error('错误: 没有任何有效的源文件夹或环境变量文件，请检查配置。');
     return;
   }
 
-  console.log('正在读取 src 文件夹及环境变量文件...');
-  const fileContents = await readDirRecursive(SRC_DIR);
+  console.log(`正在读取 ${validDirs.length} 个文件夹及环境变量文件...`);
+  
+  // 4. 按指定的目录名称进行分组读取
+  const groupedFiles = {};
+  for (const dir of validDirs) {
+    const dirName = path.basename(dir); // 获取文件夹名称，如 'src'
+    // 以项目根目录 (__dirname) 作为基准计算相对路径，这样路径会包含 'src/xxx'
+    const dirFiles = await readDirRecursive(dir, __dirname); 
+    
+    if (dirFiles.length > 0) {
+      groupedFiles[dirName] = dirFiles;
+    }
+  }
 
-  // 1. 额外读取根目录下的 .env 和 .env.production
+  // 额外读取根目录下的环境变量文件，归入 "总体" 分组
+  const rootFiles = [];
   for (const fileName of ROOT_FILES_TO_INCLUDE) {
-    const filePath = path.join(SRC_DIR, fileName);
+    const filePath = path.join(__dirname, fileName); 
     if (fs.existsSync(filePath)) {
       try {
         const content = await fs.promises.readFile(filePath, 'utf-8');
-        // 将路径设为文件名，方便后续归类到 "总体"
-        fileContents.push({ path: fileName, content: content });
+        rootFiles.push({ path: fileName, content: content });
       } catch (err) {
         console.error(`读取环境变量文件失败: ${filePath}`, err.message);
       }
     }
   }
-
-  // 2. 按第一层路径进行分组
-  const groupedFiles = {};
-  for (const file of fileContents) {
-    const pathParts = file.path.split(path.sep);
-    // 判断它是不是一个直接放在 src 下的文件（没有子文件夹层级）
-    const isDirectFile = pathParts.length === 1;
-    
-    // 如果是直接的文件（包含 .env），归入 "总体"；否则使用第一层文件夹名称
-    const topLevelDir = isDirectFile ? '总体' : pathParts[0]; 
-
-    if (!groupedFiles[topLevelDir]) {
-      groupedFiles[topLevelDir] = [];
-    }
-    groupedFiles[topLevelDir].push(file);
+  if (rootFiles.length > 0) {
+    groupedFiles['总体'] = rootFiles;
   }
 
-  // 3. 格式化输出内容
+  // 格式化输出内容
   const outputBlocks = [];
   for (const [topDir, files] of Object.entries(groupedFiles)) {
-    // 每个分组生成一个 # 大标题
+    // # 标题为指定的目录名称
     let block = `# ${topDir}\n`;
     
-    // 遍历该分组下的所有文件，生成 ## 路径和代码块
     for (const file of files) {
       const language = getLanguage(file.path);
+      // ## 二级标题为完整相对路径
       block += `## ${file.path}\n内容是：\n\`\`\`${language}\n${file.content}\n\`\`\`\n\n`;
     }
     
-    outputBlocks.push(block.trim()); // 去除尾部多余换行
+    outputBlocks.push(block.trim()); 
   }
 
-  const outputData = outputBlocks.join('\n\n'); // 分组之间用两个换行符隔开
+  const outputData = outputBlocks.join('\n\n'); 
 
-  // 写入到 txt 文件
+  // 确保输出目录存在
+  const outputDir = path.dirname(OUTPUT_FILE);
+  if (!fs.existsSync(outputDir)) {
+    await fs.promises.mkdir(outputDir, { recursive: true });
+  }
+
+  // 写入到 md 文件
   await fs.promises.writeFile(OUTPUT_FILE, outputData, 'utf-8');
-  console.log(`✅ 成功! 共处理 ${fileContents.length} 个文件，结果已保存至: ${OUTPUT_FILE}`);
+  console.log(`✅ 成功! 共处理 ${Object.values(groupedFiles).flat().length} 个文件，结果已保存至: ${OUTPUT_FILE}`);
 }
 
 main().catch(console.error);

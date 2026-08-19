@@ -218,4 +218,47 @@ export class CategoryService {
       await this.rebuildPathAndChildren(child);
     }
   }
+
+  /**
+   * 删除分类（检查是否有子分类）
+   */
+  async remove(id: number): Promise<void> {
+    // 1. 检查分类是否存在
+    const category = await this.categoryRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`分类 ID ${id} 不存在`);
+    }
+
+    // 2. 检查是否有子分类
+    const hasChildren = await this.categoryRepository.count({
+      where: { pid: id },
+    });
+
+    if (hasChildren > 0) {
+      throw new BadRequestException(`分类 "${category.label}" 下存在子分类，无法删除`);
+    }
+
+    // 3. 执行删除
+    await this.categoryRepository.delete(id);
+  }
+
+  // 或者使用软删除（推荐）
+  async softRemove(id: number): Promise<void> {
+    const category = await this.categoryRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`分类 ID ${id} 不存在`);
+    }
+
+    // 检查是否有子分类
+    const hasChildren = await this.categoryRepository.count({
+      where: { pid: id },
+    });
+
+    if (hasChildren > 0) {
+      throw new BadRequestException(`分类 "${category.label}" 下存在子分类，无法删除`);
+    }
+
+    // 软删除：可以添加一个 deleted_at 字段，或直接物理删除
+    await this.categoryRepository.delete(id);
+  }
 }

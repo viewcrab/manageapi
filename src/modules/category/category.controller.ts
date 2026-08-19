@@ -1,27 +1,33 @@
+// modules/category/category.controller.ts
 import {
   Controller,
   Get,
   UseGuards,
-  Request,
   Post,
   Body,
   UsePipes,
   ValidationPipe,
+  Param,
+  ParseIntPipe,
+  Put,
+  Delete,
 } from '@nestjs/common';
 import { CategoryService } from './category.service';
 import { AuthGuard } from '@nestjs/passport';
 import { Category } from 'src/entities/category.entity';
 import { CreateCategoryDto } from './category.dto';
+
 @Controller('/api/category')
+@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
+
   @UseGuards(AuthGuard('jwt'))
   @Get('/tree')
   async getTree() {
-    // req.user 获取jwt.strategy vailate返回的值;
     return {
       code: 0,
-      data: await this.categoryService.findTree(), //this.jwtService.sign(res) process.env.JWT_SECRET,
+      data: await this.categoryService.findTree(),
       msg: '成功',
       timestamp: new Date().getTime(),
     };
@@ -29,12 +35,37 @@ export class CategoryController {
 
   @UseGuards(AuthGuard('jwt'))
   @Post('/create')
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async create(@Body() data: CreateCategoryDto) {
     return {
       code: 0,
-      data: await this.categoryService.create(data as Category), //this.jwtService.sign(res) process.env.JWT_SECRET,
+      data: await this.categoryService.create(data as Category),
       msg: '成功',
+      timestamp: new Date().getTime(),
+    };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Put('/:id')
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: CreateCategoryDto,
+  ) {
+    return {
+      code: 0,
+      data: await this.categoryService.update(id, data as Partial<Category>),
+      msg: '成功',
+      timestamp: new Date().getTime(),
+    };
+  }
+
+  // ✅ 修复：使用 delete 方法（TypeORM 内置）
+  @UseGuards(AuthGuard('jwt'))
+  @Delete('/:id')
+  async delete(@Param('id', ParseIntPipe) id: number) {
+    await this.categoryService.remove(id);
+    return {
+      code: 0,
+      msg: '删除成功',
       timestamp: new Date().getTime(),
     };
   }

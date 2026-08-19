@@ -1,8 +1,8 @@
+// modules/family/family.controller.ts
 import {
   Controller,
   Get,
   UseGuards,
-  Request,
   Post,
   Body,
   Req,
@@ -11,6 +11,8 @@ import {
   ValidationPipe,
   Param,
   Delete,
+  ParseUUIDPipe,
+  UsePipes,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
 import { AuthGuard } from '@nestjs/passport';
@@ -27,8 +29,10 @@ import type { Request as RequestReq } from 'express';
 @ApiTags('家庭')
 @Controller('/api/family')
 @UseGuards(AuthGuard('jwt'))
+@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class FamilyController {
-  constructor(private readonly familyService: FamilyService) { }
+  constructor(private readonly familyService: FamilyService) {}
+
   @Post('/create')
   @ApiOperation({ summary: '创建家庭' })
   @ApiResponse({ status: 0, description: '用户创建成功' })
@@ -38,21 +42,21 @@ export class FamilyController {
     data.ownerId = ownerId;
     return await this.familyService.create(data);
   }
+
   @Get('/query')
   async findAll(
     @Query('page', new ParseIntPipe({ optional: true })) page = 1,
     @Query('pageSize', new ParseIntPipe({ optional: true })) pageSize = 10,
-    @Query('keyword') keyword?: string, // 👈 新增搜索关键词
+    @Query('keyword') keyword?: string,
   ) {
     return this.familyService.findAllWithOwner(page, pageSize, keyword);
   }
+
   @ApiTags('邀请用户加入家庭')
   @Post('/invite')
   async inviteUser(
-    @Body(new ValidationPipe({ transform: true }))
-    data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
+    @Body() data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
   ) {
-    // 检查是否是批量邀请
     if ('userIds' in data) {
       return await this.familyService.batchInviteToFamily(
         data.userIds,
@@ -69,7 +73,7 @@ export class FamilyController {
   @ApiTags('用户申请加入家庭')
   @Post('/apply')
   async applyUser(
-    @Body(new ValidationPipe({ transform: true })) data: ApplyFamilyMemberDto,
+    @Body() data: ApplyFamilyMemberDto,
     @Req() req: RequestReq,
   ) {
     const userId = req.user?.id;
@@ -89,7 +93,7 @@ export class FamilyController {
   })
   async getFamilyMembers(
     @Query('familyId') familyId: string,
-    @Query('status') status?: number,
+    @Query('status', new ParseIntPipe({ optional: true })) status?: number,
   ) {
     return await this.familyService.getFamilyMembers(familyId, status);
   }
@@ -98,7 +102,7 @@ export class FamilyController {
   @Post('/audit')
   @ApiOperation({ summary: '审核家庭成员申请' })
   async auditMember(
-    @Body(new ValidationPipe({ transform: true })) data: AuditMemberDto,
+    @Body() data: AuditMemberDto,
     @Req() req: RequestReq,
   ) {
     const operatorId = req.user?.id;

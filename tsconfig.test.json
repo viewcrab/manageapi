@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext", // 或 "ES2020"
+    "moduleResolution": "node"
+  }
+}
