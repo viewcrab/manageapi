@@ -165,9 +165,13 @@ export class QueryRoleUsersDto {
     example: 'role_admin',
     description: '角色ID',
   })
-  @IsNotEmpty()
   @IsString()
-  roleId: string;
+  roleId?: string;
+
+
+  @IsOptional()
+  @IsString()
+  system?: string;  // ← 新增
 
   @ApiPropertyOptional({
     example: '张三',

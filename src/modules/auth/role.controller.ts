@@ -12,6 +12,7 @@ import {
   Query,
   UseGuards,
   Req,
+  Logger
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -42,6 +43,7 @@ import { PaginatedVo } from '@app/common/vo/paginated.vo';
 @Controller('/api/role')
 @UseGuards(AuthGuard('jwt'))
 export class RoleController {
+  private readonly logger = new Logger(RoleController.name);
   constructor(private readonly roleService: RoleService) {}
 
   @Post('/create')
@@ -172,6 +174,9 @@ export class RoleController {
   @ApiQuery({ name: 'pageSize', required: false, type: Number })
   @ApiResponse({ status: 200, description: '返回用户列表' })
   async getRoleUsers(@Query() query: QueryRoleUsersDto) {
+    this.logger.log(
+        `参数：${JSON.stringify(query)}`,
+      );
     return this.roleService.getRoleUsers(query);
   }
 
