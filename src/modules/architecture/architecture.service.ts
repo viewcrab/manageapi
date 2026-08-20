@@ -1,8 +1,8 @@
 import {
   Injectable,
+  Logger,
   BadRequestException,
   NotFoundException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, In } from 'typeorm';
@@ -15,7 +15,7 @@ export interface ArchitectureTreeNode {
   id: string;
   name: string;
   parentId: string | null;
-  ownerId: string;
+  ownerId: string | null;
   avatar?: string;
   desc?: string;
   createTime?: number;
@@ -26,6 +26,8 @@ export interface ArchitectureTreeNode {
 
 @Injectable()
 export class ArchitectureService {
+  private readonly logger = new Logger(ArchitectureService.name);
+
   constructor(
     @InjectRepository(Architecture)
     private architectureRepository: Repository<Architecture>,
@@ -35,9 +37,52 @@ export class ArchitectureService {
   ) {}
 
   // ============================================================
-  // 创建架构：事务内插入节点 + 创建人自动成为 owner 成员
+  // 建表 / 改列（幂等，不依赖 synchronize）：ownerId 可空
   // ============================================================
-  async create(dto: CreateArchitectureDto, operatorId: string): Promise<Architecture> {
+
+  async ensureArchitectureTables() {
+    // 兜底建表（ownerId 可空，负责人可选）
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS \`architecture\` (
+        \`id\` VARCHAR(16) NOT NULL,
+        \`name\` VARCHAR(100) NOT NULL,
+        \`parentId\` VARCHAR(255) NULL,
+        \`ownerId\` VARCHAR(255) NULL,
+        \`avatar\` VARCHAR(255) NULL,
+        \`desc\` VARCHAR(500) NULL,
+        \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+        \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (\`id\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    await this.ensureOwnerIdNullable();
+    this.logger.log('Ensured architecture table (architecture)');
+  }
+
+  /** 幂等：将 owner_id 列改为可空（负责人可选，创建时不再默认设负责人） */
+  private async ensureOwnerIdNullable() {
+    const rows: any[] = await this.dataSource.query(
+      `SELECT column_name, is_nullable FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'architecture'
+         AND column_name IN ('ownerId', 'owner_id')`,
+    );
+    for (const row of rows) {
+      if (row.is_nullable === 'NO') {
+        await this.dataSource.query(
+          `ALTER TABLE \`architecture\` MODIFY COLUMN \`${row.column_name}\` VARCHAR(255) NULL`,
+        );
+        this.logger.log(
+          `[ensureOwnerIdNullable] architecture.${row.column_name} set nullable`,
+        );
+      }
+    }
+  }
+
+  // ============================================================
+  // 创建架构：仅插入节点，不默认设负责人；成员通过“添加成员”加入
+  // 若 dto.ownerId 显式指定负责人，则同时登记为 owner 成员（可选）
+  // ============================================================
+  async create(dto: CreateArchitectureDto): Promise<Architecture> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -48,17 +93,19 @@ export class ArchitectureService {
         parentId: dto.parentId || null,
         desc: dto.desc || '',
         avatar: dto.avatar || '',
-        ownerId: operatorId,
+        ownerId: dto.ownerId || null,
       });
       const saved = await queryRunner.manager.save(node);
 
-      const member = this.architectureUserRepository.create({
-        architectureId: saved.id,
-        userId: operatorId,
-        role: 'owner',
-        enabled: 'Y',
-      });
-      await queryRunner.manager.save(member);
+      if (dto.ownerId) {
+        const member = this.architectureUserRepository.create({
+          architectureId: saved.id,
+          userId: dto.ownerId,
+          role: 'owner',
+          enabled: 'Y',
+        });
+        await queryRunner.manager.save(member);
+      }
 
       await queryRunner.commitTransaction();
       return saved;
@@ -279,7 +326,77 @@ export class ArchitectureService {
   }
 
   // ============================================================
-  // 移除成员：owner 不可移除
+  // 设置 / 取消成员角色（负责人）：同一架构最多一个 owner
+  // ============================================================
+  async setMemberRole(
+    architectureId: string,
+    userId: string,
+    role: 'owner' | 'admin' | 'member',
+  ): Promise<{ success: boolean; message: string }> {
+    const architecture = await this.architectureRepository.findOneBy({
+      id: architectureId,
+    });
+    if (!architecture) {
+      throw new NotFoundException('架构不存在');
+    }
+
+    const row = await this.architectureUserRepository.findOneBy({
+      architectureId,
+      userId,
+      enabled: 'Y',
+    });
+    if (!row) {
+      throw new NotFoundException('该成员不存在或已被移除');
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      if (role === 'owner') {
+        // 已有负责人先降级为成员，保证唯一负责人
+        await queryRunner.manager.update(
+          ArchitectureUser,
+          { architectureId, role: 'owner' },
+          { role: 'member' },
+        );
+        row.role = 'owner';
+        await queryRunner.manager.save(row);
+        // 同步架构节点 ownerId
+        await queryRunner.manager.update(
+          Architecture,
+          { id: architectureId },
+          { ownerId: userId },
+        );
+      } else {
+        // 取消负责人：当前正是负责人时，同步清空节点 ownerId
+        if (row.role === 'owner') {
+          await queryRunner.manager.update(
+            Architecture,
+            { id: architectureId },
+            { ownerId: null },
+          );
+        }
+        row.role = role;
+        await queryRunner.manager.save(row);
+      }
+
+      await queryRunner.commitTransaction();
+      return {
+        success: true,
+        message: role === 'owner' ? '设置负责人成功' : '已取消负责人',
+      };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  // ============================================================
+  // 移除成员：负责人也可移除，移除后清空架构节点 ownerId
   // ============================================================
   async removeUser(
     architectureId: string,
@@ -293,11 +410,14 @@ export class ArchitectureService {
     if (!row) {
       throw new NotFoundException('该成员不存在或已被移除');
     }
-    if (row.role === 'owner') {
-      throw new ForbiddenException('不能移除架构负责人');
-    }
     // 按 (architectureId, userId) 组合删除，兜底历史重复记录
     await this.architectureUserRepository.delete({ architectureId, userId });
+    if (row.role === 'owner') {
+      await this.architectureRepository.update(
+        { id: architectureId },
+        { ownerId: null },
+      );
+    }
     return { success: true, message: '移除成功' };
   }
 

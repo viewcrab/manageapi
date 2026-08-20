@@ -7,6 +7,7 @@ import {
   ArrayNotEmpty,
   IsInt,
   Min,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
@@ -34,7 +35,7 @@ export class CreateArchitectureDto {
 
   @IsOptional()
   @IsString()
-  ownerId?: string; // 由 controller 注入
+  ownerId?: string; // 可选：创建时显式指定负责人（不传则不设负责人，成员通过“添加成员”加入）
 }
 
 export class UpdateArchitectureDto {
@@ -83,4 +84,10 @@ export class QueryArchitectureMembersDto {
   @Min(1)
   @Type(() => Number)
   pageSize: number = 20;
+}
+
+export class SetMemberRoleDto {
+  @ApiProperty({ description: '角色：owner 负责人 / admin 管理员 / member 成员' })
+  @IsIn(['owner', 'admin', 'member'], { message: '角色不合法' })
+  role: 'owner' | 'admin' | 'member';
 }

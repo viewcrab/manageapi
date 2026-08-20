@@ -127,11 +127,11 @@ export class UserService {
       qb.andWhere('user.id != :excludeUserId', { excludeUserId });
     }
 
-    // 通用关键字：OR 匹配 userCode/name/mobile 任一字段
+    // 通用关键字：OR 匹配 userCode/name/nickname/mobile 任一字段
     // 与下方三个独立字段互不干扰；admin 后台精确筛选（不传 keyword）行为不变
     if (keyword) {
       qb.andWhere(
-        `(user.userCode LIKE :kw OR user.name LIKE :kw OR user.mobile LIKE :kw)`,
+        `(user.userCode LIKE :kw OR user.name LIKE :kw OR user.nickname LIKE :kw OR user.mobile LIKE :kw)`,
         { kw: `%${keyword}%` },
       );
     }

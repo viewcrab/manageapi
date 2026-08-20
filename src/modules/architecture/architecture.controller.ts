@@ -19,6 +19,7 @@ import {
   CreateArchitectureDto,
   UpdateArchitectureDto,
   AssignArchitectureUsersDto,
+  SetMemberRoleDto,
 } from './dto/architecture.dto';
 
 @ApiTags('架构')
@@ -30,10 +31,8 @@ export class ArchitectureController {
 
   @Post('/create')
   @ApiOperation({ summary: '创建架构' })
-  async create(@Body() data: CreateArchitectureDto, @Req() req: AnyObject) {
-    const ownerId = (req.user as AnyObject).id as string;
-    data.ownerId = ownerId;
-    return await this.architectureService.create(data, ownerId);
+  async create(@Body() data: CreateArchitectureDto) {
+    return await this.architectureService.create(data);
   }
 
   @Post('/update')
@@ -78,6 +77,16 @@ export class ArchitectureController {
     @Body() data: AssignArchitectureUsersDto,
   ) {
     return await this.architectureService.assignUsers(id, data.userIds);
+  }
+
+  @Post('/:id/users/:userId/role')
+  @ApiOperation({ summary: '设置/取消成员角色（负责人）' })
+  async setMemberRole(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() data: SetMemberRoleDto,
+  ) {
+    return await this.architectureService.setMemberRole(id, userId, data.role);
   }
 
   @Delete('/:id/users/:userId')

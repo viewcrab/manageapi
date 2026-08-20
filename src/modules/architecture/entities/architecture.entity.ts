@@ -20,11 +20,11 @@ export class Architecture {
   })
   parent: Architecture;
 
-  @Column()
-  ownerId: string;
+  @Column({ nullable: true })
+  ownerId: string | null;
 
-  @ManyToOne(() => User, (user) => user.id)
-  owner: User;
+  @ManyToOne(() => User, (user) => user.id, { nullable: true })
+  owner?: User;
 
   @Column({ nullable: true })
   avatar: string;
