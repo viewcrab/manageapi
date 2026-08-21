@@ -20,7 +20,7 @@ export class AuditFlow {
   @Column({ type: 'char', length: 1, default: 'Y' })
   enabled: string;
 
-  @Column({ name: 'create_user', length: 16, nullable: true })
+  @Column({ name: 'create_user', length: 255, nullable: true })
   createUser: string;
 
   @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })

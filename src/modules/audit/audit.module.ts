@@ -1,7 +1,8 @@
 // src/modules/audit/audit.module.ts
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditController } from './audit.controller';
+import { NotificationController } from './notification.controller';
 import { AuditService } from './audit.service';
 import { AuditFlow } from './entities/audit-flow.entity';
 import { AuditNodeTemplate } from './entities/audit-node-template.entity';
@@ -29,8 +30,14 @@ import { RedisModule } from '../redis/redis.module';
     WebSocketModule,
     RedisModule,
   ],
-  controllers: [AuditController],
+  controllers: [AuditController, NotificationController],
   providers: [AuditService, NotificationService, JPushService],
   exports: [AuditService],
 })
-export class AuditModule {}
+export class AuditModule implements OnModuleInit {
+  constructor(private readonly auditService: AuditService) {}
+
+  async onModuleInit() {
+    await this.auditService.ensureAuditTables();
+  }
+}

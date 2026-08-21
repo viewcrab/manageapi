@@ -35,7 +35,7 @@ export class AuditInstance {
   @Column({ length: 500, nullable: true })
   remark: string;
 
-  @Column({ name: 'applicant_id', length: 16 })
+  @Column({ name: 'applicant_id', length: 255 })
   applicantId: string;
 
   @Column({ type: 'tinyint', default: AuditStatus.DRAFT })

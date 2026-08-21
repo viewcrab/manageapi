@@ -24,10 +24,10 @@ export class AuditNodeApprover {
   @JoinColumn({ name: 'instance_id' })
   instance: AuditInstance;
 
-  @Column({ name: 'user_id', length: 16 })
+  @Column({ name: 'user_id', length: 255 })
   userId: string;
 
-  @Column({ name: 'selected_by', length: 16 })
+  @Column({ name: 'selected_by', length: 255 })
   selectedBy: string;
 
   @Column({ type: 'tinyint', default: 0 })

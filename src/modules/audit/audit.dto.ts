@@ -140,6 +140,37 @@ export class SubmitDraftDto {
   nodeApprovers: NodeApproverDto[];
 }
 
+/** 重新提交（撤回后编辑再提交）：所有字段可选，缺省沿用原实例数据 */
+export class ResubmitDto {
+  /** 前端表单会带 flowId（与发起提交共用数据构造），此处接收但不使用，仍以旧实例 flowId 为准 */
+  @IsOptional()
+  @IsString()
+  flowId?: string;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  content?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  attachments?: string[];
+
+  @IsOptional()
+  @IsString()
+  remark?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => NodeApproverDto)
+  nodeApprovers?: NodeApproverDto[];
+}
+
 export class AuditActionDto {
   @IsNotEmpty()
   @IsString()

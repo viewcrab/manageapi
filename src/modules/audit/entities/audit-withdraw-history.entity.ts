@@ -14,7 +14,7 @@ export class AuditWithdrawHistory {
   @Column({ name: 'parent_instance_id', length: 16, nullable: true })
   parentInstanceId: string;
 
-  @Column({ name: 'applicant_id', length: 16 })
+  @Column({ name: 'applicant_id', length: 255 })
   applicantId: string;
 
   @Column({ length: 255, nullable: true })

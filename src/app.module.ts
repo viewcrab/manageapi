@@ -19,8 +19,9 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { FileModule } from './modules/file/file.module';
 import { AppMgmtModule } from './modules/app/app.module';
 import { AiModule } from '@modules/ai/ai.module';
-import { RedisModule } from './modules/redis/redis.module';
+import { RedisModule } from '@modules/redis/redis.module';
 import { ArchitectureModule } from '@modules/architecture/architecture.module';
+import { AuditModule } from '@modules/audit/audit.module';
 
 // 注意：移除 CacheModule 的导入
 
@@ -84,6 +85,7 @@ import { ArchitectureModule } from '@modules/architecture/architecture.module';
     AppMgmtModule,
     AiModule,
     ArchitectureModule,
+    AuditModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],

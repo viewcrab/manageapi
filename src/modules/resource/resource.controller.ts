@@ -13,7 +13,6 @@ import {
   Get,
   Query,
   UseGuards,
-  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -74,7 +73,7 @@ export class ResourceController {
   @ApiResponse({ status: HttpStatus.NO_CONTENT, description: '删除成功' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: '该资源存在子资源，无法删除' })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: '资源不存在' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id') id: string) {
     return await this.resourceService.remove(id);
   }
 

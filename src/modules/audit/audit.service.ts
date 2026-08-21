@@ -27,6 +27,7 @@ import {
   WithdrawDto,
   QueryInstanceDto,
   NodeApproverDto,
+  ResubmitDto,
 } from './audit.dto';
 import {
   AuditStatus,
@@ -59,6 +60,200 @@ export class AuditService {
     private dataSource: DataSource,
     private notificationService: NotificationService,
   ) {}
+
+  // ==================== 建表（幂等，与 websocket 模块 ensureGroupTables 同模式） ====================
+
+  async ensureAuditTables(): Promise<void> {
+    const tables: Array<[string, string]> = [
+      [
+        'audit_flow',
+        `CREATE TABLE IF NOT EXISTS \`audit_flow\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`name\` VARCHAR(100) NOT NULL,
+          \`description\` VARCHAR(255) NULL,
+          \`is_system\` CHAR(1) NOT NULL DEFAULT 'N',
+          \`enabled\` CHAR(1) NOT NULL DEFAULT 'Y',
+          \`create_user\` VARCHAR(255) NULL,
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_node_template',
+        `CREATE TABLE IF NOT EXISTS \`audit_node_template\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`flow_id\` VARCHAR(16) NOT NULL,
+          \`node_name\` VARCHAR(100) NOT NULL,
+          \`node_order\` INT NOT NULL,
+          \`node_type\` VARCHAR(20) NOT NULL DEFAULT 'APPROVE',
+          \`strategy\` VARCHAR(10) NOT NULL DEFAULT 'ANY',
+          \`approver_count\` INT NOT NULL DEFAULT 0,
+          \`enabled\` CHAR(1) NOT NULL DEFAULT 'Y',
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_flow\` (\`flow_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_instance',
+        `CREATE TABLE IF NOT EXISTS \`audit_instance\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`flow_id\` VARCHAR(16) NOT NULL,
+          \`parent_instance_id\` VARCHAR(16) NULL,
+          \`instance_version\` INT NOT NULL DEFAULT 1,
+          \`title\` VARCHAR(255) NOT NULL,
+          \`content\` TEXT NULL,
+          \`attachments\` JSON NULL,
+          \`remark\` VARCHAR(500) NULL,
+          \`applicant_id\` VARCHAR(255) NOT NULL,
+          \`status\` TINYINT NOT NULL DEFAULT 0,
+          \`current_node_id\` VARCHAR(16) NULL,
+          \`current_node_order\` INT NOT NULL DEFAULT 1,
+          \`start_node_id\` VARCHAR(16) NULL,
+          \`end_node_id\` VARCHAR(16) NULL,
+          \`is_latest\` CHAR(1) NOT NULL DEFAULT 'Y',
+          \`submitted_at\` INT UNSIGNED NULL,
+          \`withdrawn_at\` INT UNSIGNED NULL,
+          \`abandoned_at\` INT UNSIGNED NULL,
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_flow\` (\`flow_id\`),
+          KEY \`idx_applicant\` (\`applicant_id\`),
+          KEY \`idx_latest\` (\`is_latest\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_node_instance',
+        `CREATE TABLE IF NOT EXISTS \`audit_node_instance\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`instance_id\` VARCHAR(16) NOT NULL,
+          \`node_template_id\` VARCHAR(16) NOT NULL,
+          \`node_name\` VARCHAR(100) NOT NULL,
+          \`node_order\` INT NOT NULL,
+          \`node_type\` VARCHAR(20) NOT NULL,
+          \`strategy\` VARCHAR(10) NOT NULL,
+          \`status\` TINYINT NOT NULL DEFAULT 0,
+          \`entered_at\` INT UNSIGNED NULL,
+          \`completed_at\` INT UNSIGNED NULL,
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_instance\` (\`instance_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_node_approver',
+        `CREATE TABLE IF NOT EXISTS \`audit_node_approver\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`node_instance_id\` VARCHAR(16) NOT NULL,
+          \`instance_id\` VARCHAR(16) NOT NULL,
+          \`user_id\` VARCHAR(255) NOT NULL,
+          \`selected_by\` VARCHAR(255) NOT NULL,
+          \`status\` TINYINT NOT NULL DEFAULT 0,
+          \`comment\` VARCHAR(500) NULL,
+          \`attachments\` JSON NULL,
+          \`audit_time\` INT UNSIGNED NULL,
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_node_instance\` (\`node_instance_id\`),
+          KEY \`idx_instance\` (\`instance_id\`),
+          KEY \`idx_user\` (\`user_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_withdraw_history',
+        `CREATE TABLE IF NOT EXISTS \`audit_withdraw_history\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`instance_id\` VARCHAR(16) NOT NULL,
+          \`parent_instance_id\` VARCHAR(16) NULL,
+          \`applicant_id\` VARCHAR(255) NOT NULL,
+          \`reason\` VARCHAR(255) NULL,
+          \`current_node_at_withdraw\` VARCHAR(16) NULL,
+          \`withdrawn_at\` INT UNSIGNED NOT NULL DEFAULT 0,
+          \`resubmit_at\` INT UNSIGNED NULL,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_instance\` (\`instance_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+      [
+        'audit_notification',
+        `CREATE TABLE IF NOT EXISTS \`audit_notification\` (
+          \`id\` VARCHAR(16) NOT NULL,
+          \`instance_id\` VARCHAR(16) NOT NULL,
+          \`node_instance_id\` VARCHAR(16) NULL,
+          \`receiver_id\` VARCHAR(255) NOT NULL,
+          \`type\` VARCHAR(20) NOT NULL,
+          \`title\` VARCHAR(255) NOT NULL,
+          \`content\` TEXT NULL,
+          \`is_read\` CHAR(1) NOT NULL DEFAULT 'N',
+          \`read_time\` INT UNSIGNED NULL,
+          \`push_status\` TINYINT NOT NULL DEFAULT 0,
+          \`push_time\` INT UNSIGNED NULL,
+          \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_receiver\` (\`receiver_id\`),
+          KEY \`idx_instance\` (\`instance_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ],
+    ];
+
+    for (const [name, ddl] of tables) {
+      try {
+        await this.dataSource.query(ddl);
+      } catch (error) {
+        this.logger.warn(
+          `创建审核表 ${name} 失败: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    // 已有表补宽：user.id 为 VARCHAR(255)（16 位 nanoid / 36 位 UUID 混存），
+    // 引用用户 ID 的列需同宽，否则提交时插入 UUID 用户会 ER_DATA_TOO_LONG
+    await this.ensureAuditUserIdColumnWidths();
+
+    this.logger.log(
+      'Ensured audit tables (audit_flow / audit_node_template / audit_instance / audit_node_instance / audit_node_approver / audit_withdraw_history / audit_notification)',
+    );
+  }
+
+  /**
+   * 幂等：将审核表中引用 user.id 的列统一扩宽为 VARCHAR(255)。
+   * user 表主键为 VARCHAR(255)，现同时存有 16 位 nanoid 与 36 位 UUID，
+   * 若审核列仍为 VARCHAR(16)，提交时对 UUID 用户会报 ER_DATA_TOO_LONG。
+   * 与 architecture.service.ensureOwnerIdNullable 同模式（建表后按列信息补列宽）。
+   */
+  private async ensureAuditUserIdColumnWidths(): Promise<void> {
+    const columns: Array<[string, string, string]> = [
+      ['audit_flow', 'create_user', 'NULL'],
+      ['audit_instance', 'applicant_id', 'NOT NULL'],
+      ['audit_node_approver', 'user_id', 'NOT NULL'],
+      ['audit_node_approver', 'selected_by', 'NOT NULL'],
+      ['audit_withdraw_history', 'applicant_id', 'NOT NULL'],
+      ['audit_notification', 'receiver_id', 'NOT NULL'],
+    ];
+    for (const [table, column, nullable] of columns) {
+      try {
+        const rows: any[] = await this.dataSource.query(
+          `SELECT column_type FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+          [table, column],
+        );
+        if (rows.length && rows[0].column_type !== 'varchar(255)') {
+          await this.dataSource.query(
+            `ALTER TABLE \`${table}\` MODIFY COLUMN \`${column}\` VARCHAR(255) ${nullable}`,
+          );
+          this.logger.log(`[ensureAuditUserIdColumnWidths] ${table}.${column} -> VARCHAR(255)`);
+        }
+      } catch (error) {
+        this.logger.warn(
+          `扩宽审核表列 ${table}.${column} 失败: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
 
   // ==================== 流程模板管理 ====================
 
@@ -441,8 +636,8 @@ export class AuditService {
         }
       }
 
-      // 查找第一个审核节点
-      const firstApproveNode = nodeTemplates.find(n => n.nodeType === NodeType.APPROVE);
+      // 查找第一个审核节点（上面已校验 approveNodes 非空）
+      const firstApproveNode = approveNodes[0];
       const firstNodeInstance = await queryRunner.manager.findOne(AuditNodeInstance, {
         where: {
           instanceId: instance.id,
@@ -476,7 +671,9 @@ export class AuditService {
     nodeInstanceId: string,
     queryRunner?: any,
   ): Promise<void> {
-    const manager = queryRunner ? queryRunner.manager : this.dataSource.manager;
+    // 兼容传入 QueryRunner 或直接传入 EntityManager（advanceToNextNode/autoPassTransfer 传的是 manager）
+    const manager =
+      queryRunner?.manager ?? queryRunner ?? this.dataSource.manager;
 
     const nodeInstance = await manager.findOne(AuditNodeInstance, {
       where: { id: nodeInstanceId },
@@ -656,7 +853,7 @@ export class AuditService {
     try {
       // 保存审核记录
       approverRecord.status = dto.status;
-      approverRecord.comment = dto.status === 1 ? (dto.comment || '通过') : dto.comment;
+      approverRecord.comment = dto.status === 1 ? (dto.comment || '通过') : (dto.comment ?? '');
       approverRecord.attachments = dto.attachments || [];
       approverRecord.auditTime = getTimeInt();
       await queryRunner.manager.save(approverRecord);
@@ -747,9 +944,10 @@ export class AuditService {
     await queryRunner.startTransaction();
 
     try {
-      // 标记原实例为已撤回
+      // 标记原实例为已撤回。
+      // 注意：不置 isLatest='N' —— 撤回时并未生成后继版本，被撤回实例仍是当前版本，
+      // 置 N 会使其从「我发起的」（isLatest='Y'）列表中消失；置 N 的动作留给 resubmit。
       instance.status = AuditStatus.WITHDRAWN;
-      instance.isLatest = 'N';
       instance.withdrawnAt = getTimeInt();
       instance.updateTime = getTimeInt();
       await queryRunner.manager.save(instance);
@@ -794,7 +992,11 @@ export class AuditService {
   }
 
   // 9. 重新提交（从已撤回状态）
-  async resubmit(instanceId: string, userId: string): Promise<AuditInstance> {
+  async resubmit(
+    instanceId: string,
+    userId: string,
+    dto?: ResubmitDto,
+  ): Promise<AuditInstance> {
     const oldInstance = await this.instanceRepo.findOneBy({ id: instanceId });
     if (!oldInstance) throw new NotFoundException('审核不存在');
 
@@ -806,26 +1008,63 @@ export class AuditService {
       throw new BadRequestException('只有已撤回状态可以重新提交');
     }
 
-    // 获取原模板节点
+    // 获取模板节点
     const nodeTemplates = await this.nodeTemplateRepo.find({
       where: { flowId: oldInstance.flowId, enabled: 'Y' },
       order: { nodeOrder: 'ASC' },
     });
+
+    const approveNodes = nodeTemplates.filter(n => n.nodeType === NodeType.APPROVE);
+    if (!approveNodes.length) {
+      throw new BadRequestException('该模板未配置审核节点');
+    }
+
+    // 重新提交时若重新选择了审核人，做与发起提交一致的校验
+    if (dto?.nodeApprovers) {
+      const selectedNodeIds = dto.nodeApprovers.map(n => n.nodeTemplateId);
+      const missingNodes = approveNodes.filter(n => !selectedNodeIds.includes(n.id));
+      if (missingNodes.length) {
+        throw new BadRequestException(`请为节点"${missingNodes[0].nodeName}"选择审核人`);
+      }
+      for (const node of dto.nodeApprovers) {
+        const nodeTemplate = approveNodes.find(n => n.id === node.nodeTemplateId);
+        if (!nodeTemplate) continue;
+        if (node.userIds.includes(userId)) {
+          throw new BadRequestException(`节点"${nodeTemplate.nodeName}"不能选择自己作为审核人`);
+        }
+        if (new Set(node.userIds).size !== node.userIds.length) {
+          throw new BadRequestException(`节点"${nodeTemplate.nodeName}"存在重复选择的审核人`);
+        }
+      }
+    }
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      // 创建新实例（版本号+1）
+      // 旧版本审核人快照（nodeTemplateId -> userIds），未重新选择时沿用
+      const oldNodeInstances = await queryRunner.manager.find(AuditNodeInstance, {
+        where: { instanceId: oldInstance.id },
+      });
+      const oldApproversByTemplate: Record<string, string[]> = {};
+      for (const oldNode of oldNodeInstances) {
+        if (oldNode.nodeType !== NodeType.APPROVE) continue;
+        const oldApprovers = await queryRunner.manager.find(AuditNodeApprover, {
+          where: { nodeInstanceId: oldNode.id },
+        });
+        oldApproversByTemplate[oldNode.nodeTemplateId] = oldApprovers.map(a => a.userId);
+      }
+
+      // 创建新实例（版本号+1），标题/内容/附件/备注支持重新编辑
       const newInstance = queryRunner.manager.create(AuditInstance, {
         flowId: oldInstance.flowId,
         parentInstanceId: oldInstance.id,
         instanceVersion: oldInstance.instanceVersion + 1,
-        title: oldInstance.title,
-        content: oldInstance.content,
-        attachments: oldInstance.attachments,
-        remark: oldInstance.remark,
+        title: dto?.title ?? oldInstance.title,
+        content: dto?.content ?? oldInstance.content,
+        attachments: dto?.attachments ?? oldInstance.attachments,
+        remark: dto?.remark ?? oldInstance.remark,
         applicantId: userId,
         status: AuditStatus.PENDING,
         isLatest: 'Y',
@@ -835,40 +1074,36 @@ export class AuditService {
       });
       const savedInstance = await queryRunner.manager.save(newInstance);
 
-      // 复制节点实例和审核人
-      const oldNodeInstances = await queryRunner.manager.find(AuditNodeInstance, {
-        where: { instanceId: oldInstance.id },
-      });
-
-      for (const oldNode of oldNodeInstances) {
+      // 按模板重建节点实例（与发起提交一致）；审核人优先用重新选择的，否则沿用旧版
+      for (const nodeTemplate of nodeTemplates) {
         const newNode = queryRunner.manager.create(AuditNodeInstance, {
           instanceId: savedInstance.id,
-          nodeTemplateId: oldNode.nodeTemplateId,
-          nodeName: oldNode.nodeName,
-          nodeOrder: oldNode.nodeOrder,
-          nodeType: oldNode.nodeType,
-          strategy: oldNode.strategy,
+          nodeTemplateId: nodeTemplate.id,
+          nodeName: nodeTemplate.nodeName,
+          nodeOrder: nodeTemplate.nodeOrder,
+          nodeType: nodeTemplate.nodeType,
+          strategy: nodeTemplate.strategy,
           status: 0,
           createTime: getTimeInt(),
           updateTime: getTimeInt(),
         });
         await queryRunner.manager.save(newNode);
 
-        // 复制审核人
-        const oldApprovers = await queryRunner.manager.find(AuditNodeApprover, {
-          where: { nodeInstanceId: oldNode.id },
-        });
-
-        for (const oldApprover of oldApprovers) {
-          const newApprover = queryRunner.manager.create(AuditNodeApprover, {
-            nodeInstanceId: newNode.id,
-            instanceId: savedInstance.id,
-            userId: oldApprover.userId,
-            selectedBy: oldApprover.selectedBy,
-            status: 0,
-            createTime: getTimeInt(),
-          });
-          await queryRunner.manager.save(newApprover);
+        if (nodeTemplate.nodeType === NodeType.APPROVE) {
+          const approverUserIds = dto?.nodeApprovers
+            ? (dto.nodeApprovers.find(a => a.nodeTemplateId === nodeTemplate.id)?.userIds || [])
+            : (oldApproversByTemplate[nodeTemplate.id] || []);
+          for (const approverUserId of approverUserIds) {
+            const newApprover = queryRunner.manager.create(AuditNodeApprover, {
+              nodeInstanceId: newNode.id,
+              instanceId: savedInstance.id,
+              userId: approverUserId,
+              selectedBy: userId,
+              status: 0,
+              createTime: getTimeInt(),
+            });
+            await queryRunner.manager.save(newApprover);
+          }
         }
       }
 
@@ -882,15 +1117,19 @@ export class AuditService {
         },
       );
 
-      // 标记旧实例为已撤销
+      // 标记旧实例为已撤销，并让出「当前版本」标记（新版本已置 isLatest='Y'）
       oldInstance.status = AuditStatus.REVOKED;
+      oldInstance.isLatest = 'N';
       oldInstance.updateTime = getTimeInt();
       await queryRunner.manager.save(oldInstance);
 
-      // 进入第一个审核节点
+      // 进入第一个审核节点（与发起提交一致，跳过 START/END）
+      const firstApproveNode = approveNodes[0];
       const firstNode = await queryRunner.manager.findOne(AuditNodeInstance, {
-        where: { instanceId: savedInstance.id },
-        order: { nodeOrder: 'ASC' },
+        where: {
+          instanceId: savedInstance.id,
+          nodeTemplateId: firstApproveNode.id,
+        },
       });
       if (firstNode) {
         savedInstance.currentNodeId = firstNode.id;
@@ -947,16 +1186,42 @@ export class AuditService {
       where: { instanceId },
     });
 
+    // 补充审核人姓名（user.id 混存 nanoid/UUID，统一在 user 表取用户信息）
+    const approverUserIds = [...new Set(approvers.map(a => a.userId))];
+    let userMap = new Map<string, any>();
+    if (approverUserIds.length) {
+      const userRows: any[] = await this.dataSource.query(
+        `SELECT id, name, nickname, user_code, avatar FROM \`user\` WHERE id IN (?)`,
+        [approverUserIds],
+      );
+      userMap = new Map(userRows.map(u => [u.id, u]));
+    }
+    const approverList = approvers.map(a => ({
+      ...a,
+      name: userMap.get(a.userId)?.name || '',
+      nickname: userMap.get(a.userId)?.nickname || '',
+      userCode: userMap.get(a.userId)?.user_code || '',
+      avatar: userMap.get(a.userId)?.avatar || '',
+    }));
+
     // 获取版本历史
     const versions = await this.getInstanceVersions(instanceId);
+
+    // 当前节点上该用户的审核人记录：精确判断是否可审核（须为当前节点审核人且未审核过，
+    // 与 audit() 的校验一致，避免「我已审核」等场景误显示审核按钮）
+    const currentApprover = isApprover
+      ? await this.approverRepo.findOne({
+          where: { nodeInstanceId: instance.currentNodeId, userId },
+        })
+      : null;
 
     return {
       instance,
       nodePath: nodeInstances,
-      approvers,
+      approvers: approverList,
       versions,
       permissions: {
-        canAudit: isApprover && instance.status === AuditStatus.IN_PROGRESS,
+        canAudit: !!currentApprover && currentApprover.status === 0 && instance.status === AuditStatus.IN_PROGRESS,
         canWithdraw: isApplicant && [AuditStatus.PENDING, AuditStatus.IN_PROGRESS].includes(instance.status),
         canAbandon: isApplicant && [AuditStatus.DRAFT, AuditStatus.WITHDRAWN].includes(instance.status),
         canResubmit: isApplicant && instance.status === AuditStatus.WITHDRAWN,
@@ -986,7 +1251,7 @@ export class AuditService {
     });
 
     // 获取每个版本的撤回历史
-    const result = [];
+    const result: any[] = [];
     for (const v of versions) {
       const history = await this.withdrawHistoryRepo.findOne({
         where: { instanceId: v.id },
@@ -1023,7 +1288,13 @@ export class AuditService {
       .take(pageSize)
       .getManyAndCount();
 
-    return { list, total, page, pageSize };
+    // 补全发起人姓名、当前节点名称（前端列显示名字而非 ID）
+    return {
+      list: await this.enrichCurrentNodeNames(await this.enrichApplicantNames(list)),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async getPendingInstances(userId: string, query: QueryInstanceDto) {
@@ -1053,12 +1324,95 @@ export class AuditService {
       .andWhere('i.isLatest = :latest', { latest: 'Y' })
       .orderBy('i.createTime', 'DESC');
 
+    // 注意：必须用 getManyAndCount()（返回 [数组, 总数]）。
+    // 之前误用 getMany() 再数组解构，list 变成单个实例对象、total 变 undefined，前端 Table 直接崩（rawData.some）
     const [list, total] = await qb
       .skip((page - 1) * pageSize)
       .take(pageSize)
-      .getMany();
+      .getManyAndCount();
 
-    return { list, total, page, pageSize };
+    // 补全发起人姓名、当前节点名称
+    return {
+      list: await this.enrichCurrentNodeNames(await this.enrichApplicantNames(list)),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async getMyAuditedInstances(userId: string, query: QueryInstanceDto) {
+    const { page = 1, pageSize = 10, status, flowId } = query;
+
+    // 用户已审核的审核人记录（status != 0：1-通过, 2-驳回）
+    const auditedApprovers = await this.approverRepo.find({
+      where: { userId, status: In([1, 2]) },
+    });
+
+    const instanceIds = [...new Set(auditedApprovers.map(a => a.instanceId))];
+    if (!instanceIds.length) {
+      return { list: [], total: 0, page, pageSize };
+    }
+
+    // 只展示当前版本（isLatest='Y'）；已撤销的旧版本随 resubmit 置为 'N' 自然被过滤
+    const qb = this.instanceRepo
+      .createQueryBuilder('i')
+      .where('i.id IN (:...instanceIds)', { instanceIds })
+      .andWhere('i.isLatest = :latest', { latest: 'Y' })
+      .orderBy('i.createTime', 'DESC');
+
+    if (status !== undefined) {
+      qb.andWhere('i.status = :status', { status });
+    }
+    if (flowId) {
+      qb.andWhere('i.flowId = :flowId', { flowId });
+    }
+
+    const [list, total] = await qb
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    // 补全发起人姓名、当前节点名称
+    return {
+      list: await this.enrichCurrentNodeNames(await this.enrichApplicantNames(list)),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  /** 为实例列表补全发起人姓名（列表接口的 applicantId 是裸 ID，前端需要显示 name/nickname） */
+  private async enrichApplicantNames<T extends { applicantId: string }>(list: T[]): Promise<T[]> {
+    if (!list.length) return list;
+    const applicantIds = [...new Set(list.map(i => i.applicantId))];
+    const userRows: any[] = await this.dataSource.query(
+      `SELECT id, name, nickname, user_code, avatar FROM \`user\` WHERE id IN (?)`,
+      [applicantIds],
+    );
+    const userMap = new Map(userRows.map(u => [u.id, u]));
+    return list.map(i => ({
+      ...i,
+      applicantName: userMap.get(i.applicantId)?.name || '',
+      applicantNickname: userMap.get(i.applicantId)?.nickname || '',
+      applicantUserCode: userMap.get(i.applicantId)?.user_code || '',
+      applicantAvatar: userMap.get(i.applicantId)?.avatar || '',
+    }));
+  }
+
+  /** 为实例列表补全当前节点名称（currentNodeId 是节点实例 ID，需要回查 audit_node_instance 取 node_name） */
+  private async enrichCurrentNodeNames<T extends { currentNodeId?: string }>(list: T[]): Promise<T[]> {
+    if (!list.length) return list;
+    const nodeIds = [...new Set(list.map(i => i.currentNodeId).filter(Boolean))];
+    if (!nodeIds.length) return list;
+    const nodeRows: any[] = await this.dataSource.query(
+      `SELECT id, node_name FROM \`audit_node_instance\` WHERE id IN (?)`,
+      [nodeIds],
+    );
+    const nodeMap = new Map(nodeRows.map(n => [n.id, n]));
+    return list.map(i => ({
+      ...i,
+      currentNodeName: nodeMap.get(i.currentNodeId)?.node_name || '',
+    }));
   }
 
   async getMyDrafts(userId: string): Promise<AuditInstance[]> {

@@ -8,6 +8,8 @@ import {
   ValidateNested,
   IsObject,
   IsNotEmpty,
+  IsInt,
+  Min,
 } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
@@ -116,6 +118,15 @@ export class CreateResourceDto {
   @IsOptional()
   @IsString()
   icon?: string;
+
+  @ApiPropertyOptional({
+    example: 1,
+    description: '排序值，数值越小越靠前',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sort?: number;
 
   @ApiPropertyOptional({
     type: () => Object,

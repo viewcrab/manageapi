@@ -15,7 +15,7 @@ export class AuditNotification {
   @Column({ name: 'node_instance_id', length: 16, nullable: true })
   nodeInstanceId: string;
 
-  @Column({ name: 'receiver_id', length: 16 })
+  @Column({ name: 'receiver_id', length: 255 })
   receiverId: string;
 
   @Column({ name: 'type', length: 20 })

@@ -27,6 +27,7 @@ import {
   AuditActionDto,
   WithdrawDto,
   QueryInstanceDto,
+  ResubmitDto,
 } from './audit.dto';
 
 @ApiTags('审核管理')
@@ -134,9 +135,9 @@ export class AuditController {
   }
 
   @Post('/instance/resubmit/:id')
-  @ApiOperation({ summary: '重新提交审核' })
-  async resubmit(@Param('id') id: string, @Req() req: any) {
-    return this.auditService.resubmit(id, req.user.id);
+  @ApiOperation({ summary: '重新提交审核（支持撤回后编辑内容/审核人再提交）' })
+  async resubmit(@Param('id') id: string, @Body() dto: ResubmitDto, @Req() req: any) {
+    return this.auditService.resubmit(id, req.user.id, dto);
   }
 
   @Get('/instance/detail/:id')
@@ -149,6 +150,12 @@ export class AuditController {
   @ApiOperation({ summary: '我发起的审核列表' })
   async getMyInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
     return this.auditService.getMyInstances(req.user.id, query);
+  }
+
+  @Get('/instance/audited')
+  @ApiOperation({ summary: '我已审核的列表' })
+  async getMyAuditedInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
+    return this.auditService.getMyAuditedInstances(req.user.id, query);
   }
 
   @Get('/instance/pending')

@@ -552,7 +552,7 @@ export class WebSocketGatewayService
   }
 
   /** 发送给某用户的所有在线客户端（多端同时接收），返回成功发送数量 */
-  private sendToUser(
+  public sendToUser(
     userId: string,
     event: string,
     data: Record<string, any>,
