@@ -1,0 +1,171 @@
+// src/modules/audit/audit.controller.ts
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  ValidationPipe,
+  UsePipes,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { AuditService } from './audit.service';
+import {
+  CreateFlowDto,
+  UpdateFlowDto,
+  CreateNodeDto,
+  UpdateNodeDto,
+  SortNodeDto,
+  CreateInstanceDto,
+  SubmitDraftDto,
+  AuditActionDto,
+  WithdrawDto,
+  QueryInstanceDto,
+} from './audit.dto';
+
+@ApiTags('审核管理')
+@ApiBearerAuth()
+@Controller('/api/audit')
+@UseGuards(AuthGuard('jwt'))
+@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+export class AuditController {
+  constructor(private readonly auditService: AuditService) {}
+
+  // ==================== 流程模板 ====================
+
+  @Post('/flow/create')
+  @ApiOperation({ summary: '创建审核模板' })
+  async createFlow(@Body() dto: CreateFlowDto, @Req() req: any) {
+    return this.auditService.createFlow(dto, req.user.id);
+  }
+
+  @Put('/flow/update')
+  @ApiOperation({ summary: '更新审核模板' })
+  async updateFlow(@Body() dto: UpdateFlowDto) {
+    return this.auditService.updateFlow(dto);
+  }
+
+  @Delete('/flow/:id')
+  @ApiOperation({ summary: '删除审核模板' })
+  async deleteFlow(@Param('id') id: string) {
+    return this.auditService.deleteFlow(id);
+  }
+
+  @Get('/flow/list')
+  @ApiOperation({ summary: '获取模板列表' })
+  async getFlowList() {
+    return this.auditService.getFlowList();
+  }
+
+  @Get('/flow/:id')
+  @ApiOperation({ summary: '获取模板详情' })
+  async getFlowDetail(@Param('id') id: string) {
+    return this.auditService.getFlowDetail(id);
+  }
+
+  // ==================== 节点模板 ====================
+
+  @Post('/node/create')
+  @ApiOperation({ summary: '创建节点' })
+  async createNode(@Body() dto: CreateNodeDto) {
+    return this.auditService.createNode(dto);
+  }
+
+  @Put('/node/update')
+  @ApiOperation({ summary: '更新节点' })
+  async updateNode(@Body() dto: UpdateNodeDto) {
+    return this.auditService.updateNode(dto);
+  }
+
+  @Delete('/node/:id')
+  @ApiOperation({ summary: '删除节点' })
+  async deleteNode(@Param('id') id: string) {
+    return this.auditService.deleteNode(id);
+  }
+
+  @Post('/node/sort')
+  @ApiOperation({ summary: '调整节点顺序' })
+  async sortNodes(@Body() dto: SortNodeDto) {
+    return this.auditService.sortNodes(dto);
+  }
+
+  @Get('/node/list/:flowId')
+  @ApiOperation({ summary: '获取流程所有节点' })
+  async getNodesByFlowId(@Param('flowId') flowId: string) {
+    return this.auditService.getNodesByFlowId(flowId);
+  }
+
+  // ==================== 审核实例 ====================
+
+  @Post('/instance/draft')
+  @ApiOperation({ summary: '保存草稿' })
+  async saveDraft(@Body() dto: CreateInstanceDto, @Req() req: any) {
+    return this.auditService.saveDraft(dto, req.user.id);
+  }
+
+  @Post('/instance/submit')
+  @ApiOperation({ summary: '提交草稿' })
+  async submitDraft(@Body() dto: SubmitDraftDto, @Req() req: any) {
+    return this.auditService.submitDraft(dto, req.user.id);
+  }
+
+  @Post('/instance/audit')
+  @ApiOperation({ summary: '审核操作（通过/驳回）' })
+  async audit(@Body() dto: AuditActionDto, @Req() req: any) {
+    return this.auditService.audit(dto, req.user.id);
+  }
+
+  @Post('/instance/withdraw')
+  @ApiOperation({ summary: '撤回审核' })
+  async withdraw(@Body() dto: WithdrawDto, @Req() req: any) {
+    return this.auditService.withdraw(dto, req.user.id);
+  }
+
+  @Post('/instance/abandon/:id')
+  @ApiOperation({ summary: '废弃审核' })
+  async abandon(@Param('id') id: string, @Req() req: any) {
+    return this.auditService.abandon(id, req.user.id);
+  }
+
+  @Post('/instance/resubmit/:id')
+  @ApiOperation({ summary: '重新提交审核' })
+  async resubmit(@Param('id') id: string, @Req() req: any) {
+    return this.auditService.resubmit(id, req.user.id);
+  }
+
+  @Get('/instance/detail/:id')
+  @ApiOperation({ summary: '获取审核详情' })
+  async getInstanceDetail(@Param('id') id: string, @Req() req: any) {
+    return this.auditService.getInstanceDetail(id, req.user.id);
+  }
+
+  @Get('/instance/my')
+  @ApiOperation({ summary: '我发起的审核列表' })
+  async getMyInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
+    return this.auditService.getMyInstances(req.user.id, query);
+  }
+
+  @Get('/instance/pending')
+  @ApiOperation({ summary: '待我审核列表' })
+  async getPendingInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
+    return this.auditService.getPendingInstances(req.user.id, query);
+  }
+
+  @Get('/instance/drafts')
+  @ApiOperation({ summary: '我的草稿列表' })
+  async getMyDrafts(@Req() req: any) {
+    return this.auditService.getMyDrafts(req.user.id);
+  }
+
+  @Get('/instance/versions/:id')
+  @ApiOperation({ summary: '获取版本历史' })
+  async getInstanceVersions(@Param('id') id: string) {
+    return this.auditService.getInstanceVersions(id);
+  }
+}
