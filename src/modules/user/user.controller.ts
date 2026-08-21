@@ -22,6 +22,7 @@ import {
 import {
   ApiTags,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiQuery,
   ApiBearerAuth,
@@ -74,6 +75,7 @@ export class UserController {
 
   @Delete(':id')
   @ApiOperation({ summary: '删除用户' })
+  @ApiParam({ name: 'id', type: String, description: '用户ID' })
   @ApiResponse({ status: 200, description: '用户删除成功' })
   async remove(@Param('id') id: string, @Req() req: ReqContext) {
     const userId = req.user?.id;
@@ -139,12 +141,15 @@ export class UserController {
   }
 
   @Get('/admin')
+  @ApiOperation({ summary: '获取 admin 用户信息（调试用）' })
   async getAdmin(): Promise<UserLoginToken | null | undefined> {
     const res = await this.userService.findUserCode('admin', 'admin');
     return res;
   }
   @Public()
   @Post('/login')
+  @ApiOperation({ summary: 'App 端登录（RSA 加密密码）' })
+  @ApiBody({ type: LoginDto })
   @ApiResponse({
     status: 200,
     description: '返回登录信息',
@@ -168,6 +173,18 @@ export class UserController {
 
   @Public()
   @Post('/register')
+  @ApiOperation({ summary: '注册用户' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['userCode', 'mobile', 'pwd'],
+      properties: {
+        userCode: { type: 'string', description: '用户账号', example: 'zhangsan' },
+        mobile: { type: 'string', description: '手机号', example: '13800138000' },
+        pwd: { type: 'string', description: '密码（RSA加密后）' },
+      },
+    },
+  })
   async register(@Body() data: UserRegisterParams) {
     return {
       code: 0,
@@ -179,11 +196,13 @@ export class UserController {
 
   @Public()
   @Get('/rsa')
+  @ApiOperation({ summary: '获取 RSA 密钥对' })
   getRsaKey() {
     return generateRsaKeyPair();
   }
 
   @Get('/login/token')
+  @ApiOperation({ summary: '获取临时 token（有效期 2 小时）' })
   tokenLogin(@Req() req: ReqContext): string {
     const user = req.user;
     return this.jwtService.sign(
@@ -201,6 +220,8 @@ export class UserController {
   }
   @Public()
   @Post('/login/pc')
+  @ApiOperation({ summary: 'PC 端登录（RSA 加密密码）' })
+  @ApiBody({ type: LoginDto })
   async loginPc(
     @Body() data: LoginDto,
   ): Promise<LoginBackDto | undefined | null> {
@@ -235,6 +256,7 @@ export class UserController {
 
   @Post('/login/qr/scan')
   @ApiOperation({ summary: 'App 扫码后标记已扫码（PC 端显示待确认）' })
+  @ApiBody({ type: QrLoginDto })
   @UsePipes(new ValidationPipe({ transform: true }))
   async scanQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
     return this.qrLoginService.scan(dto.ticket, req.user?.id);
@@ -242,6 +264,7 @@ export class UserController {
 
   @Post('/login/qr/confirm')
   @ApiOperation({ summary: 'App 确认登录（PC 端随后轮询拿到 token）' })
+  @ApiBody({ type: QrLoginDto })
   @UsePipes(new ValidationPipe({ transform: true }))
   async confirmQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
     return this.qrLoginService.confirm(dto.ticket, req.user?.id);
@@ -321,9 +344,9 @@ export class UserController {
   @Get('/online')
   @ApiOperation({ summary: '获取在线用户列表' })
   @ApiResponse({ status: 200, description: '获取在线用户列表' })
-  @ApiQuery({ name: 'page', required: false, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, description: '每页数量', example: 20 })
-  @ApiQuery({ name: 'keyword', required: false, description: '搜索关键词（userCode/name/nickname）' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 20 })
+  @ApiQuery({ name: 'keyword', required: false, type: String, description: '搜索关键词（userCode/name/nickname）' })
   async getOnlineUsers(
     @Query('page') page: number = 1,
     @Query('pageSize') pageSize: number = 20,
@@ -337,6 +360,7 @@ export class UserController {
   // ============================================================
   @Post('/login/qr/cancel')
   @ApiOperation({ summary: '取消扫码登录会话（PC 端关闭页面时调用）' })
+  @ApiBody({ type: QrLoginDto })
   @UsePipes(new ValidationPipe({ transform: true }))
   async cancelQr(@Body() dto: QrLoginDto) {
     await this.qrLoginService.cancel(dto.ticket);

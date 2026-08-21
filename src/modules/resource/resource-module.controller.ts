@@ -16,6 +16,8 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiQuery,
+  ApiBody,
+  ApiParam,
 } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { ResourceModuleService } from './resource-module.service';
@@ -36,6 +38,7 @@ export class ResourceModuleController {
 
   @Post('/create')
   @ApiOperation({ summary: '创建资源模块' })
+  @ApiBody({ type: CreateResourceModuleDto })
   @ApiResponse({ status: 201, type: ResourceModule })
   async create(@Body() dto: CreateResourceModuleDto, @Req() req: ReqContext) {
     return this.moduleService.create(dto, req.user?.id);
@@ -43,6 +46,7 @@ export class ResourceModuleController {
 
   @Put('/update')
   @ApiOperation({ summary: '更新资源模块（system 不可修改）' })
+  @ApiBody({ type: UpdateResourceModuleDto })
   @ApiResponse({ status: 200, type: ResourceModule })
   async update(@Body() dto: UpdateResourceModuleDto, @Req() req: ReqContext) {
     return this.moduleService.update(dto, req.user?.id);
@@ -50,6 +54,7 @@ export class ResourceModuleController {
 
   @Delete('/:id')
   @ApiOperation({ summary: '删除资源模块' })
+  @ApiParam({ name: 'id', type: String, description: '模块ID' })
   @ApiResponse({ status: 200, description: '删除成功' })
   async remove(@Param() { id }: ModuleIdDto) {
     await this.moduleService.remove(id);
@@ -58,6 +63,7 @@ export class ResourceModuleController {
 
   @Get('/detail/:id')
   @ApiOperation({ summary: '获取模块详情' })
+  @ApiParam({ name: 'id', type: String, description: '模块ID' })
   @ApiResponse({ status: 200, type: ResourceModule })
   async findOne(@Param() { id }: ModuleIdDto) {
     return this.moduleService.findOne(id);
@@ -65,6 +71,10 @@ export class ResourceModuleController {
 
   @Get('/query')
   @ApiOperation({ summary: '分页查询模块列表' })
+  @ApiQuery({ name: 'name', required: false, type: String, description: '模块名称（模糊搜索）' })
+  @ApiQuery({ name: 'system', required: false, type: String, description: '所属系统（精确匹配）' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
   @ApiResponse({ status: 200, description: '返回分页列表' })
   async findAll(@Query() query: QueryResourceModuleDto) {
     return this.moduleService.findAll(query);
@@ -72,8 +82,8 @@ export class ResourceModuleController {
 
   @Get('/check-system')
   @ApiOperation({ summary: '检查 system 是否可用' })
-  @ApiQuery({ name: 'system', required: true, type: String })
-  @ApiQuery({ name: 'excludeId', required: false, type: String })
+  @ApiQuery({ name: 'system', required: true, type: String, description: '系统标识', example: 'USER' })
+  @ApiQuery({ name: 'excludeId', required: false, type: String, description: '需排除的模块ID（更新场景下排除自身）' })
   async checkSystem(
     @Query('system') system: string,
     @Query('excludeId') excludeId?: string,

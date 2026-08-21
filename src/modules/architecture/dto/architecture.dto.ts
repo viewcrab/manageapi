@@ -10,7 +10,7 @@ import {
   IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateArchitectureDto {
   @ApiProperty({ description: '架构名称' })
@@ -19,20 +19,24 @@ export class CreateArchitectureDto {
   @MaxLength(100, { message: '架构名称不能超过100个字符' })
   name: string;
 
+  @ApiPropertyOptional({ description: '父架构ID', example: 'arch_0001' })
   @IsOptional()
   @IsString({ message: '父架构ID必须是字符串' })
   parentId?: string;
 
+  @ApiPropertyOptional({ description: '描述', example: '这是架构描述' })
   @IsOptional()
   @IsString({ message: '描述必须是字符串' })
   @MaxLength(500, { message: '描述不能超过500个字符' })
   desc?: string;
 
+  @ApiPropertyOptional({ description: '头像URL', example: 'https://example.com/avatar.png' })
   @IsOptional()
   @IsString({ message: '头像必须是字符串' })
   @MaxLength(255, { message: '头像URL不能超过255个字符' })
   avatar?: string;
 
+  @ApiPropertyOptional({ description: '负责人ID', example: 'user_0001' })
   @IsOptional()
   @IsString()
   ownerId?: string; // 可选：创建时显式指定负责人（不传则不设负责人，成员通过“添加成员”加入）
@@ -44,20 +48,24 @@ export class UpdateArchitectureDto {
   @IsString({ message: '架构ID必须是字符串' })
   id: string;
 
+  @ApiPropertyOptional({ description: '架构名称', example: '研发中心' })
   @IsOptional()
   @IsString({ message: '架构名称必须是字符串' })
   @MaxLength(100, { message: '架构名称不能超过100个字符' })
   name?: string;
 
+  @ApiPropertyOptional({ description: '父架构ID', example: 'arch_0001' })
   @IsOptional()
   @IsString({ message: '父架构ID必须是字符串' })
   parentId?: string;
 
+  @ApiPropertyOptional({ description: '描述', example: '这是架构描述' })
   @IsOptional()
   @IsString({ message: '描述必须是字符串' })
   @MaxLength(500, { message: '描述不能超过500个字符' })
   desc?: string;
 
+  @ApiPropertyOptional({ description: '头像URL', example: 'https://example.com/avatar.png' })
   @IsOptional()
   @IsString({ message: '头像必须是字符串' })
   @MaxLength(255, { message: '头像URL不能超过255个字符' })
@@ -73,12 +81,14 @@ export class AssignArchitectureUsersDto {
 }
 
 export class QueryArchitectureMembersDto {
+  @ApiPropertyOptional({ description: '页码', example: 1, default: 1 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Type(() => Number)
   page: number = 1;
 
+  @ApiPropertyOptional({ description: '每页条数', example: 20, default: 20 })
   @IsOptional()
   @IsInt()
   @Min(1)

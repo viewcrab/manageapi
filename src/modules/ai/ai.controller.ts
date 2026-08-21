@@ -14,11 +14,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import type { Response, Request } from 'express';
 import { AiRateLimitGuard } from '@app/common/guards/ai-rate-limit.guard';
 import { AiService } from './ai.service';
 import { ChatDto } from './ai.dto';
 
+@ApiTags('AI 助手')
 @Controller('/api/ai')
 @UseGuards(AuthGuard('jwt'), AiRateLimitGuard)
 export class AiController {
@@ -26,6 +28,8 @@ export class AiController {
 
   @Post('/chat')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'AI 流式对话（SSE 文本流）' })
+  @ApiBody({ type: ChatDto, description: 'AI 对话消息列表（兼容 v4 parts / v3 content 格式）' })
   @Header('Content-Type', 'text/plain; charset=utf-8')
   @Header('Cache-Control', 'no-cache, no-transform')
   async chat(

@@ -185,6 +185,7 @@ export class QueryUserDto {
   @Type(() => Number)  // ✅ 自动将字符串转为数字
   @IsInt()             // ✅ 验证是否为整数
   @Min(1)              // ✅ 最小值为 1
+  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
   page?: number;
 
   @IsOptional()

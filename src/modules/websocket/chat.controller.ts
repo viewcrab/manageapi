@@ -11,7 +11,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
+  ApiBody,
+} from '@nestjs/swagger';
 import { MessageService } from './services/message.service';
 import { GroupChatService } from './services/group.service';
 import { WebSocketGatewayService } from './websocket.gateway';
@@ -89,6 +96,15 @@ export class ChatController {
    */
   @Post('/mark-read')
   @ApiOperation({ summary: '批量标记单聊会话未读消息为已读' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['peerId'],
+      properties: {
+        peerId: { type: 'string', description: '单聊对端用户 ID' },
+      },
+    },
+  })
   async markRead(@Body() body: { peerId: string }, @Req() req: ReqContext) {
     await this.messageService.markConversationRead(
       req.user.id,
@@ -101,6 +117,21 @@ export class ChatController {
 
   @Post('/group')
   @ApiOperation({ summary: '创建群聊' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['name'],
+      properties: {
+        name: { type: 'string', description: '群名称' },
+        memberIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '初始群成员用户 ID 列表',
+        },
+        avatar: { type: 'string', description: '群头像 URL' },
+      },
+    },
+  })
   async createGroup(
     @Body() body: { name: string; memberIds?: string[]; avatar?: string },
     @Req() req: ReqContext,
@@ -122,6 +153,7 @@ export class ChatController {
 
   @Get('/group/:groupId')
   @ApiOperation({ summary: '群详情 + 成员' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
   async groupDetail(
     @Param('groupId') groupId: string,
     @Req() req: ReqContext,
@@ -131,6 +163,20 @@ export class ChatController {
 
   @Post('/group/:groupId/members')
   @ApiOperation({ summary: '拉人入群' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['userIds'],
+      properties: {
+        userIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '要拉入群的用户 ID 列表',
+        },
+      },
+    },
+  })
   async addMembers(
     @Param('groupId') groupId: string,
     @Body() body: { userIds: string[] },
@@ -145,6 +191,8 @@ export class ChatController {
 
   @Delete('/group/:groupId/members/:userId')
   @ApiOperation({ summary: '移出群成员' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
+  @ApiParam({ name: 'userId', type: String, description: '被移出成员的用户 ID' })
   async removeMember(
     @Param('groupId') groupId: string,
     @Param('userId') userId: string,
@@ -155,6 +203,7 @@ export class ChatController {
 
   @Post('/group/:groupId/leave')
   @ApiOperation({ summary: '退出群聊' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
   async leaveGroup(
     @Param('groupId') groupId: string,
     @Req() req: ReqContext,
@@ -164,6 +213,17 @@ export class ChatController {
 
   @Put('/group/:groupId')
   @ApiOperation({ summary: '修改群信息' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '群名称' },
+        avatar: { type: 'string', description: '群头像 URL' },
+        announcement: { type: 'string', description: '群公告' },
+      },
+    },
+  })
   async updateGroup(
     @Param('groupId') groupId: string,
     @Body() body: { name?: string; avatar?: string; announcement?: string },
@@ -174,6 +234,7 @@ export class ChatController {
 
   @Get('/group/:groupId/history')
   @ApiOperation({ summary: '群聊历史（分页）' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 30 })
   @ApiQuery({ name: 'beforeTime', required: false, type: Number })
@@ -195,6 +256,7 @@ export class ChatController {
 
   @Post('/group/:groupId/read')
   @ApiOperation({ summary: '标记群聊已读' })
+  @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
   async markGroupRead(
     @Param('groupId') groupId: string,
     @Req() req: ReqContext,

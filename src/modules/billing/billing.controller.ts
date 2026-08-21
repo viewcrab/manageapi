@@ -14,7 +14,15 @@ import {
   Req,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+  ApiParam,
+  ApiBody,
+} from '@nestjs/swagger';
 import { BillingService } from './billing.service';
 import type { PlatformSummary } from './billing.service';
 import {
@@ -27,6 +35,8 @@ import {
 import { Billing } from './billing.entity';
 import { AuthGuard } from '@nestjs/passport';
 
+@ApiTags('账单管理')
+@ApiBearerAuth()
 @Controller('/api/billings')
 @UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
@@ -35,6 +45,7 @@ export class BillingController {
 
   @Post('/create')
   @ApiOperation({ summary: '创建新账单' })
+  @ApiBody({ type: CreateBillingDto })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
   create(@Body() dto: CreateBillingDto, @Req() req: AnyObject) {
@@ -44,6 +55,7 @@ export class BillingController {
 
   @Post('/create/input')
   @ApiOperation({ summary: '创建收入' })
+  @ApiBody({ type: CreateInputDto })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
   createInput(@Body() dto: CreateInputDto, @Req() req: AnyObject) {
@@ -52,6 +64,8 @@ export class BillingController {
   }
 
   @Put('/update')
+  @ApiOperation({ summary: '更新账单' })
+  @ApiBody({ type: UpdateBillingDto })
   update(@Body() dto: UpdateBillingDto, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     dto.platform = dto.platform || '';
@@ -60,12 +74,16 @@ export class BillingController {
   }
 
   @Delete('/:id')
+  @ApiOperation({ summary: '删除账单（软删除）' })
+  @ApiParam({ name: 'id', type: String, description: '账单ID（UUID）' })
   remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: AnyObject) {
     const userId = (req.user as AnyObject).id as string;
     return this.billingService.softRemove(id, userId);
   }
 
   @Post('/query')
+  @ApiOperation({ summary: '分页查询账单' })
+  @ApiBody({ type: QueryBillingDto })
   @ApiResponse({
     status: 200,
     description: '查询成功',
@@ -89,10 +107,10 @@ export class BillingController {
 
   @Get('/summary/platform')
   @ApiOperation({ summary: '按平台汇总账单金额' })
-  @ApiQuery({ name: 'userId', required: false, type: String })
-  @ApiQuery({ name: 'type', required: true, type: String })
-  @ApiQuery({ name: 'startTime', required: false, type: String })
-  @ApiQuery({ name: 'endTime', required: false, type: String })
+  @ApiQuery({ name: 'userId', required: false, type: String, description: '用户ID（不传则取当前登录用户）' })
+  @ApiQuery({ name: 'type', required: true, type: String, description: '汇总类型：platform / billingType', example: 'platform' })
+  @ApiQuery({ name: 'startTime', required: false, type: String, description: '开始时间（包含）时间戳(秒)' })
+  @ApiQuery({ name: 'endTime', required: false, type: String, description: '结束时间（包含）时间戳(秒)' })
   @ApiResponse({
     status: 200,
     description: '汇总成功',

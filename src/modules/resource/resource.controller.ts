@@ -53,6 +53,7 @@ export class ResourceController {
 
   @Put('/update')
   @ApiOperation({ summary: '更新资源' })
+  @ApiBody({ type: UpdateResourceDto })
   @ApiResponse({ status: 200, type: Resource })
   @ApiResponse({ status: 404, description: '资源不存在' })
   async update(@Body() dto: UpdateResourceDto): Promise<Resource> {
@@ -79,17 +80,17 @@ export class ResourceController {
 
   @Get('/tree')
   @ApiOperation({ summary: '获取资源树形结构' })
-  @ApiQuery({ name: 'system', required: true, type: String })
-  @ApiQuery({ name: 'terminal', required: false, type: String })
+  @ApiQuery({ name: 'system', required: true, type: String, description: '所属系统（必填）', example: 'ADMIN' })
+  @ApiQuery({ name: 'terminal', required: false, type: String, description: '终端类型过滤（可选）', example: 'WEB' })
   @ApiResponse({ status: 200, description: '返回嵌套树形结构', type: [ResourceTreeVo] })
   async getTree(@Query() query: ResourceTreeQueryDto): Promise<ResourceTreeVo[]> {
     return this.resourceService.getTree(query);
   }
 
   @Get('/tree/menu')
-  @ApiOperation({ summary: '获取资源树形结构' })
-  @ApiQuery({ name: 'system', required: true, type: String })
-  @ApiQuery({ name: 'terminal', required: false, type: String })
+  @ApiOperation({ summary: '获取菜单资源树形结构' })
+  @ApiQuery({ name: 'system', required: true, type: String, description: '所属系统（必填）', example: 'ADMIN' })
+  @ApiQuery({ name: 'terminal', required: false, type: String, description: '终端类型过滤（可选）', example: 'WEB' })
   @ApiResponse({ status: 200, description: '返回嵌套树形结构', type: [ResourceTreeVo] })
   async getTreeMenu(@Query() query: ResourceTreeQueryDto): Promise<ResourceTreeVo[]> {
     return this.resourceService.getTreeMenu(query);
@@ -97,8 +98,8 @@ export class ResourceController {
 
   @Get('/children')
   @ApiOperation({ summary: '获取资源子节点列表' })
-  @ApiQuery({ name: 'system', required: true, type: String })
-  @ApiQuery({ name: 'pid', required: true, type: String })
+  @ApiQuery({ name: 'system', required: true, type: String, description: '所属系统（必填）', example: 'ADMIN' })
+  @ApiQuery({ name: 'pid', required: true, type: String, description: '父节点ID', example: 'menu_user_manage' })
   @ApiResponse({ status: 200, description: '返回子节点列表', type: [Resource] })
   async getResoureChildren(@Query() query: ResourceElemntQueryDto): Promise<Resource[]> {
     return this.resourceService.getResoureChildren(query);

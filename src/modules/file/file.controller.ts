@@ -17,7 +17,15 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import * as fs from 'fs';
 import * as path from 'path';
 import { nanoid } from 'nanoid';
@@ -66,6 +74,22 @@ export class FileController {
   @Post('/upload')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '上传文件（先入临时区，2 小时有效）' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary', description: '上传的文件' },
+        permanentIntent: {
+          type: 'string',
+          enum: ['Y', 'N'],
+          default: 'N',
+          description: '是否转永久：Y-永久, N-临时',
+        },
+      },
+      required: ['file'],
+    },
+  })
   @UseInterceptors(
     FileInterceptor('file', {
       storage: tempStorage,
@@ -86,6 +110,7 @@ export class FileController {
   @Post('/confirm')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '手动转永久（确认入库）' })
+  @ApiBody({ type: ConfirmDto, description: '确认入库请求体' })
   async confirm(@Body() dto: ConfirmDto) {
     return this.fileService.confirm(dto);
   }
@@ -98,6 +123,7 @@ export class FileController {
   @Get('/access/:id')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '生成临时访问地址（2 小时有效，访问次数 +1）' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async access(@Param('id') id: string) {
     return this.fileService.access(id);
   }
@@ -110,6 +136,7 @@ export class FileController {
   @Get('/perm-url/:id')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '生成永久访问地址（无时限，访问次数 +1）' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async permUrl(@Param('id') id: string) {
     return this.fileService.accessPermanent(id);
   }
@@ -121,6 +148,7 @@ export class FileController {
   @Post('/access/batch')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '批量生成访问地址（临时/永久）' })
+  @ApiBody({ type: BatchAccessDto, description: '批量生成访问地址请求体' })
   async accessBatch(@Body() dto: BatchAccessDto) {
     return this.fileService.accessBatch(dto);
   }
@@ -131,6 +159,7 @@ export class FileController {
    */
   @Get('/temp-stream/:tokenId')
   @ApiOperation({ summary: '临时地址流访问（2 小时过期校验）' })
+  @ApiParam({ name: 'tokenId', type: String, description: '临时访问令牌ID' })
   async tempStream(
     @Param('tokenId') tokenId: string,
     @Res() res: Response,
@@ -156,6 +185,7 @@ export class FileController {
    */
   @Get('/perm-stream/:id')
   @ApiOperation({ summary: '永久地址流访问（无时限）' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async permStream(
     @Param('id') id: string,
     @Res() res: Response,
@@ -179,6 +209,10 @@ export class FileController {
   @Get('/list')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '永久文件列表' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
+  @ApiQuery({ name: 'originalName', required: false, type: String, description: '原始文件名（模糊搜索）' })
+  @ApiQuery({ name: 'mimeType', required: false, type: String, description: '文件 MIME 类型' })
   async list(@Query() query: QueryFileDto) {
     return this.fileService.findList(query);
   }
@@ -187,6 +221,11 @@ export class FileController {
   @Get('/temp-list')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '临时文件列表' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
+  @ApiQuery({ name: 'originalName', required: false, type: String, description: '原始文件名（模糊搜索）' })
+  @ApiQuery({ name: 'mimeType', required: false, type: String, description: '文件 MIME 类型' })
+  @ApiQuery({ name: 'includeExpired', required: false, type: Boolean, description: '是否包含已过期的临时文件' })
   async tempList(@Query() query: QueryTempFileDto) {
     return this.fileService.findTempList(query);
   }
@@ -195,6 +234,7 @@ export class FileController {
   @Get('/detail/:id')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '永久文件详情' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async detail(@Param('id') id: string) {
     return this.fileService.findOne(id);
   }
@@ -203,6 +243,7 @@ export class FileController {
   @Get('/temp-detail/:tempId')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '临时文件详情' })
+  @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
   async tempDetail(@Param('tempId') tempId: string) {
     return this.fileService.findOneTemp(tempId);
   }
@@ -211,6 +252,7 @@ export class FileController {
   @Delete('/:id')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除永久文件' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async remove(@Param('id') id: string) {
     await this.fileService.remove(id);
     return { id };
@@ -220,6 +262,7 @@ export class FileController {
   @Delete('/temp/:tempId')
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除临时文件' })
+  @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
   async removeTemp(@Param('tempId') tempId: string) {
     await this.fileService.removeTemp(tempId);
     return { tempId };
@@ -239,6 +282,7 @@ export class FileController {
    */
   @Get('/temp-access/:tempId')
   @ApiOperation({ summary: '临时文件流访问（2 小时过期校验）' })
+  @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
   async tempAccess(
     @Param('tempId') tempId: string,
     @Res() res: Response,

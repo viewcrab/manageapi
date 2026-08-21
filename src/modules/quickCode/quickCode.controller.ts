@@ -13,6 +13,13 @@ import {
   Param,
   ParseIntPipe,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
 import { QuickCodeService } from './quickCode.service';
 import { QuickCodeCacheService } from './quickCode.cache.service';
 import { AuthGuard } from '@nestjs/passport';
@@ -26,6 +33,7 @@ import {
   CreateQuickCodeDto,
 } from './quickCode.dto';
 
+@ApiTags('快码管理')
 @Controller('/api/quickCode')
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class QuickCodeController {
@@ -38,6 +46,7 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get('/tree')
+  @ApiOperation({ summary: '获取快码树形结构' })
   async getTree() {
     return {
       code: 0,
@@ -49,12 +58,19 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get('/group/query')
+  @ApiOperation({ summary: '分页查询快码组列表' })
+  @ApiQuery({ name: 'groupLabel', required: false, type: String, description: '快码组名称（模糊搜索）' })
+  @ApiQuery({ name: 'groupValue', required: false, type: String, description: '快码组编码' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
   async getGroupList(@Query() query: QueryQuickCodeGroupDto) {
     return this.quickCodeService.findGroupList(query);
   }
 
   @UseGuards(AuthGuard('jwt'))
   @Post('/group/create')
+  @ApiOperation({ summary: '创建快码组' })
+  @ApiBody({ type: CreateQuickCodeGroupDto })
   async groupCreate(@Body() data: CreateQuickCodeGroupDto) {
     const result = await this.quickCodeService.createGroup(data as QuickCodeGroup);
     if (data.groupValue) {
@@ -65,6 +81,9 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Put('/group/:id')
+  @ApiOperation({ summary: '更新快码组' })
+  @ApiParam({ name: 'id', type: Number, description: '快码组ID' })
+  @ApiBody({ type: CreateQuickCodeGroupDto })
   async groupUpdate(
     @Param('id', ParseIntPipe) id: number,
     @Body() data: Partial<QuickCodeGroup>,
@@ -86,6 +105,8 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Delete('/group/:id')
+  @ApiOperation({ summary: '删除快码组' })
+  @ApiParam({ name: 'id', type: Number, description: '快码组ID' })
   async groupDelete(@Param('id', ParseIntPipe) id: number) {
     const group = await this.quickCodeService.findGroupById(id);
     const groupValue = group.groupValue;
@@ -100,12 +121,16 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get('/query')
+  @ApiOperation({ summary: '根据快码组编码查询快码列表' })
+  @ApiQuery({ name: 'groupValue', required: true, type: String, description: '快码组编码' })
   async getQuickCodeList(@Query('groupValue') groupValue: string) {
     return await this.quickCodeCacheService.findByGroupValue(groupValue);
   }
 
   @UseGuards(AuthGuard('jwt'))
   @Post('/create')
+  @ApiOperation({ summary: '创建快码' })
+  @ApiBody({ type: CreateQuickCodeDto })
   async create(@Body() data: CreateQuickCodeDto) {
     const result = await this.quickCodeService.create(data as QuickCode);
     if (data.groupCode) {
@@ -116,6 +141,8 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Post('/update')
+  @ApiOperation({ summary: '更新快码' })
+  @ApiBody({ type: CreateQuickCodeDto })
   async updateByPost(@Body() data: Partial<QuickCode> & { id: number }) {
     const oldQuickCode = await this.quickCodeService.findOne(data.id);
     const oldGroupCode = oldQuickCode.groupCode;
@@ -134,6 +161,8 @@ export class QuickCodeController {
 
   @UseGuards(AuthGuard('jwt'))
   @Delete('/:id')
+  @ApiOperation({ summary: '删除快码' })
+  @ApiParam({ name: 'id', type: Number, description: '快码ID' })
   async delete(@Param('id', ParseIntPipe) id: number) {
     const quickCode = await this.quickCodeService.findOne(id);
     const groupCode = quickCode.groupCode;

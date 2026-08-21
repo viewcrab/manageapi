@@ -35,8 +35,8 @@ export class CreateRoleDto {
     description:
       '角色类型， ADMIN 管理员，这个角色默认有该系统的所有权限，NORMAL正常角色，要配置',
   })
-  @IsEnum(RoleTypeEnum, { each: true })
-  roleType: TerminalType;
+  @IsEnum(RoleTypeEnum)
+  roleType: RoleTypeEnum;
 
   @ApiPropertyOptional({ example: '拥有全部权限', description: '角色描述' })
   @IsOptional()
@@ -45,8 +45,10 @@ export class CreateRoleDto {
 }
 
 export class UpdateRoleDto extends PartialType(CreateRoleDto) {
-  @ApiProperty({ example: 'user456', description: '更新人ID' })
-  updateUser: string;
+  @ApiPropertyOptional({ example: 'user456', description: '更新人ID' })
+  @IsOptional()
+  @IsString()
+  updateUser?: string;
 }
 
 export class AssignResourcesDto {
@@ -113,10 +115,11 @@ export class RoleListQueryDto {
 }
 
 export class UpdateRoleResoureDto {
-  @ApiPropertyOptional({
-    example: 'res_user_delete_btn',
-    description: '资源唯一标识（不传则自动生成 UUID）',
+  @ApiProperty({
+    example: 'role_admin',
+    description: '角色ID',
   })
+  @IsNotEmpty()
   @IsString()
   roleId: string;
 
@@ -165,13 +168,17 @@ export class QueryRoleUsersDto {
     example: 'role_admin',
     description: '角色ID',
   })
+  @IsNotEmpty()
   @IsString()
-  roleId?: string;
+  roleId: string;
 
-
+  @ApiPropertyOptional({
+    example: 'ADMIN',
+    description: '所属系统（精确匹配）',
+  })
   @IsOptional()
   @IsString()
-  system?: string;  // ← 新增
+  system?: string;
 
   @ApiPropertyOptional({
     example: '张三',

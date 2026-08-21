@@ -79,7 +79,7 @@ export class Role {
     description: '更新人ID',
   })
   @Column({ nullable: true, length: 100, name: 'update_user' })
-  updateUser: string;
+  updateUser?: string;
 
   @ApiProperty({
     example: 'Y',

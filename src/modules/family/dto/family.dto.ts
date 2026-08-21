@@ -9,7 +9,7 @@ import {
   Length,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class CreateFamilyDto {
   @ApiProperty({ description: '家庭名称' })
   @IsNotEmpty({ message: '家庭名称不能为空' })
@@ -17,16 +17,19 @@ export class CreateFamilyDto {
   @MaxLength(50, { message: '家庭名称不能超过50个字符' })
   familyName: string;
 
+  @ApiPropertyOptional({ description: '家庭描述' })
   @IsOptional()
   @IsString({ message: '描述必须是字符串' })
   @MaxLength(200, { message: '描述不能超过200个字符' })
   desc?: string;
 
+  @ApiPropertyOptional({ description: '家庭头像URL' })
   @IsOptional()
   @IsString({ message: '头像必须是字符串' })
   @MaxLength(255, { message: '头像URL不能超过255个字符' })
   avatar?: string;
 
+  @ApiPropertyOptional({ description: '家庭创建者ID（服务端自动注入）' })
   @IsOptional()
   @IsString({ message: '家主ID必须是字符串' })
   ownerId: string;
@@ -50,28 +53,33 @@ export class FamilyResponseDto {
   memberCount?: number; // ✅ 新增：家庭成员数量
 }
 export class QueryFamilyDto {
+  @ApiPropertyOptional({ description: '页码', example: 1 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Type(() => Number)
   page: number = 1;
 
+  @ApiPropertyOptional({ description: '每页数量', example: 10 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Type(() => Number)
   pageSize: number = 10;
 
+  @ApiPropertyOptional({ description: '搜索关键词' })
   @IsOptional()
   @Length(1, 30)
   keyword?: string;
 }
 
 export class InviteFamilyMemberDto {
+  @ApiProperty({ description: '家庭ID' })
   @IsNotEmpty()
   @IsString()
   familyId: string;
 
+  @ApiProperty({ description: '被邀请用户ID' })
   @IsNotEmpty()
   @IsString()
   uesrId: string;
@@ -79,10 +87,12 @@ export class InviteFamilyMemberDto {
 
 // 批量邀请用户加入家庭
 export class BatchInviteFamilyMemberDto {
+  @ApiProperty({ description: '家庭ID' })
   @IsNotEmpty()
   @IsString()
   familyId: string;
 
+  @ApiProperty({ description: '被邀请用户ID列表', type: [String] })
   @IsNotEmpty()
   @IsString({ each: true })
   userIds: string[];
@@ -90,6 +100,7 @@ export class BatchInviteFamilyMemberDto {
 
 // 申请加入家庭
 export class ApplyFamilyMemberDto {
+  @ApiProperty({ description: '家庭ID' })
   @IsNotEmpty({ message: '家庭ID不能为空' })
   @IsString({ message: '家庭ID必须是字符串' })
   familyId: string;
