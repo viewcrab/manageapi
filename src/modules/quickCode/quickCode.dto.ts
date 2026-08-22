@@ -19,19 +19,19 @@ export class CreateQuickCodeDto {
   @IsString()
   @IsNotEmpty({ message: '快码组码不能为空' })
   @MaxLength(100, { message: '快码组码长度不能大于100' })
-  groupCode: string;
+  groupCode: string | undefined;
 
   @ApiProperty({ description: '快码名称', example: '应用' })
   @IsString()
   @IsNotEmpty({ message: '分类名称不能为空' })
   @MaxLength(100, { message: '分类名称文本长度不能大于100' })
-  label: string;
+  label: string | undefined;
 
   @ApiProperty({ description: '快码值', example: 'app' })
   @IsString()
   @IsNotEmpty({ message: '分类值不能为空' })
   @MaxLength(100, { message: '分类值文本长度不能大于100' })
-  value: string;
+  value: string | undefined;
 
   @ApiPropertyOptional({ description: '图标类名或路径' })
   @IsOptional()
@@ -89,10 +89,10 @@ export class CreateQuickCodeGroupDto {
 }
 
 export class CategoryTreeItem {
-  id: number;
-  pid: number | null;
-  label: string;
-  value: string;
+  id: number | undefined;
+  pid: number | null | undefined;
+  label: string | undefined;
+  value: string | undefined;
   path: string;
   icon?: string;
   desc?: string;

@@ -143,7 +143,7 @@ export class UserController {
   @Get('/admin')
   @ApiOperation({ summary: '获取 admin 用户信息（调试用）' })
   async getAdmin(): Promise<UserLoginToken | null | undefined> {
-    const res = await this.userService.findUserCode('admin', 'admin');
+    const res = await this.userService.findUserCode('admin', 'admin123');
     return res;
   }
   @Public()

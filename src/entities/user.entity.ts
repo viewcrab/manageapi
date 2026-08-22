@@ -15,7 +15,7 @@ export class User {
   @Column({ type: 'char', length: 16 })
   mobile: string;
 
-  @Column({ name: 'pwd', type: 'text', select: false }) // bcrypt hash ≈ 60 chars，改 TEXT 避免行内占用；select:false 仍生效
+  @Column({ name: 'pwd', type: 'text', select: false }) // md5('viewcrabuser'+明文) 32 位密文，改 TEXT 避免行内占用；select:false 仍生效
   pwd: string;
 
   @Column({ name: 'enabled', type: 'char', length: 1, default: 'Y' }) // 只存 'Y'/'N'，无需 varchar(255)

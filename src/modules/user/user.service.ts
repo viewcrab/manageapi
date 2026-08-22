@@ -8,12 +8,10 @@ import { DataSource, Repository, Like } from 'typeorm';
 import { User } from '@app/entities/user.entity';
 import { JwtService } from '@nestjs/jwt';
 import { getTimeInt } from '@app/utils';
+import { encryptPassword } from '@app/utils/md5';
 import { CreateUserDto, UpdateUserDto, QueryUserDto } from './user.dto';
-import {
-  decryptWithPrivateKey,
-  encryptWithPublicKey,
-} from '@app/utils/rsa.utils';
-import { privateKey, publicKey } from '@app/config/rsaKey';
+import { decryptWithPrivateKey } from '@app/utils/rsa.utils';
+import { privateKey } from '@app/config/rsaKey';
 import { WebSocketGatewayService } from '../websocket/websocket.gateway';
 
 @Injectable()
@@ -56,7 +54,7 @@ export class UserService {
 
     const user = this.userRepository.create({
       ...dto,
-      pwd: decryptedPwd,
+      pwd: decryptedPwd ? encryptPassword(decryptedPwd) : undefined,
       enabled: dto.enabled || 'Y',
       createTime: getTimeInt(),
       updateTime: getTimeInt(),
@@ -94,7 +92,8 @@ export class UserService {
 
     Object.assign(user, {
       ...dto,
-      pwd: decryptedPwd || user.pwd,
+      // 传入新密码则加密存储；未传则保留原密文
+      pwd: decryptedPwd ? encryptPassword(decryptedPwd) : user.pwd,
       updateTime: getTimeInt(),
     });
 
@@ -163,14 +162,14 @@ export class UserService {
       .take(pageSize)
       .getManyAndCount();
 
-    // 将密码用公钥加密后返回
-    const encryptedItems = items.map((user) => ({
+    // 密码已改为 MD5 密文存储（单向不可逆），不再下发，置空即可
+    const list = items.map((user) => ({
       ...user,
-      pwd: user.pwd ? encryptWithPublicKey(user.pwd, publicKey) : '',
+      pwd: '',
     }));
 
     return {
-      list: encryptedItems,
+      list,
       total,
       page,
       pageSize,
@@ -196,7 +195,10 @@ export class UserService {
     userCode: string,
     pwd: string,
   ): Promise<UserLoginToken | null | undefined> {
-    const res = await this.userRepository.findOneBy({ userCode, pwd });
+    const res = await this.userRepository.findOneBy({
+      userCode,
+      pwd: encryptPassword(pwd),
+    });
     if (res) {
       return {
         id: res.id,
@@ -223,7 +225,10 @@ export class UserService {
     userCode: string,
     pwd: string,
   ): Promise<UserLoginToken | null | undefined> {
-    const res = await this.userRepository.findOneBy({ userCode, pwd });
+    const res = await this.userRepository.findOneBy({
+      userCode,
+      pwd: encryptPassword(pwd),
+    });
     if (!res) {
       throw new BadRequestException(`帐号不存在或密码不正确`);
     }
@@ -287,7 +292,10 @@ export class UserService {
   }
 
   findUserPwd(userCode: string, pwd: string): Promise<User | null> {
-    return this.userRepository.findOneBy({ userCode, pwd });
+    return this.userRepository.findOneBy({
+      userCode,
+      pwd: encryptPassword(pwd),
+    });
   }
 
   async register(params: UserRegisterParams): Promise<User | null | string> {
@@ -316,7 +324,7 @@ export class UserService {
       const user = this.userRepository.create({
         userCode: params.userCode,
         mobile: params.mobile,
-        pwd: params.pwd,
+        pwd: encryptPassword(params.pwd),
         enabled: 'Y',
         createTime: getTimeInt(),
         updateTime: getTimeInt(),

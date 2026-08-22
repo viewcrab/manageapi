@@ -14,6 +14,7 @@ import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { User } from '@app/entities/user.entity';
+import { encryptPassword } from '@app/utils/md5';
 import { Public } from '@app/common/decorators/public.decorator';
 import {
   SWAGGER_AUTH_COOKIE,
@@ -26,7 +27,7 @@ interface SwaggerLoginBody {
 
 /**
  * Swagger 文档登录接口
- * 校验方式与 UserService.findUserCode 一致（userCode + 明文 pwd 直接查库），
+ * 校验方式与 UserService.findUserCode 一致（userCode + 明文 pwd 经 md5('viewcrabuser'+pwd) 加密后查库），
  * 登录成功后签发 access token 并种下 Cookie，供 api-docs 页面访问使用。
  */
 @ApiExcludeController() // 不在接口文档中展示
@@ -55,7 +56,7 @@ export class SwaggerAuthController {
 
     const user = await this.userRepository.findOneBy({
       userCode,
-      pwd: password,
+      pwd: encryptPassword(password),
       enabled: 'Y',
     });
 
