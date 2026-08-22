@@ -6,6 +6,7 @@ import { AboutService } from './service/about.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UserModule } from '@modules/user/user.module';
+import { SwaggerAuthModule } from '@modules/swagger-auth/swagger-auth.module';
 import { CategoryModule } from '@modules/category/category.module';
 import { QuickCodeModule } from '@modules/quickCode/quickCode.module';
 import { JwtModule } from '@nestjs/jwt';
@@ -74,6 +75,7 @@ import { AuditModule } from '@modules/audit/audit.module';
     RedisModule, // 添加 Redis 模块
     WebSocketModule,
     UserModule,
+    SwaggerAuthModule,
     CategoryModule,
     QuickCodeModule,
     FamilyModule,

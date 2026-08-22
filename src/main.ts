@@ -8,6 +8,7 @@ import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
 import { join } from 'path';
 import { getLogLevels, isProduction } from './utils/logger';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import { createSwaggerAuthMiddleware } from './common/middleware/swagger-auth.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -69,6 +70,13 @@ async function bootstrap() {
     .addTag('用户')
     .addBearerAuth()
     .build();
+
+  // ✅ Swagger 文档鉴权：需携带有效的访问令牌（Header x-access-token / Bearer / ?token= / Cookie）才能查看
+  // 注意：Express 5 挂载路径为前缀匹配，`/api-docs` 不会命中 `/api-docs-json`，需显式列出
+  app.use(
+    ['/api-docs', '/api-docs-json', '/api-docs-yaml'],
+    createSwaggerAuthMiddleware(),
+  );
 
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api-docs', app, document);
