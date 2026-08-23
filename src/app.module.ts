@@ -23,6 +23,7 @@ import { AiModule } from '@modules/ai/ai.module';
 import { RedisModule } from '@modules/redis/redis.module';
 import { ArchitectureModule } from '@modules/architecture/architecture.module';
 import { AuditModule } from '@modules/audit/audit.module';
+import { BlogModule } from '@modules/blog/blog.module';
 
 // 注意：移除 CacheModule 的导入
 
@@ -88,6 +89,7 @@ import { AuditModule } from '@modules/audit/audit.module';
     AiModule,
     ArchitectureModule,
     AuditModule,
+    BlogModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],

@@ -225,7 +225,14 @@ export class UserController {
   async loginPc(
     @Body() data: LoginDto,
   ): Promise<LoginBackDto | undefined | null> {
-    const pwd = decryptWithPrivateKey(data.pwd, privateKey);
+    // /login/pc 历史契约：digest=SHA-256、mgf1=SHA-1（node-forge 管理端）。
+    // WebCrypto/Dart 等标准 OAEP 客户端使用 SHA-256/SHA-256，解密失败时回退兼容。
+    let pwd: string;
+    try {
+      pwd = decryptWithPrivateKey(data.pwd, privateKey);
+    } catch {
+      pwd = decryptWithPrivateKeyFlutter(data.pwd, privateKey);
+    }
     const res = await this.userService.loginPC(data.userCode, pwd);
     // 登录成功后，缓存用户权限
     if (res && res.token) {
