@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   UsePipes,
   ValidationPipe,
   Req,
@@ -40,11 +39,10 @@ import {
 import { privateKey } from '@app/config/rsaKey';
 import { JwtService } from '@nestjs/jwt';
 import { PermissionCacheService } from '../auth/permission-cache.service';
-import { JwtAuthGuard } from '@app/common/guards/jwt-auth.guard';
 import { Public } from '@app/common/decorators/public.decorator';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 @ApiTags('用户管理')
 @Controller('/api/user')
-@UseGuards(JwtAuthGuard)
 export class UserController {
   constructor(
     private readonly userService: UserService,
@@ -53,6 +51,7 @@ export class UserController {
     private readonly qrLoginService: QrLoginService,
   ) {}
 
+  @RequirePermission('user:manage')
   @Post('/create')
   @ApiOperation({ summary: '创建用户' })
   @ApiBody({ type: CreateUserDto })
@@ -63,6 +62,7 @@ export class UserController {
     return this.userService.create(dto, userId);
   }
 
+  @RequirePermission('user:manage')
   @Post('/update')
   @ApiOperation({ summary: '更新用户' })
   @ApiBody({ type: UpdateUserDto })
@@ -73,6 +73,7 @@ export class UserController {
     return this.userService.update(dto, userId);
   }
 
+  @RequirePermission('user:manage')
   @Delete(':id')
   @ApiOperation({ summary: '删除用户' })
   @ApiParam({ name: 'id', type: String, description: '用户ID' })
@@ -339,6 +340,16 @@ export class UserController {
       system,
     );
     return menuTree;
+  }
+
+  @Get('/api-permissions')
+  @ApiOperation({ summary: '获取当前用户的接口权限码（独立于菜单的接口权限）' })
+  @ApiResponse({ status: 200, description: '返回接口权限码列表' })
+  async getUserApiPermissions(@Req() req: ReqContext) {
+    const userId = req.user?.id;
+    const codes =
+      await this.permissionCacheService.getUserApiPermissionCodes(userId);
+    return { codes };
   }
 
   @Get('/message')

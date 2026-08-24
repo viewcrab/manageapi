@@ -2,7 +2,6 @@
 import {
   Controller,
   Get,
-  UseGuards,
   Post,
   Body,
   Req,
@@ -15,7 +14,6 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -35,7 +33,6 @@ import type { Request as RequestReq } from 'express';
 
 @ApiTags('家庭')
 @Controller('/api/family')
-@UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}

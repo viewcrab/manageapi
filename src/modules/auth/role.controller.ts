@@ -10,7 +10,6 @@ import {
   UsePipes,
   ValidationPipe,
   Query,
-  UseGuards,
   Req,
   Logger
 } from '@nestjs/common';
@@ -35,17 +34,17 @@ import {
   QueryRoleUsersDto,
 } from './dto/auth.dto';
 import { RoleDetailVo, RoleWithMenuVo, RoleListVo } from './vo/auth.vo';
-import { AuthGuard } from '@nestjs/passport';
 import type { Request as RequestReq } from 'express';
 import { PaginatedVo } from '@app/common/vo/paginated.vo';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('角色管理')
 @Controller('/api/role')
-@UseGuards(AuthGuard('jwt'))
 export class RoleController {
   private readonly logger = new Logger(RoleController.name);
   constructor(private readonly roleService: RoleService) {}
 
+  @RequirePermission('role:create')
   @Post('/create')
   @ApiOperation({ summary: '创建角色' })
   @ApiBody({ type: CreateRoleDto })
@@ -56,6 +55,7 @@ export class RoleController {
     return this.roleService.create(dto, userId);
   }
 
+  @RequirePermission('role:update')
   @Put(':id')
   @ApiOperation({ summary: '更新角色' })
   @ApiParam({ name: 'id', type: String, description: '角色ID' })
@@ -66,6 +66,7 @@ export class RoleController {
     return this.roleService.update(id, dto);
   }
 
+  @RequirePermission('role:delete')
   @Delete(':id')
   @ApiOperation({ summary: '删除角色（无用户绑定时才允许）' })
   @ApiParam({ name: 'id', type: String, description: '角色ID' })
@@ -76,6 +77,7 @@ export class RoleController {
     return; // 204 No Content
   }
 
+  @RequirePermission('role:resource:assign')
   @Put(':id/resources')
   @ApiOperation({ summary: '给角色分配资源权限（全量覆盖）' })
   @ApiParam({ name: 'id', type: String, description: '角色ID' })
@@ -145,6 +147,7 @@ export class RoleController {
     return this.roleService.findByRoleId(query.roleId);
   }
 
+  @RequirePermission('role:resource:assign')
   @Post('/resource/update')
   @ApiOperation({ summary: '更新角权权限' })
   @ApiBody({ type: UpdateRoleResoureDto })
@@ -154,6 +157,7 @@ export class RoleController {
     return this.roleService.upsertByRoleId(dto);
   }
 
+  @RequirePermission('role:users:assign')
   @Post('/assign-users')
   @ApiOperation({ summary: '批量添加用户到角色' })
   @ApiBody({ type: AssignUsersToRoleDto })
@@ -184,6 +188,7 @@ export class RoleController {
     return this.roleService.getRoleUsers(query);
   }
 
+  @RequirePermission('role:users:assign')
   @Delete('/users/:roleId/:userId')
   @ApiOperation({ summary: '从角色中移除用户' })
   @ApiParam({ name: 'roleId', type: String, description: '角色ID' })

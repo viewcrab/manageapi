@@ -5,10 +5,8 @@ import {
   Post,
   Param,
   Query,
-  UseGuards,
   Req,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -21,7 +19,6 @@ import { NotificationService } from './services/notification.service';
 @ApiTags('审核通知')
 @ApiBearerAuth()
 @Controller('/api/audit/notification')
-@UseGuards(AuthGuard('jwt'))
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
 

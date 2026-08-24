@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   Req,
 } from '@nestjs/common';
 import {
@@ -19,7 +18,6 @@ import {
   ApiBody,
   ApiParam,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@nestjs/passport';
 import { ResourceModuleService } from './resource-module.service';
 import {
   CreateResourceModuleDto,
@@ -28,14 +26,15 @@ import {
   ModuleIdDto,
 } from './dto/resource-module.dto';
 import { ResourceModule } from './entities/resource-module.entity';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('资源模块管理')
 @ApiBearerAuth()
 @Controller('/api/resource-module')
-@UseGuards(AuthGuard('jwt'))
 export class ResourceModuleController {
   constructor(private readonly moduleService: ResourceModuleService) {}
 
+  @RequirePermission('resource-module:create')
   @Post('/create')
   @ApiOperation({ summary: '创建资源模块' })
   @ApiBody({ type: CreateResourceModuleDto })
@@ -44,6 +43,7 @@ export class ResourceModuleController {
     return this.moduleService.create(dto, req.user?.id);
   }
 
+  @RequirePermission('resource-module:update')
   @Put('/update')
   @ApiOperation({ summary: '更新资源模块（system 不可修改）' })
   @ApiBody({ type: UpdateResourceModuleDto })
@@ -52,6 +52,7 @@ export class ResourceModuleController {
     return this.moduleService.update(dto, req.user?.id);
   }
 
+  @RequirePermission('resource-module:delete')
   @Delete('/:id')
   @ApiOperation({ summary: '删除资源模块' })
   @ApiParam({ name: 'id', type: String, description: '模块ID' })

@@ -12,7 +12,6 @@ import {
   Param,
   Get,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -33,15 +32,15 @@ import {
 } from './dto/resource.dto';
 import { ResourceTreeVo } from './vo/resource.vo';
 import { Resource } from './entities/resource.entity';
-import { AuthGuard } from '@nestjs/passport';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('资源管理')
 @Controller('/api/resource')
-@UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class ResourceController {
   constructor(private readonly resourceService: ResourceService) {}
 
+  @RequirePermission('resource:create')
   @Post('/create')
   @ApiOperation({ summary: '添加新资源' })
   @ApiBody({ type: CreateResourceDto })
@@ -51,6 +50,7 @@ export class ResourceController {
     return await this.resourceService.create(dto);
   }
 
+  @RequirePermission('resource:update')
   @Put('/update')
   @ApiOperation({ summary: '更新资源' })
   @ApiBody({ type: UpdateResourceDto })
@@ -60,6 +60,7 @@ export class ResourceController {
     return await this.resourceService.update(dto);
   }
 
+  @RequirePermission('resource:update')
   @Patch('/move')
   @ApiOperation({ summary: '移动资源节点' })
   @ApiBody({ type: MoveResourceDto })
@@ -68,6 +69,7 @@ export class ResourceController {
     return await this.resourceService.move(id, targetPid);
   }
 
+  @RequirePermission('resource:delete')
   @Delete('/delete/:id')
   @ApiOperation({ summary: '删除资源（无子节点时才允许）' })
   @ApiParam({ name: 'id', type: String, description: '要删除的资源ID' })

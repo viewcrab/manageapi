@@ -6,11 +6,9 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -28,6 +26,7 @@ import {
   UpdateAppVersionDto,
   QueryAppVersionDto,
 } from './app.dto';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('应用管理')
 @ApiBearerAuth()
@@ -37,8 +36,8 @@ export class AppController {
 
   // ==================== 应用基础信息 ====================
 
+  @RequirePermission('app:manage')
   @Post('/create')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '创建应用' })
   @ApiBody({ type: CreateAppDto, description: '应用基础信息' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
@@ -46,8 +45,8 @@ export class AppController {
     return this.appService.create(dto);
   }
 
+  @RequirePermission('app:manage')
   @Post('/update')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '更新应用' })
   @ApiBody({ type: UpdateAppDto, description: '需要更新的应用字段' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
@@ -55,8 +54,8 @@ export class AppController {
     return this.appService.update(dto);
   }
 
+  @RequirePermission('app:manage')
   @Delete('/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除应用（软删除）' })
   @ApiParam({ name: 'id', type: String, description: '应用ID' })
   async remove(@Param('id') id: string) {
@@ -83,8 +82,8 @@ export class AppController {
 
   // ==================== 版本记录 ====================
 
+  @RequirePermission('app:manage')
   @Post('/version/create')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '发布新版本' })
   @ApiBody({ type: CreateAppVersionDto, description: '新版本信息' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
@@ -92,8 +91,8 @@ export class AppController {
     return this.appService.createVersion(dto);
   }
 
+  @RequirePermission('app:manage')
   @Post('/version/update')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '更新版本' })
   @ApiBody({ type: UpdateAppVersionDto, description: '需要更新的版本字段' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
@@ -101,8 +100,8 @@ export class AppController {
     return this.appService.updateVersion(dto);
   }
 
+  @RequirePermission('app:manage')
   @Delete('/version/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除版本（软删除）' })
   @ApiParam({ name: 'id', type: String, description: '版本ID' })
   async removeVersion(@Param('id') id: string) {
@@ -110,7 +109,6 @@ export class AppController {
   }
 
   @Get('/version/query')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '分页查询某应用版本列表' })
   @ApiQuery({ name: 'appId', required: true, type: String, description: '应用ID' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
@@ -120,7 +118,6 @@ export class AppController {
   }
 
   @Get('/version/detail/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '版本详情' })
   @ApiParam({ name: 'id', type: String, description: '版本ID' })
   async findVersionDetail(@Param('id') id: string) {

@@ -33,16 +33,16 @@ import {
   CreateInputDto,
 } from './billing.dto';
 import { Billing } from './billing.entity';
-import { AuthGuard } from '@nestjs/passport';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('账单管理')
 @ApiBearerAuth()
 @Controller('/api/billings')
-@UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
+  @RequirePermission('billing:create')
   @Post('/create')
   @ApiOperation({ summary: '创建新账单' })
   @ApiBody({ type: CreateBillingDto })
@@ -53,6 +53,7 @@ export class BillingController {
     return this.billingService.create(dto, userId);
   }
 
+  @RequirePermission('billing:create')
   @Post('/create/input')
   @ApiOperation({ summary: '创建收入' })
   @ApiBody({ type: CreateInputDto })
@@ -63,6 +64,7 @@ export class BillingController {
     return this.billingService.create(dto, userId);
   }
 
+  @RequirePermission('billing:update')
   @Put('/update')
   @ApiOperation({ summary: '更新账单' })
   @ApiBody({ type: UpdateBillingDto })
@@ -73,6 +75,7 @@ export class BillingController {
     return this.billingService.update(dto, userId);
   }
 
+  @RequirePermission('billing:delete')
   @Delete('/:id')
   @ApiOperation({ summary: '删除账单（软删除）' })
   @ApiParam({ name: 'id', type: String, description: '账单ID（UUID）' })

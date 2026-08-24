@@ -8,12 +8,10 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   Req,
   ValidationPipe,
   UsePipes,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -23,6 +21,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { AuditService } from './audit.service';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 import {
   CreateFlowDto,
   UpdateFlowDto,
@@ -40,13 +39,13 @@ import {
 @ApiTags('审核管理')
 @ApiBearerAuth()
 @Controller('/api/audit')
-@UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   // ==================== 流程模板 ====================
 
+  @RequirePermission('audit:manage')
   @Post('/flow/create')
   @ApiOperation({ summary: '创建审核模板' })
   @ApiBody({ type: CreateFlowDto })
@@ -54,6 +53,7 @@ export class AuditController {
     return this.auditService.createFlow(dto, req.user.id);
   }
 
+  @RequirePermission('audit:manage')
   @Put('/flow/update')
   @ApiOperation({ summary: '更新审核模板' })
   @ApiBody({ type: UpdateFlowDto })
@@ -61,6 +61,7 @@ export class AuditController {
     return this.auditService.updateFlow(dto);
   }
 
+  @RequirePermission('audit:manage')
   @Delete('/flow/:id')
   @ApiOperation({ summary: '删除审核模板' })
   @ApiParam({ name: 'id', type: String, description: '审核模板ID' })
@@ -83,6 +84,7 @@ export class AuditController {
 
   // ==================== 节点模板 ====================
 
+  @RequirePermission('audit:manage')
   @Post('/node/create')
   @ApiOperation({ summary: '创建节点' })
   @ApiBody({ type: CreateNodeDto })
@@ -90,6 +92,7 @@ export class AuditController {
     return this.auditService.createNode(dto);
   }
 
+  @RequirePermission('audit:manage')
   @Put('/node/update')
   @ApiOperation({ summary: '更新节点' })
   @ApiBody({ type: UpdateNodeDto })
@@ -97,6 +100,7 @@ export class AuditController {
     return this.auditService.updateNode(dto);
   }
 
+  @RequirePermission('audit:manage')
   @Delete('/node/:id')
   @ApiOperation({ summary: '删除节点' })
   @ApiParam({ name: 'id', type: String, description: '节点ID' })
@@ -104,6 +108,7 @@ export class AuditController {
     return this.auditService.deleteNode(id);
   }
 
+  @RequirePermission('audit:manage')
   @Post('/node/sort')
   @ApiOperation({ summary: '调整节点顺序' })
   @ApiBody({ type: SortNodeDto })

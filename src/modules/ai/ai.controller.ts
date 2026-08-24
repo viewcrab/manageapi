@@ -13,7 +13,6 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import type { Response, Request } from 'express';
 import { AiRateLimitGuard } from '@app/common/guards/ai-rate-limit.guard';
@@ -22,7 +21,7 @@ import { ChatDto } from './ai.dto';
 
 @ApiTags('AI 助手')
 @Controller('/api/ai')
-@UseGuards(AuthGuard('jwt'), AiRateLimitGuard)
+@UseGuards(AiRateLimitGuard)
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 

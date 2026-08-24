@@ -5,13 +5,11 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@app/common/guards/jwt-auth.guard';
-import { AdminGuard } from '@app/common/guards/admin.guard';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 import { BlogService } from './blog.service';
 import {
   QueryAdminArticlesDto,
@@ -19,12 +17,12 @@ import {
 } from './blog.dto';
 
 /**
- * 博客管理端接口：需要登录且为 ADMIN 角色（JwtAuthGuard + AdminGuard）。
+ * 博客管理端接口：需要登录 + 权限码 blog:admin（全局守卫校验，ADMIN 角色放行）。
  */
 @ApiTags('博客-管理端')
 @ApiBearerAuth()
 @Controller('/api/blog/admin')
-@UseGuards(JwtAuthGuard, AdminGuard)
+@RequirePermission('blog:admin')
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class BlogAdminController {
   constructor(private readonly blogService: BlogService) {}

@@ -8,9 +8,7 @@ import {
   Query,
   Param,
   Req,
-  UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -34,7 +32,6 @@ import { WebSocketGatewayService } from './websocket.gateway';
 @ApiTags('聊天')
 @ApiBearerAuth()
 @Controller('/api/chat')
-@UseGuards(AuthGuard('jwt'))
 export class ChatController {
   constructor(
     private readonly messageService: MessageService,

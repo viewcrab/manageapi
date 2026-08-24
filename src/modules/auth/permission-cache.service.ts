@@ -4,6 +4,8 @@ import { Repository, In } from 'typeorm';
 import Redis from 'ioredis';
 import { UserRole } from './entities/user-role.entity';
 import { RoleResource } from './entities/role-resource.entity';
+import { Role } from '@app/modules/auth/entities/role.entity';
+import { RoleApiPermission } from './entities/role-api-permission.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 
 // 菜单树节点接口
@@ -25,7 +27,10 @@ export interface UserPermissions {
   userId: string;
   roleIds: string[];
   resourceIds: string[]; // 菜单权限
-  elementIds: string[]; // 按钮/元素权限
+  elementIds: string[]; // 按钮/元素权限（资源ID）
+  elementCodes: string[]; // 按钮/元素权限码（ELEMENT 的 resourceCode + role_api_permission 接口权限码）
+  apiPermissionCodes: string[]; // 独立「接口权限」码（role_api_permission，非菜单授权）
+  isAdmin: boolean; // 是否超级管理员（任一角色 role_type = ADMIN）
   cachedAt: number;
 }
 
@@ -45,6 +50,10 @@ export class PermissionCacheService {
     private userRoleRepo: Repository<UserRole>,
     @InjectRepository(RoleResource)
     private roleResourceRepo: Repository<RoleResource>,
+    @InjectRepository(Role)
+    private roleRepo: Repository<Role>,
+    @InjectRepository(RoleApiPermission)
+    private apiPermRepo: Repository<RoleApiPermission>,
     @InjectRepository(Resource)
     private resourceRepo: Repository<Resource>,
   ) {}
@@ -86,11 +95,49 @@ export class PermissionCacheService {
     const uniqueResourceIds = [...new Set(resourceIds)];
     const uniqueElementIds = [...new Set(elementIds)];
 
+    // 3. 解析 ELEMENT 资源 → 权限码列表（供 @RequirePermission 守卫按码校验）
+    const elementCodes: string[] = [];
+    if (uniqueElementIds.length > 0) {
+      const elements = await this.resourceRepo.find({
+        where: { id: In(uniqueElementIds), type: 'ELEMENT' },
+      });
+      elements.forEach((e) => {
+        if (e.resourceCode) elementCodes.push(e.resourceCode);
+      });
+    }
+
+    // 3.1 合并「角色接口权限」码（role_api_permission，独立于菜单的接口权限）
+    //     —— 既并入 elementCodes 供守卫校验，也单独保留 apiPermissionCodes 供前端按钮显隐下发
+    const apiPermissionCodes: string[] = [];
+    if (roleIds.length > 0) {
+      const apiPerms = await this.apiPermRepo.find({
+        where: { roleId: In(roleIds) },
+      });
+      apiPerms.forEach((p) => {
+        apiPermissionCodes.push(p.permissionCode);
+        elementCodes.push(p.permissionCode);
+      });
+    }
+    const uniqueApiPermissionCodes = [...new Set(apiPermissionCodes)];
+    const uniqueElementCodes = [...new Set(elementCodes)];
+
+    // 4. 判断是否超级管理员（任一启用角色 role_type = ADMIN）
+    let isAdmin = false;
+    if (roleIds.length > 0) {
+      const adminRoles = await this.roleRepo.count({
+        where: { id: In(roleIds), roleType: 'ADMIN', enabled: 'Y' },
+      });
+      isAdmin = adminRoles > 0;
+    }
+
     return {
       userId,
       roleIds,
       resourceIds: uniqueResourceIds,
       elementIds: uniqueElementIds,
+      elementCodes: uniqueElementCodes,
+      apiPermissionCodes: uniqueApiPermissionCodes,
+      isAdmin,
       cachedAt: Date.now(),
     };
   }
@@ -190,6 +237,28 @@ export class PermissionCacheService {
     return permissions.elementIds.includes(elementId);
   }
 
+  // 检查用户是否拥有任一权限码（供 @RequirePermission 守卫使用）
+  async hasAnyPermissionByCodes(
+    userId: string,
+    codes: string[],
+  ): Promise<boolean> {
+    const permissions = await this.getUserPermissions(userId);
+    if (!permissions || !codes?.length) return false;
+    return codes.some((c) => permissions.elementCodes.includes(c));
+  }
+
+  // 检查用户是否为超级管理员（任一角色 role_type = ADMIN）
+  async isAdminUser(userId: string): Promise<boolean> {
+    const permissions = await this.getUserPermissions(userId);
+    return permissions?.isAdmin ?? false;
+  }
+
+  // 获取用户「接口权限」码（role_api_permission，独立于菜单元素权限，供前端按钮显隐）
+  async getUserApiPermissionCodes(userId: string): Promise<string[]> {
+    const permissions = await this.getUserPermissions(userId);
+    return permissions?.apiPermissionCodes || [];
+  }
+
   // 获取用户的菜单树
   async getUserMenuTree(
     userId: string,
@@ -197,12 +266,35 @@ export class PermissionCacheService {
   ): Promise<MenuTreeNode[]> {
     // 1. 获取用户权限
     const permissions = await this.queryUserPermissionsFromDb(userId);
-    if (!permissions || permissions.resourceIds.length === 0) {
+
+    // 1.1 管理员（任一启用角色 role_type = ADMIN）：下发该系统的全部资源树（含全部 ELEMENT 权限码）
+    if (permissions?.isAdmin) {
+      const whereAll: any = {
+        enabled: 'Y',
+        type: In(['MENU', 'PAGE', 'ELEMENT']),
+      };
+      if (system) {
+        whereAll.system = system;
+      }
+      const allResources = await this.resourceRepo.find({
+        where: whereAll,
+        order: { sort: 'ASC' },
+      });
+      return this.buildMenuTree(allResources);
+    }
+
+    if (
+      !permissions ||
+      (permissions.resourceIds.length === 0 && permissions.elementIds.length === 0)
+    ) {
       return [];
     }
 
-    // 2. 查询用户有权限的所有资源
-    const resourceIds = [...permissions.resourceIds];
+    // 2. 查询用户有权限的所有资源（MENU/PAGE + ELEMENT，ELEMENT 用于下发权限码给前端）
+    const resourceIds = [
+      ...permissions.resourceIds,
+      ...permissions.elementIds,
+    ];
 
     // 3. 向上递归查询所有父元素直到 pid 为空
     const allResourceIds = new Set<string>(resourceIds);
@@ -227,11 +319,11 @@ export class PermissionCacheService {
       currentIds = parentIds;
     }
 
-    // 4. 查询所有资源
+    // 4. 查询所有资源（含 ELEMENT，前端据此收集权限码）
     const whereCondition: any = {
       id: In([...allResourceIds]),
       enabled: 'Y',
-      type: In(['MENU', 'PAGE']),
+      type: In(['MENU', 'PAGE', 'ELEMENT']),
     };
 
     if (system) {

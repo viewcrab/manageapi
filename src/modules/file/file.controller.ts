@@ -8,13 +8,11 @@ import {
   Query,
   Req,
   Res,
-  UseGuards,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
   GoneException,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import {
@@ -72,7 +70,6 @@ export class FileController {
    * 所有上传都先入临时区，返回临时 id + 临时 URL（2 小时有效）
    */
   @Post('/upload')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '上传文件（先入临时区，2 小时有效）' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -108,7 +105,6 @@ export class FileController {
 
   /** 转永久（确认入库 / 手动变永久）*/
   @Post('/confirm')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '手动转永久（确认入库）' })
   @ApiBody({ type: ConfirmDto, description: '确认入库请求体' })
   async confirm(@Body() dto: ConfirmDto) {
@@ -121,7 +117,6 @@ export class FileController {
    * accessCount +1，updateTime 刷新
    */
   @Get('/access/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '生成临时访问地址（2 小时有效，访问次数 +1）' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async access(@Param('id') id: string) {
@@ -134,7 +129,6 @@ export class FileController {
    * accessCount +1，updateTime 刷新
    */
   @Get('/perm-url/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '生成永久访问地址（无时限，访问次数 +1）' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async permUrl(@Param('id') id: string) {
@@ -146,7 +140,6 @@ export class FileController {
    * 单条失败不影响其他，返回每条结果
    */
   @Post('/access/batch')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '批量生成访问地址（临时/永久）' })
   @ApiBody({ type: BatchAccessDto, description: '批量生成访问地址请求体' })
   async accessBatch(@Body() dto: BatchAccessDto) {
@@ -207,7 +200,6 @@ export class FileController {
 
   /** 永久文件分页列表 */
   @Get('/list')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '永久文件列表' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
@@ -219,7 +211,6 @@ export class FileController {
 
   /** 临时文件分页列表（默认只返回未过期）*/
   @Get('/temp-list')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '临时文件列表' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
@@ -232,7 +223,6 @@ export class FileController {
 
   /** 永久文件详情 */
   @Get('/detail/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '永久文件详情' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async detail(@Param('id') id: string) {
@@ -241,7 +231,6 @@ export class FileController {
 
   /** 临时文件详情 */
   @Get('/temp-detail/:tempId')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '临时文件详情' })
   @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
   async tempDetail(@Param('tempId') tempId: string) {
@@ -250,7 +239,6 @@ export class FileController {
 
   /** 删除永久文件：删记录 + 物理文件 */
   @Delete('/:id')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除永久文件' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
   async remove(@Param('id') id: string) {
@@ -260,7 +248,6 @@ export class FileController {
 
   /** 删除临时文件：删记录 + 物理文件（手动删除）*/
   @Delete('/temp/:tempId')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '删除临时文件' })
   @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
   async removeTemp(@Param('tempId') tempId: string) {
@@ -270,7 +257,6 @@ export class FileController {
 
   /** 手动清理过期临时文件 */
   @Post('/cleanup')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: '清理过期临时文件' })
   async cleanup() {
     return this.fileService.cleanupExpired();

@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  UseGuards,
   Post,
   Body,
   Req,
@@ -13,7 +12,6 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { ArchitectureService } from './architecture.service';
-import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiQuery } from '@nestjs/swagger';
 import {
   CreateArchitectureDto,
@@ -21,14 +19,15 @@ import {
   AssignArchitectureUsersDto,
   SetMemberRoleDto,
 } from './dto/architecture.dto';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @ApiTags('架构')
 @Controller('/api/architecture')
-@UseGuards(AuthGuard('jwt'))
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class ArchitectureController {
   constructor(private readonly architectureService: ArchitectureService) {}
 
+  @RequirePermission('architecture:create')
   @Post('/create')
   @ApiOperation({ summary: '创建架构' })
   @ApiBody({ type: CreateArchitectureDto })
@@ -36,6 +35,7 @@ export class ArchitectureController {
     return await this.architectureService.create(data);
   }
 
+  @RequirePermission('architecture:update')
   @Post('/update')
   @ApiOperation({ summary: '更新架构' })
   @ApiBody({ type: UpdateArchitectureDto })
@@ -43,6 +43,7 @@ export class ArchitectureController {
     return await this.architectureService.update(data);
   }
 
+  @RequirePermission('architecture:delete')
   @Delete('/delete/:id')
   @ApiOperation({ summary: '删除架构' })
   @ApiParam({ name: 'id', type: String, description: '架构ID' })
@@ -77,6 +78,7 @@ export class ArchitectureController {
     return await this.architectureService.getMembers(id, page, pageSize);
   }
 
+  @RequirePermission('architecture:users:assign')
   @Post('/:id/users')
   @ApiOperation({ summary: '批量添加成员' })
   @ApiParam({ name: 'id', type: String, description: '架构ID' })
@@ -88,6 +90,7 @@ export class ArchitectureController {
     return await this.architectureService.assignUsers(id, data.userIds);
   }
 
+  @RequirePermission('architecture:users:assign')
   @Post('/:id/users/:userId/role')
   @ApiOperation({ summary: '设置/取消成员角色（负责人）' })
   @ApiParam({ name: 'id', type: String, description: '架构ID' })
@@ -101,6 +104,7 @@ export class ArchitectureController {
     return await this.architectureService.setMemberRole(id, userId, data.role);
   }
 
+  @RequirePermission('architecture:users:assign')
   @Delete('/:id/users/:userId')
   @ApiOperation({ summary: '移除成员' })
   @ApiParam({ name: 'id', type: String, description: '架构ID' })

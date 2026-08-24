@@ -7,7 +7,6 @@ import {
   Param,
   Query,
   Req,
-  UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
@@ -19,7 +18,6 @@ import {
   ApiBody,
   ApiQuery,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@app/common/guards/jwt-auth.guard';
 import { Public } from '@app/common/decorators/public.decorator';
 import { BlogService } from './blog.service';
 import {
@@ -37,13 +35,12 @@ import {
 
 /**
  * 博客公开 + 登录接口。
- * class 级 JwtAuthGuard + @Public()：公开路由跳过认证（不注入 req.user），
+ * 全局 JwtAuthGuard + @Public()：公开路由跳过认证（不注入 req.user），
  * 其余路由要求登录（req.user.id 可用）。
  */
 @ApiTags('博客')
 @ApiBearerAuth()
 @Controller('/api/blog')
-@UseGuards(JwtAuthGuard)
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class BlogController {
   constructor(private readonly blogService: BlogService) {}

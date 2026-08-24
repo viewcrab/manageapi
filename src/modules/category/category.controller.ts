@@ -2,7 +2,6 @@
 import {
   Controller,
   Get,
-  UseGuards,
   Post,
   Body,
   UsePipes,
@@ -13,17 +12,16 @@ import {
   Delete,
 } from '@nestjs/common';
 import { CategoryService } from './category.service';
-import { AuthGuard } from '@nestjs/passport';
 import { ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
 import { Category } from 'src/entities/category.entity';
 import { CreateCategoryDto } from './category.dto';
+import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
 
 @Controller('/api/category')
 @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('/tree')
   @ApiOperation({ summary: '获取分类树' })
   async getTree() {
@@ -35,7 +33,7 @@ export class CategoryController {
     };
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @RequirePermission('category:manage')
   @Post('/create')
   @ApiOperation({ summary: '创建分类' })
   @ApiBody({ type: CreateCategoryDto, description: '创建分类请求体' })
@@ -48,7 +46,7 @@ export class CategoryController {
     };
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @RequirePermission('category:manage')
   @Put('/:id')
   @ApiOperation({ summary: '更新分类' })
   @ApiParam({ name: 'id', type: Number, description: '分类ID' })
@@ -66,7 +64,7 @@ export class CategoryController {
   }
 
   // ✅ 修复：使用 delete 方法（TypeORM 内置）
-  @UseGuards(AuthGuard('jwt'))
+  @RequirePermission('category:manage')
   @Delete('/:id')
   @ApiOperation({ summary: '删除分类' })
   @ApiParam({ name: 'id', type: Number, description: '分类ID' })
