@@ -12,6 +12,7 @@ declare global {
 
     interface Request {
       user?: User; // 注意：可能为 undefined（未登录时）
+      requestId?: string; // RequestLoggerMiddleware 注入，用于全链路日志追踪
     }
   }
 }

@@ -5,12 +5,12 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
-  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { isProduction } from '@app/utils/logger';
 import { ErrorCode } from '@app/common/constants/error-code.constant';
 import { BaseResponseVo } from '@app/common/vo/base.vo';
+import { AppLogger } from '@app/common/utils/logger.util';
 
 function hasMessageProperty(obj: any): obj is { message: string | string[] } {
   return obj !== null && typeof obj === 'object' && 'message' in obj;
@@ -18,7 +18,7 @@ function hasMessageProperty(obj: any): obj is { message: string | string[] } {
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(HttpExceptionFilter.name);
+  private readonly logger = new AppLogger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -56,8 +56,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         }
       }
 
-      if (code === ErrorCode.UNKNOWN_ERROR) {
-        switch (status) {
+      if (code === (ErrorCode.UNKNOWN_ERROR as number)) {
+        switch (status as HttpStatus) {
           case HttpStatus.BAD_REQUEST:
             code = ErrorCode.BAD_REQUEST;
             break;
@@ -91,20 +91,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : '服务器内部错误';
 
       // ✅ 生产环境只记录错误摘要，开发环境记录完整堆栈
+      const requestId = request.requestId || 'unknown';
       if (isProduction()) {
         this.logger.error(
-          `[${request.method}] ${request.url} - 未捕获异常: ${exception}`,
+          `[${requestId}] [${request.method}] ${request.url} - 未捕获异常: ${String(exception)}`,
         );
       } else {
         this.logger.error(
-          `[${request.method}] ${request.url} - 未捕获异常:`,
+          `[${requestId}] [${request.method}] ${request.url} - 未捕获异常:`,
           exception instanceof Error ? exception.stack : String(exception),
         );
       }
     }
 
     // ✅ 统一日志格式（生产环境不记录敏感信息）
-    const logMessage = `[${request.method}] ${request.url} - ${status}: ${message}`;
+    const logMessage = `[${request.requestId || 'unknown'}] [${request.method}] ${request.url} - ${status}: ${message}`;
     if (status >= 500) {
       this.logger.error(logMessage);
     } else if (status >= 400) {
@@ -113,8 +114,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.debug(logMessage);
     }
 
-    response.status(status).json(
-      BaseResponseVo.error(code, message, request.url),
-    );
+    response
+      .status(status)
+      .json(BaseResponseVo.error(code, message, request.url));
   }
 }

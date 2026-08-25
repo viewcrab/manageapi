@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer } from '@nestjs/common';
 import { AppController } from './controller/app.controller';
 import { AppService } from './service/app.service';
 import { AboutController } from './controller/about.controller';
@@ -24,6 +24,7 @@ import { RedisModule } from '@modules/redis/redis.module';
 import { ArchitectureModule } from '@modules/architecture/architecture.module';
 import { AuditModule } from '@modules/audit/audit.module';
 import { BlogModule } from '@modules/blog/blog.module';
+import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 
 // 注意：移除 CacheModule 的导入
 
@@ -94,4 +95,9 @@ import { BlogModule } from '@modules/blog/blog.module';
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],
 })
-export class AppModule {}
+export class AppModule {
+  /** 全局请求日志中间件：注入 requestId + 记录请求耗时 */
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestLoggerMiddleware).forRoutes('*');
+  }
+}
