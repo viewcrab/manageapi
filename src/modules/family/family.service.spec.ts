@@ -11,7 +11,12 @@ import { FamilyService } from './family.service';
 import { FamilyRepository } from './family.repository';
 import { FamilyMemberRepository } from './family-member.repository';
 import { MemberStatus } from './entities/family.member.entity';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 
 describe('FamilyService', () => {
   let service: FamilyService;
@@ -105,7 +110,7 @@ describe('FamilyService', () => {
 
       mockFamilyRepository.findByName.mockResolvedValue(mockFamily);
 
-      await expect(service.create(dto)).rejects.toThrow();
+      await expect(service.create(dto)).rejects.toThrow(ConflictException);
     });
   });
 
@@ -169,6 +174,270 @@ describe('FamilyService', () => {
 
       expect(result).toBeDefined();
       expect(result.length).toBe(2);
+    });
+  });
+
+  describe('findAllWithOwner', () => {
+    it('委托仓储层返回分页列表', async () => {
+      mockFamilyRepository.findAllWithOwner.mockResolvedValue({
+        list: [mockFamily],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
+      const result = await service.findAllWithOwner(1, 10, '测试');
+      expect(mockFamilyRepository.findAllWithOwner).toHaveBeenCalledWith(
+        1,
+        10,
+        '测试',
+      );
+      expect(result.total).toBe(1);
+    });
+  });
+
+  describe('applyToFamily 补充分支', () => {
+    it('家主申请自己抛出 BadRequest', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      await expect(
+        service.applyToFamily('user_123', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('已提交 PENDING 申请时重复提交抛出 BadRequest', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
+        ...mockMember,
+        status: MemberStatus.PENDING,
+      });
+      await expect(
+        service.applyToFamily('user_456', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('被拉黑 DISABLED 时抛出 BadRequest', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
+        ...mockMember,
+        status: MemberStatus.DISABLED,
+      });
+      await expect(
+        service.applyToFamily('user_456', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('已收到邀请 INVITE 时提示先同意', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
+        ...mockMember,
+        status: MemberStatus.INVITE,
+      });
+      await expect(
+        service.applyToFamily('user_456', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('REJECTED 后重新申请转为 PENDING', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
+        ...mockMember,
+        status: MemberStatus.REJECTED,
+      });
+      mockFamilyMemberRepository.save.mockResolvedValue({});
+      await service.applyToFamily('user_456', 'family_123');
+      expect(mockFamilyMemberRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: MemberStatus.PENDING }),
+      );
+    });
+  });
+
+  describe('inviteToFamily', () => {
+    it('家庭不存在抛出 NotFound', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.inviteToFamily('user_456', 'not_exist'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('邀请家主抛出 BadRequest', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      await expect(
+        service.inviteToFamily('user_123', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('新成员创建 INVITE 记录', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue(null);
+      mockFamilyMemberRepository.create.mockReturnValue(mockMember);
+      mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
+      await service.inviteToFamily('user_456', 'family_123');
+      expect(mockFamilyMemberRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: MemberStatus.INVITE }),
+      );
+    });
+
+    it('已受邀用户重复邀请抛出 BadRequest', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
+        ...mockMember,
+        status: MemberStatus.INVITE,
+      });
+      await expect(
+        service.inviteToFamily('user_456', 'family_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('batchInviteToFamily', () => {
+    it('家庭不存在抛出 NotFound', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.batchInviteToFamily(['user_1'], 'nope'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('全部为目标家主时返回失败', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      const result = await service.batchInviteToFamily(
+        ['user_123'],
+        'family_123',
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it('批量邀请部分成功返回统计', async () => {
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          ...mockMember,
+          status: MemberStatus.APPROVED,
+        });
+      mockFamilyMemberRepository.create.mockReturnValue(mockMember);
+      mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
+
+      const result = await service.batchInviteToFamily(
+        ['user_1', 'user_2'],
+        'family_123',
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.message).toContain('成功邀请 1 位用户');
+    });
+  });
+
+  describe('auditMember', () => {
+    it('成员记录不存在抛出 NotFound', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.auditMember({ memberId: 'm1', status: 1 }, 'user_123'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('家庭不存在抛出 NotFound', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(mockMember);
+      mockFamilyRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.auditMember({ memberId: 'm1', status: 1 }, 'user_123'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('非家主/管理员审核抛出 Forbidden', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(mockMember);
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByFamilyAndUser.mockResolvedValue(null);
+      await expect(
+        service.auditMember({ memberId: 'm1', status: 1 }, 'user_999'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('管理员审核通过', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(mockMember);
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByFamilyAndUser.mockResolvedValue({
+        role: 'admin',
+      });
+      mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
+      const result = await service.auditMember(
+        { memberId: 'm1', status: 1 },
+        'user_456',
+      );
+      expect(result.message).toBe('审核通过');
+      expect(mockFamilyMemberRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: MemberStatus.APPROVED }),
+      );
+    });
+
+    it('家主拒绝申请', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(mockMember);
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
+      const result = await service.auditMember(
+        { memberId: 'm1', status: 2 },
+        'user_123',
+      );
+      expect(result.message).toBe('已拒绝');
+      expect(mockFamilyMemberRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: MemberStatus.REJECTED }),
+      );
+    });
+  });
+
+  describe('removeMember', () => {
+    it('成员不存在或不属于该家庭抛出 NotFound', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.removeMember('family_123', 'm1', 'user_123'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('移除自己抛出 Forbidden', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue({
+        ...mockMember,
+        userId: 'user_123',
+      });
+      await expect(
+        service.removeMember('family_123', 'm1', 'user_123'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('不能移除家主', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue({
+        ...mockMember,
+        role: 'owner',
+      });
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByFamilyAndUser.mockResolvedValue({
+        role: 'admin',
+      });
+      await expect(
+        service.removeMember('family_123', 'm1', 'user_456'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('非家主不能移除管理员', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue({
+        ...mockMember,
+        role: 'admin',
+      });
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByFamilyAndUser.mockResolvedValue({
+        role: 'admin',
+      });
+      await expect(
+        service.removeMember('family_123', 'm1', 'user_456'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('家主移除普通成员成功', async () => {
+      mockFamilyMemberRepository.findById.mockResolvedValue(mockMember);
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
+      const result = await service.removeMember('family_123', 'm1', 'user_123');
+      expect(result.success).toBe(true);
+      expect(mockFamilyMemberRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: MemberStatus.QUIT }),
+      );
     });
   });
 });

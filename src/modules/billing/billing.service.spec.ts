@@ -126,4 +126,78 @@ describe('BillingService', () => {
       expect(billing.enabled).toBe('N');
     });
   });
+
+  describe('update', () => {
+    it('已删除账单不能修改', async () => {
+      mockBillingRepository.findById.mockResolvedValue({
+        ...mockBilling,
+        enabled: 'N',
+      });
+      await expect(
+        service.update({ id: 'billing_123' } as any, 'user_123'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('正常更新并刷新 updateTime', async () => {
+      mockBillingRepository.findById.mockResolvedValue({ ...mockBilling });
+      mockBillingRepository.save.mockResolvedValue({
+        ...mockBilling,
+        value: 200,
+      });
+      const result = await service.update(
+        { id: 'billing_123', value: 200 } as any,
+        'user_123',
+      );
+      expect(result.value).toBe(200);
+      expect(mockBillingRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ updateTime: expect.any(Number) }),
+      );
+    });
+  });
+
+  describe('findAll', () => {
+    it('快码富化平台名与账单类型', async () => {
+      mockBillingRepository.findList.mockResolvedValue({
+        items: [
+          { ...mockBilling, user: { userCode: 'u1', name: '张三' } },
+          { ...mockBilling, platform: 'UNKNOWN_PLATFORM' },
+        ],
+        total: 2,
+      });
+      // 第一调用返回平台快码，第二次返回类型快码
+      const qcService: any = (service as any).quickCodeCacheService;
+      qcService.findByGroupValue
+        .mockResolvedValueOnce([
+          { value: 'JD', label: '京东' },
+          { value: 'FOOD', label: '餐饮' },
+        ])
+        .mockResolvedValueOnce([
+          { value: 'FOOD', label: '餐饮' },
+          { value: 'LIFE', label: '生活' },
+        ]);
+
+      const result = await service.findAll({ page: 1, pageSize: 10 });
+
+      expect(result.list[0].platformName).toBe('京东');
+      expect(result.list[0].billingTypeName).toBe('餐饮');
+      expect(result.list[1].platformName).toBe('UNKNOWN_PLATFORM');
+      expect(result.list[1].user).not.toBeNull();
+    });
+  });
+
+  describe('getSummaryByPlatform', () => {
+    it('按类型字段聚合平台汇总', async () => {
+      mockBillingRepository.getSummaryByPlatform.mockResolvedValue([
+        { platform: 'JD', totalValue: '100.5' },
+        { platform: 'TB', totalValue: '0' },
+      ]);
+      const result = await service.getSummaryByPlatform({
+        type: 'platform',
+      } as any);
+      expect(result).toEqual([
+        { name: 'JD', totalValue: 100.5 },
+        { name: 'TB', totalValue: 0 },
+      ]);
+    });
+  });
 });
