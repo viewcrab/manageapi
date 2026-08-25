@@ -12,6 +12,7 @@ import { AuthModule } from '../auth/auth.module';
 import { WebSocketModule } from '../websocket/websocket.module';
 import { RedisModule } from '../redis/redis.module'; // ✅ 新增
 import { ScheduleModule } from '@nestjs/schedule';
+import { UserRepository } from './user.repository';
 
 @Module({
   imports: [
@@ -26,7 +27,13 @@ import { ScheduleModule } from '@nestjs/schedule';
     ScheduleModule.forRoot(),
   ],
   controllers: [UserController],
-  providers: [UserService, JwtService, JwtStrategy, QrLoginService],
+  providers: [
+    UserService,
+    UserRepository,
+    JwtService,
+    JwtStrategy,
+    QrLoginService,
+  ],
   exports: [UserService],
 })
 export class UserModule {}

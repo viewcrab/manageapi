@@ -17,11 +17,9 @@ jest.mock('@app/utils/rsa.utils', () => ({
 }));
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { DataSource } from 'typeorm';
 import { UserService } from './user.service';
-import { User } from '@app/entities/user.entity';
+import { UserRepository } from './user.repository';
 import { WebSocketGatewayService } from '../websocket/websocket.gateway';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
@@ -43,27 +41,25 @@ describe('UserService', () => {
 
   beforeEach(async () => {
     mockUserRepository = {
-      findOne: jest.fn(),
-      findOneBy: jest.fn(),
+      findById: jest.fn(),
+      findByIds: jest.fn(),
+      findByUserCode: jest.fn(),
+      findByMobile: jest.fn(),
+      findByUserCodeAndPwd: jest.fn(),
+      findList: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
-      createQueryBuilder: jest.fn(() => ({
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        take: jest.fn().mockReturnThis(),
-        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
-        addSelect: jest.fn().mockReturnThis(),
-      })),
       update: jest.fn(),
+      softDelete: jest.fn(),
+      existsByUserCode: jest.fn(),
+      existsByMobile: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserService,
         {
-          provide: getRepositoryToken(User),
+          provide: UserRepository,
           useValue: mockUserRepository,
         },
         {
@@ -71,22 +67,6 @@ describe('UserService', () => {
           useValue: {
             sign: jest.fn().mockReturnValue('mock_jwt_token'),
             decode: jest.fn().mockReturnValue({ userId: 'user_123' }),
-          },
-        },
-        {
-          provide: DataSource,
-          useValue: {
-            createQueryRunner: jest.fn(() => ({
-              connect: jest.fn(),
-              startTransaction: jest.fn(),
-              commitTransaction: jest.fn(),
-              rollbackTransaction: jest.fn(),
-              release: jest.fn(),
-              manager: {
-                save: jest.fn(),
-                create: jest.fn(),
-              },
-            })),
           },
         },
         {
@@ -114,9 +94,8 @@ describe('UserService', () => {
         name: '新用户',
       };
 
-      mockUserRepository.findOneBy
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
+      mockUserRepository.existsByUserCode.mockResolvedValueOnce(false);
+      mockUserRepository.existsByMobile.mockResolvedValueOnce(false);
       mockUserRepository.create.mockReturnValue({ ...mockUser, ...dto });
       mockUserRepository.save.mockResolvedValue({ ...mockUser, ...dto });
 
@@ -134,7 +113,7 @@ describe('UserService', () => {
         pwd: 'encrypted_password',
       };
 
-      mockUserRepository.findOneBy.mockResolvedValueOnce(mockUser);
+      mockUserRepository.existsByUserCode.mockResolvedValueOnce(true);
 
       await expect(service.create(dto, 'operator_123')).rejects.toThrow(
         BadRequestException,
@@ -144,7 +123,7 @@ describe('UserService', () => {
 
   describe('findOne', () => {
     it('应该返回用户详情', async () => {
-      mockUserRepository.findOneBy.mockResolvedValue(mockUser);
+      mockUserRepository.findById.mockResolvedValue(mockUser);
 
       const result = await service.findOne('user_123');
 
@@ -152,7 +131,7 @@ describe('UserService', () => {
     });
 
     it('用户不存在时应该抛出异常', async () => {
-      mockUserRepository.findOneBy.mockResolvedValue(null);
+      mockUserRepository.findById.mockResolvedValue(null);
 
       await expect(service.findOne('not_exist')).rejects.toThrow(
         NotFoundException,
@@ -162,17 +141,12 @@ describe('UserService', () => {
 
   describe('findAll', () => {
     it('应该返回用户列表', async () => {
-      const mockQueryBuilder = {
-        where: jest.fn().mockReturnThis(),
-        addSelect: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        take: jest.fn().mockReturnThis(),
-        getManyAndCount: jest.fn().mockResolvedValue([[mockUser], 1]),
-      };
-
-      mockUserRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockUserRepository.findList.mockResolvedValue({
+        list: [mockUser],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
 
       const result = await service.findAll({ page: 1, pageSize: 10 });
 
