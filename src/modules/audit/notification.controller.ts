@@ -1,12 +1,5 @@
 // src/modules/audit/notification.controller.ts
-import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, Req } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -24,8 +17,20 @@ export class NotificationController {
 
   @Get('/list')
   @ApiOperation({ summary: '获取通知列表' })
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: '页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 20, description: '每页条数（默认 20）' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    example: 20,
+    description: '每页条数（默认 20）',
+  })
   async getNotifications(
     @Req() req: any,
     @Query('page') page?: string,

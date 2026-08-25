@@ -23,9 +23,19 @@ export class AuditFlow {
   @Column({ name: 'create_user', length: 255, nullable: true })
   createUser: string;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 
-  @Column({ name: 'update_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   updateTime: number;
 }

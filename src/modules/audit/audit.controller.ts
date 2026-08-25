@@ -164,7 +164,11 @@ export class AuditController {
   @ApiOperation({ summary: '重新提交审核（支持撤回后编辑内容/审核人再提交）' })
   @ApiParam({ name: 'id', type: String, description: '审核实例ID' })
   @ApiBody({ type: ResubmitDto })
-  async resubmit(@Param('id') id: string, @Body() dto: ResubmitDto, @Req() req: any) {
+  async resubmit(
+    @Param('id') id: string,
+    @Body() dto: ResubmitDto,
+    @Req() req: any,
+  ) {
     return this.auditService.resubmit(id, req.user.id, dto);
   }
 
@@ -177,30 +181,99 @@ export class AuditController {
 
   @Get('/instance/my')
   @ApiOperation({ summary: '我发起的审核列表' })
-  @ApiQuery({ name: 'flowId', required: false, type: String, description: '流程模板ID（按模板筛选）' })
-  @ApiQuery({ name: 'status', required: false, type: Number, description: '审核状态（如 1-通过 2-驳回）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: '页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10, description: '每页条数（默认 10）' })
+  @ApiQuery({
+    name: 'flowId',
+    required: false,
+    type: String,
+    description: '流程模板ID（按模板筛选）',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: Number,
+    description: '审核状态（如 1-通过 2-驳回）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    example: 10,
+    description: '每页条数（默认 10）',
+  })
   async getMyInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
     return this.auditService.getMyInstances(req.user.id, query);
   }
 
   @Get('/instance/audited')
   @ApiOperation({ summary: '我已审核的列表' })
-  @ApiQuery({ name: 'flowId', required: false, type: String, description: '流程模板ID（按模板筛选）' })
-  @ApiQuery({ name: 'status', required: false, type: Number, description: '审核状态（如 1-通过 2-驳回）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: '页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10, description: '每页条数（默认 10）' })
-  async getMyAuditedInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
+  @ApiQuery({
+    name: 'flowId',
+    required: false,
+    type: String,
+    description: '流程模板ID（按模板筛选）',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: Number,
+    description: '审核状态（如 1-通过 2-驳回）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    example: 10,
+    description: '每页条数（默认 10）',
+  })
+  async getMyAuditedInstances(
+    @Query() query: QueryInstanceDto,
+    @Req() req: any,
+  ) {
     return this.auditService.getMyAuditedInstances(req.user.id, query);
   }
 
   @Get('/instance/pending')
   @ApiOperation({ summary: '待我审核列表' })
-  @ApiQuery({ name: 'flowId', required: false, type: String, description: '流程模板ID（按模板筛选）' })
-  @ApiQuery({ name: 'status', required: false, type: Number, description: '审核状态（如 1-通过 2-驳回）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: '页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10, description: '每页条数（默认 10）' })
+  @ApiQuery({
+    name: 'flowId',
+    required: false,
+    type: String,
+    description: '流程模板ID（按模板筛选）',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: Number,
+    description: '审核状态（如 1-通过 2-驳回）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    example: 10,
+    description: '每页条数（默认 10）',
+  })
   async getPendingInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
     return this.auditService.getPendingInstances(req.user.id, query);
   }

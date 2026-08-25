@@ -65,9 +65,19 @@ export class AuditInstance {
   @Column({ name: 'abandoned_at', type: 'int', unsigned: true, nullable: true })
   abandonedAt: number;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 
-  @Column({ name: 'update_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   updateTime: number;
 }

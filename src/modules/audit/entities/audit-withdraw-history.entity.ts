@@ -23,7 +23,12 @@ export class AuditWithdrawHistory {
   @Column({ name: 'current_node_at_withdraw', length: 16 })
   currentNodeAtWithdraw: string;
 
-  @Column({ name: 'withdrawn_at', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'withdrawn_at',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   withdrawnAt: number;
 
   @Column({ name: 'resubmit_at', type: 'int', unsigned: true, nullable: true })

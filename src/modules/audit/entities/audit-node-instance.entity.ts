@@ -41,9 +41,19 @@ export class AuditNodeInstance {
   @Column({ name: 'completed_at', type: 'int', unsigned: true, nullable: true })
   completedAt: number;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 
-  @Column({ name: 'update_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   updateTime: number;
 }

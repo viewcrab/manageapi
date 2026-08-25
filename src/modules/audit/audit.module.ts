@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditController } from './audit.controller';
 import { NotificationController } from './notification.controller';
 import { AuditService } from './audit.service';
+import { AuditRepository } from './audit.repository';
 import { AuditFlow } from './entities/audit-flow.entity';
 import { AuditNodeTemplate } from './entities/audit-node-template.entity';
 import { AuditInstance } from './entities/audit-instance.entity';
@@ -34,6 +35,7 @@ import { RedisModule } from '../redis/redis.module';
   controllers: [AuditController, NotificationController],
   providers: [
     AuditService,
+    AuditRepository,
     NotificationService,
     NotificationRepository,
     JPushService,

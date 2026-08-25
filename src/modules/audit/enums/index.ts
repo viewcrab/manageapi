@@ -1,13 +1,13 @@
 // src/modules/audit/enums/audit-status.enum.ts
 export enum AuditStatus {
-  DRAFT = 0,      // 草稿
-  PENDING = 1,    // 待审核
+  DRAFT = 0, // 草稿
+  PENDING = 1, // 待审核
   IN_PROGRESS = 2, // 审核中
-  APPROVED = 3,   // 已通过
-  REJECTED = 4,   // 已驳回
-  WITHDRAWN = 5,  // 已撤回
-  ABANDONED = 6,  // 已废弃
-  REVOKED = 7,    // 已撤销（被新版本覆盖）
+  APPROVED = 3, // 已通过
+  REJECTED = 4, // 已驳回
+  WITHDRAWN = 5, // 已撤回
+  ABANDONED = 6, // 已废弃
+  REVOKED = 7, // 已撤销（被新版本覆盖）
 }
 
 export const AuditStatusMap = {
@@ -32,18 +32,16 @@ export const AuditStatusColors = {
   [AuditStatus.REVOKED]: 'default',
 };
 
-
 // src/modules/audit/enums/node-strategy.enum.ts
 export enum NodeStrategy {
-  ANY = 'ANY',   // 任一人通过即可
-  ALL = 'ALL',   // 全部通过
+  ANY = 'ANY', // 任一人通过即可
+  ALL = 'ALL', // 全部通过
 }
 
 export const NodeStrategyMap = {
   [NodeStrategy.ANY]: '任一人通过',
   [NodeStrategy.ALL]: '全部通过',
 };
-
 
 // src/modules/audit/enums/node-type.enum.ts
 export enum NodeType {
@@ -60,14 +58,13 @@ export const NodeTypeMap = {
   [NodeType.END]: '结束节点',
 };
 
-
 // src/modules/audit/enums/notification-type.enum.ts
 export enum NotificationType {
-  TO_AUDIT = 'TO_AUDIT',     // 需要审核
-  TO_VIEW = 'TO_VIEW',       // 需要查看
-  FINISHED = 'FINISHED',     // 审核完成
-  REJECTED = 'REJECTED',     // 审核驳回
-  RESUBMIT = 'RESUBMIT',     // 重新提交
+  TO_AUDIT = 'TO_AUDIT', // 需要审核
+  TO_VIEW = 'TO_VIEW', // 需要查看
+  FINISHED = 'FINISHED', // 审核完成
+  REJECTED = 'REJECTED', // 审核驳回
+  RESUBMIT = 'RESUBMIT', // 重新提交
 }
 
 export const NotificationTypeMap = {

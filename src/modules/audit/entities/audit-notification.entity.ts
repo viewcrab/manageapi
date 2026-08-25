@@ -39,6 +39,11 @@ export class AuditNotification {
   @Column({ name: 'push_time', type: 'int', unsigned: true, nullable: true })
   pushTime: number;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 }

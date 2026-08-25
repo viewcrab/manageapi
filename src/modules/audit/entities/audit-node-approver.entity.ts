@@ -42,6 +42,11 @@ export class AuditNodeApprover {
   @Column({ name: 'audit_time', type: 'int', unsigned: true, nullable: true })
   auditTime: number;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 }

@@ -12,7 +12,13 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { ArchitectureService } from './architecture.service';
-import { ApiTags, ApiOperation, ApiBody, ApiParam, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBody,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import {
   CreateArchitectureDto,
   UpdateArchitectureDto,
@@ -53,7 +59,12 @@ export class ArchitectureController {
 
   @Get('/tree')
   @ApiOperation({ summary: '获取架构树（管理端）' })
-  @ApiQuery({ name: 'keyword', required: false, type: String, description: '关键词（按名称过滤）' })
+  @ApiQuery({
+    name: 'keyword',
+    required: false,
+    type: String,
+    description: '关键词（按名称过滤）',
+  })
   async tree(@Query('keyword') keyword?: string) {
     return await this.architectureService.getTree(keyword);
   }
@@ -68,8 +79,20 @@ export class ArchitectureController {
   @Get('/:id/members')
   @ApiOperation({ summary: '获取架构下成员（分页）' })
   @ApiParam({ name: 'id', type: String, description: '架构ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数', example: 20 })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页条数',
+    example: 20,
+  })
   async members(
     @Param('id') id: string,
     @Query('page', new ParseIntPipe({ optional: true })) page = 1,

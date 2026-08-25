@@ -1,5 +1,6 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { ArchitectureService } from './architecture.service';
+import { ArchitectureRepository } from './architecture.repository';
 import { ArchitectureController } from './architecture.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Architecture } from './entities/architecture.entity';
@@ -12,7 +13,7 @@ import { UserModule } from '../user/user.module';
     UserModule,
   ],
   controllers: [ArchitectureController],
-  providers: [ArchitectureService],
+  providers: [ArchitectureService, ArchitectureRepository],
 })
 export class ArchitectureModule implements OnModuleInit {
   constructor(private readonly architectureService: ArchitectureService) {}

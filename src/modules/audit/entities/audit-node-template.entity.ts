@@ -35,9 +35,19 @@ export class AuditNodeTemplate {
   @Column({ type: 'char', length: 1, default: 'Y' })
   enabled: string;
 
-  @Column({ name: 'create_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'create_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   createTime: number;
 
-  @Column({ name: 'update_time', type: 'int', unsigned: true, default: getTimeInt() })
+  @Column({
+    name: 'update_time',
+    type: 'int',
+    unsigned: true,
+    default: getTimeInt(),
+  })
   updateTime: number;
 }

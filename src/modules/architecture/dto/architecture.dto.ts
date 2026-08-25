@@ -30,7 +30,10 @@ export class CreateArchitectureDto {
   @MaxLength(500, { message: '描述不能超过500个字符' })
   desc?: string;
 
-  @ApiPropertyOptional({ description: '头像URL', example: 'https://example.com/avatar.png' })
+  @ApiPropertyOptional({
+    description: '头像URL',
+    example: 'https://example.com/avatar.png',
+  })
   @IsOptional()
   @IsString({ message: '头像必须是字符串' })
   @MaxLength(255, { message: '头像URL不能超过255个字符' })
@@ -65,7 +68,10 @@ export class UpdateArchitectureDto {
   @MaxLength(500, { message: '描述不能超过500个字符' })
   desc?: string;
 
-  @ApiPropertyOptional({ description: '头像URL', example: 'https://example.com/avatar.png' })
+  @ApiPropertyOptional({
+    description: '头像URL',
+    example: 'https://example.com/avatar.png',
+  })
   @IsOptional()
   @IsString({ message: '头像必须是字符串' })
   @MaxLength(255, { message: '头像URL不能超过255个字符' })
@@ -97,7 +103,9 @@ export class QueryArchitectureMembersDto {
 }
 
 export class SetMemberRoleDto {
-  @ApiProperty({ description: '角色：owner 负责人 / admin 管理员 / member 成员' })
+  @ApiProperty({
+    description: '角色：owner 负责人 / admin 管理员 / member 成员',
+  })
   @IsIn(['owner', 'admin', 'member'], { message: '角色不合法' })
   role: 'owner' | 'admin' | 'member';
 }

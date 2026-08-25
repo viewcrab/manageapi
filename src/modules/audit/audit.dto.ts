@@ -48,7 +48,10 @@ export class CreateNodeDto {
   @IsString()
   nodeName: string;
 
-  @ApiProperty({ description: '节点顺序（从 1 开始，值越小越靠前）', example: 1 })
+  @ApiProperty({
+    description: '节点顺序（从 1 开始，值越小越靠前）',
+    example: 1,
+  })
   @IsNotEmpty()
   @IsInt()
   @Min(1)
@@ -197,7 +200,9 @@ export class SubmitDraftDto {
 /** 重新提交（撤回后编辑再提交）：所有字段可选，缺省沿用原实例数据 */
 export class ResubmitDto {
   /** 前端表单会带 flowId（与发起提交共用数据构造），此处接收但不使用，仍以旧实例 flowId 为准 */
-  @ApiPropertyOptional({ description: '流程模板ID（接收但不使用，以旧实例为准）' })
+  @ApiPropertyOptional({
+    description: '流程模板ID（接收但不使用，以旧实例为准）',
+  })
   @IsOptional()
   @IsString()
   flowId?: string;
@@ -275,7 +280,8 @@ export class QueryInstanceDto {
   flowId?: string;
 
   @ApiPropertyOptional({
-    description: '审核状态：0草稿 1待审核 2审核中 3已通过 4已驳回 5已撤回 6已废弃 7已撤销',
+    description:
+      '审核状态：0草稿 1待审核 2审核中 3已通过 4已驳回 5已撤回 6已废弃 7已撤销',
     example: 1,
   })
   @IsOptional()
