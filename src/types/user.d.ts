@@ -1,5 +1,5 @@
 type UserItem = {
-  id: stromg;
+  id: string;
   userCode: string;
   pwd: string;
   mobile: string;

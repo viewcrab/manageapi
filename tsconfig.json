@@ -22,11 +22,11 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
-      
       "@app/*": ["src/*"],
       "@modules/*": ["src/modules/*"],
       "@common/*": ["src/common/*"],
-      "@services/*": ["src/services/*"]
+      "@utils/*": ["src/utils/*"],
+      "@config/*": ["src/config/*"]
     },
     "typeRoots": ["node_modules/@types", "src/types"]
   },

@@ -1,4 +1,4 @@
-// filter/wrapResponseInterceptor.ts
+// common/interceptors/transform.interceptor.ts
 import {
   Injectable,
   NestInterceptor,
@@ -12,8 +12,8 @@ import { isProduction } from '@app/utils/logger';
 import { BaseResponseVo } from '@app/common/vo/base.vo';
 
 @Injectable()
-export class WrapResponseInterceptor implements NestInterceptor {
-  private readonly logger = new Logger(WrapResponseInterceptor.name);
+export class TransformInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(TransformInterceptor.name);
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();

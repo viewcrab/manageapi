@@ -2,9 +2,9 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { HttpExceptionFilter } from './filter/http.exception.filter';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { WrapResponseInterceptor } from './filter/wrapResponseInterceptor';
+import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { join } from 'path';
 import { getLogLevels, isProduction } from './utils/logger';
 import { Logger, ValidationPipe } from '@nestjs/common';
@@ -61,7 +61,7 @@ async function bootstrap() {
   });
 
   app.useGlobalFilters(new HttpExceptionFilter());
-  app.useGlobalInterceptors(new WrapResponseInterceptor());
+  app.useGlobalInterceptors(new TransformInterceptor());
 
   const config = new DocumentBuilder()
     .setTitle('我的 API')

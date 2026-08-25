@@ -1,6 +1,6 @@
 /**
  * AI 代理控制器 —— 前端只访问 nestjs:3000，由本控制器鉴权后转发给 aiapi:8000。
- * 用 @Res() 直写，绕过全局 WrapResponseInterceptor（否则流式响应会被包一层 JSON）。
+ * 用 @Res() 直写，绕过全局 TransformInterceptor（否则流式响应会被包一层 JSON）。
  */
 import {
   Body,

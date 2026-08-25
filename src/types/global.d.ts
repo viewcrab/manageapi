@@ -16,11 +16,5 @@ declare global {
   }
 }
 
-// 请求上下文类型
-type ReqContext = Request & {
-  user: {
-    id: string;
-    userCode: string;
-    mobile: string;
-  };
-};
+// 注意：本文件含 import，是模块文件；顶层 type 为模块级。
+// 全局 ReqContext 统一在 src/types/index.d.ts 定义，此处不再重复声明。
