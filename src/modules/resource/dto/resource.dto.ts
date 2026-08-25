@@ -199,8 +199,6 @@ export class ResourceTreeQueryDto {
   terminal?: string;
 }
 
-
-
 export class ResourceElemntQueryDto {
   @ApiProperty({
     example: 'ADMIN',

@@ -4,8 +4,6 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { Resource } from './entities/resource.entity';
 import {
   CreateResourceDto,
@@ -15,19 +13,21 @@ import {
 } from './dto/resource.dto';
 import { ResourceTreeVo } from './vo/resource.vo';
 import { plainToInstance } from 'class-transformer';
+import { ResourceRepository } from './resource.repository';
+
 @Injectable()
 export class ResourceService {
   constructor(
-    @InjectRepository(Resource)
-    private resourceRepository: Repository<Resource>,
-  ) { }
+    // ✅ Repository 模式：数据访问全部下沉到 ResourceRepository
+    private readonly resourceRepository: ResourceRepository,
+  ) {}
 
   async create(dto: CreateResourceDto): Promise<Resource> {
     const { pid, system, resourceName, type } = dto;
 
     // 🔒 可选：校验父资源是否存在（非根节点）
     if (pid) {
-      const parent = await this.resourceRepository.findOneBy({ id: pid });
+      const parent = await this.resourceRepository.findById(pid);
       if (!parent) {
         throw new NotFoundException(`父资源 ID ${pid} 不存在`);
       }
@@ -38,11 +38,11 @@ export class ResourceService {
     }
 
     // 🔒 校验唯一性：同一系统内 resourceName 唯一
-    const exists = await this.resourceRepository.existsBy({
+    const exists = await this.resourceRepository.existsBySystemAndName(
       system,
       resourceName,
       type,
-    });
+    );
     if (exists) {
       throw new BadRequestException(
         `系统 "${system}" 中已存在相同的"${resourceName}"的资源`,
@@ -59,13 +59,13 @@ export class ResourceService {
   }
 
   async update(dto: UpdateResourceDto): Promise<Resource> {
-    const resource = await this.resourceRepository.findOneBy({ id: dto.id });
+    const resource = await this.resourceRepository.findById(dto.id);
     if (!resource) throw new NotFoundException(`资源 ${dto.id} 不存在`);
 
     // 如果更新了 pid，校验新父节点
     if (dto.pid !== undefined) {
       if (dto.pid) {
-        const parent = await this.resourceRepository.findOneBy({ id: dto.pid });
+        const parent = await this.resourceRepository.findById(dto.pid);
         if (!parent) throw new NotFoundException(`父资源 ${dto.pid} 不存在`);
         if (parent.system !== resource.system) {
           throw new BadRequestException('子资源必须与父资源属于同一系统');
@@ -84,7 +84,7 @@ export class ResourceService {
   }
 
   async move(id: string, targetPid: string | null): Promise<Resource> {
-    const resource = await this.resourceRepository.findOneBy({ id });
+    const resource = await this.resourceRepository.findById(id);
     if (!resource) throw new NotFoundException(`资源 ${id} 不存在`);
 
     // 防止移动到自己或自己的子节点（循环）
@@ -93,7 +93,7 @@ export class ResourceService {
         throw new BadRequestException('不能将资源移动到自身');
       }
       // 检查 targetPid 是否是 resource 的子节点
-      const ancestors = await this.getAncestors(targetPid);
+      const ancestors = await this.resourceRepository.findAncestors(targetPid);
       if (ancestors.some((a) => a.id === id)) {
         throw new BadRequestException('目标父节点不能是当前节点的子节点');
       }
@@ -101,9 +101,7 @@ export class ResourceService {
 
     // 校验目标父节点系统一致性
     if (targetPid) {
-      const targetParent = await this.resourceRepository.findOneBy({
-        id: targetPid,
-      });
+      const targetParent = await this.resourceRepository.findById(targetPid);
       if (!targetParent)
         throw new NotFoundException(`目标父节点 ${targetPid} 不存在`);
       if (targetParent.system !== resource.system) {
@@ -115,27 +113,15 @@ export class ResourceService {
     return this.resourceRepository.save(resource);
   }
 
-  // 辅助方法：获取某节点的所有祖先
-  private async getAncestors(id: string): Promise<Resource[]> {
-    const ancestors: Resource[] = [];
-    let currentId = id;
-    while (currentId) {
-      const node = await this.resourceRepository.findOneBy({ id: currentId });
-      if (!node || !node.pid) break;
-      ancestors.push(node);
-      currentId = node.pid;
-    }
-    return ancestors;
-  }
   async remove(id: string): Promise<void> {
     // 1. 检查资源是否存在
-    const resource = await this.resourceRepository.findOneBy({ id });
+    const resource = await this.resourceRepository.findById(id);
     if (!resource) {
       throw new NotFoundException(`资源 ${id} 不存在`);
     }
 
     // 2. 检查是否有子资源（即是否有其他资源的 pid = 当前 id）
-    const hasChildren = await this.resourceRepository.existsBy({ pid: id });
+    const hasChildren = await this.resourceRepository.existsByPid(id);
     if (hasChildren) {
       throw new BadRequestException(
         `资源 "${resource.resourceName}" 下存在子资源，无法删除`,
@@ -150,30 +136,14 @@ export class ResourceService {
     if (!system) {
       throw new NotFoundException(`资源 不存在`);
     }
-    // 1. 查询所有符合条件的资源（未删除）
-    const qb = this.resourceRepository
-      .createQueryBuilder('r')
-      .where('r.system = :system', { system })
-      .orderBy('r.sort', 'ASC');
+    const resources = await this.resourceRepository.findBySystem(system);
 
-    // 如果启用了软删除，自动排除 deletedAt 不为 null 的记录（TypeORM 默认行为）
-    // 若手动控制，可加：.andWhere('r.deletedAt IS NULL')
-
-    if (terminal) {
-      // 注意：resourceType 是 simple-array，存储为 "WEB,APP"
-      // 使用 PostgreSQL 可用 &&，MySQL 需用 FIND_IN_SET 或 JSON
-      // 这里用通用方式：加载后内存过滤（数据量不大时安全）
-      // 或改用 raw query（见下方优化建议）
-    }
-
-    const resources = await qb.getMany();
-
-    // 2. 如果有 terminal 过滤，在内存中过滤（避免数据库兼容问题）
+    // 如果有 terminal 过滤，在内存中过滤（resourceType 为 simple-array，避免数据库兼容问题）
     const filtered = terminal
       ? resources.filter((r) => (r.resourceType as string[]).includes(terminal))
       : resources;
 
-    // 3. 构建树
+    // 构建树
     return this.buildTree(filtered);
   }
 
@@ -182,31 +152,18 @@ export class ResourceService {
     if (!system) {
       throw new NotFoundException(`资源 不存在`);
     }
-    // 1. 查询所有符合条件的资源（未删除）
-    const qb = this.resourceRepository
-      .createQueryBuilder('r')
-      .where('r.system = :system', { system })
-      .andWhere('r.type IN (:...types)', { types: ['MENU', 'PAGE'] }) // 关键修改点
-      .orderBy('r.sort', 'ASC');
+    // 菜单树只查 MENU / PAGE 类型
+    const resources = await this.resourceRepository.findBySystem(system, [
+      'MENU',
+      'PAGE',
+    ]);
 
-    // 如果启用了软删除，自动排除 deletedAt 不为 null 的记录（TypeORM 默认行为）
-    // 若手动控制，可加：.andWhere('r.deletedAt IS NULL')
-
-    if (terminal) {
-      // 注意：resourceType 是 simple-array，存储为 "WEB,APP"
-      // 使用 PostgreSQL 可用 &&，MySQL 需用 FIND_IN_SET 或 JSON
-      // 这里用通用方式：加载后内存过滤（数据量不大时安全）
-      // 或改用 raw query（见下方优化建议）
-    }
-
-    const resources = await qb.getMany();
-
-    // 2. 如果有 terminal 过滤，在内存中过滤（避免数据库兼容问题）
+    // 如果有 terminal 过滤，在内存中过滤
     const filtered = terminal
       ? resources.filter((r) => (r.resourceType as string[]).includes(terminal))
       : resources;
 
-    // 3. 构建树
+    // 构建树
     return this.buildTree(filtered);
   }
 
@@ -215,14 +172,7 @@ export class ResourceService {
     if (!system) {
       throw new NotFoundException(`资源 不存在`);
     }
-    // 1. 查询所有符合条件的资源（未删除）
-    const qb = this.resourceRepository
-      .createQueryBuilder('r')
-      .where('r.system = :system', { system })
-      .andWhere('r.pid = :pid', { pid })
-      .orderBy('r.sort', 'ASC');
-    const resources = await qb.getMany();
-    return resources;
+    return this.resourceRepository.findChildrenBySystem(system, pid);
   }
 
   private buildTree(resources: Resource[]): ResourceTreeVo[] {

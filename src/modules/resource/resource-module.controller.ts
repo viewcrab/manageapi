@@ -48,8 +48,8 @@ export class ResourceModuleController {
   @ApiOperation({ summary: '更新资源模块（system 不可修改）' })
   @ApiBody({ type: UpdateResourceModuleDto })
   @ApiResponse({ status: 200, type: ResourceModule })
-  async update(@Body() dto: UpdateResourceModuleDto, @Req() req: ReqContext) {
-    return this.moduleService.update(dto, req.user?.id);
+  async update(@Body() dto: UpdateResourceModuleDto) {
+    return this.moduleService.update(dto);
   }
 
   @RequirePermission('resource-module:delete')
@@ -72,10 +72,32 @@ export class ResourceModuleController {
 
   @Get('/query')
   @ApiOperation({ summary: '分页查询模块列表' })
-  @ApiQuery({ name: 'name', required: false, type: String, description: '模块名称（模糊搜索）' })
-  @ApiQuery({ name: 'system', required: false, type: String, description: '所属系统（精确匹配）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    type: String,
+    description: '模块名称（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'system',
+    required: false,
+    type: String,
+    description: '所属系统（精确匹配）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页数量',
+    example: 10,
+  })
   @ApiResponse({ status: 200, description: '返回分页列表' })
   async findAll(@Query() query: QueryResourceModuleDto) {
     return this.moduleService.findAll(query);
@@ -83,13 +105,27 @@ export class ResourceModuleController {
 
   @Get('/check-system')
   @ApiOperation({ summary: '检查 system 是否可用' })
-  @ApiQuery({ name: 'system', required: true, type: String, description: '系统标识', example: 'USER' })
-  @ApiQuery({ name: 'excludeId', required: false, type: String, description: '需排除的模块ID（更新场景下排除自身）' })
+  @ApiQuery({
+    name: 'system',
+    required: true,
+    type: String,
+    description: '系统标识',
+    example: 'USER',
+  })
+  @ApiQuery({
+    name: 'excludeId',
+    required: false,
+    type: String,
+    description: '需排除的模块ID（更新场景下排除自身）',
+  })
   async checkSystem(
     @Query('system') system: string,
     @Query('excludeId') excludeId?: string,
   ) {
-    const available = await this.moduleService.checkSystemAvailable(system, excludeId);
+    const available = await this.moduleService.checkSystemAvailable(
+      system,
+      excludeId,
+    );
     return { available };
   }
 }
