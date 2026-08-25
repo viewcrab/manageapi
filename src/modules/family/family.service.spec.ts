@@ -7,11 +7,10 @@ jest.mock('uuid', () => ({
   v4: jest.fn(() => 'mock-uuid-1234'),
 }));
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { FamilyService } from './family.service';
-import { Family } from './entities/family.entity';
-import { FamilyMember, MemberStatus } from './entities/family.member.entity';
+import { FamilyRepository } from './family.repository';
+import { FamilyMemberRepository } from './family-member.repository';
+import { MemberStatus } from './entities/family.member.entity';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 describe('FamilyService', () => {
@@ -40,64 +39,33 @@ describe('FamilyService', () => {
 
   beforeEach(async () => {
     mockFamilyRepository = {
-      findOne: jest.fn(),
-      findOneBy: jest.fn(),
+      findById: jest.fn(),
+      findByName: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
-      createQueryBuilder: jest.fn(() => ({
-        leftJoinAndSelect: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        take: jest.fn().mockReturnThis(),
-        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
-      })),
+      createWithOwner: jest.fn(),
+      findAllWithOwner: jest.fn(),
     };
 
     mockFamilyMemberRepository = {
-      findOne: jest.fn(),
-      findOneBy: jest.fn(),
+      findById: jest.fn(),
+      findByUserAndFamily: jest.fn(),
+      findByFamilyAndUser: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
-      find: jest.fn(),
-      createQueryBuilder: jest.fn(() => ({
-        leftJoinAndSelect: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue([]),
-      })),
+      getMembers: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FamilyService,
         {
-          provide: getRepositoryToken(Family),
+          provide: FamilyRepository,
           useValue: mockFamilyRepository,
         },
         {
-          provide: getRepositoryToken(FamilyMember),
+          provide: FamilyMemberRepository,
           useValue: mockFamilyMemberRepository,
-        },
-        {
-          provide: DataSource,
-          useValue: {
-            createQueryRunner: jest.fn(() => ({
-              connect: jest.fn(),
-              startTransaction: jest.fn(),
-              commitTransaction: jest.fn(),
-              rollbackTransaction: jest.fn(),
-              release: jest.fn(),
-              manager: {
-                save: jest.fn().mockResolvedValue(mockFamily),
-                create: jest.fn().mockReturnValue(mockMember),
-              },
-            })),
-            query: jest.fn().mockResolvedValue([]),
-          },
         },
       ],
     }).compile();
@@ -118,12 +86,13 @@ describe('FamilyService', () => {
         avatar: '',
       };
 
-      mockFamilyRepository.findOne.mockResolvedValue(null);
-      mockFamilyRepository.create.mockReturnValue(mockFamily);
+      mockFamilyRepository.findByName.mockResolvedValue(null);
+      mockFamilyRepository.createWithOwner.mockResolvedValue(mockFamily);
 
       const result = await service.create(dto);
 
       expect(result).toBeDefined();
+      expect(mockFamilyRepository.createWithOwner).toHaveBeenCalled();
     });
 
     it('家庭名称已存在时应该抛出异常', async () => {
@@ -134,7 +103,7 @@ describe('FamilyService', () => {
         avatar: '',
       };
 
-      mockFamilyRepository.findOne.mockResolvedValue(mockFamily);
+      mockFamilyRepository.findByName.mockResolvedValue(mockFamily);
 
       await expect(service.create(dto)).rejects.toThrow();
     });
@@ -142,30 +111,34 @@ describe('FamilyService', () => {
 
   describe('applyToFamily', () => {
     it('应该申请加入家庭', async () => {
-      mockFamilyRepository.findOneBy.mockResolvedValue(mockFamily);
-      mockFamilyMemberRepository.findOneBy.mockResolvedValue(null);
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue(null);
       mockFamilyMemberRepository.create.mockReturnValue(mockMember);
       mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
 
-      await expect(service.applyToFamily('user_456', 'family_123')).resolves.not.toThrow();
+      await expect(
+        service.applyToFamily('user_456', 'family_123'),
+      ).resolves.not.toThrow();
     });
 
     it('已经是家庭成员时应该抛出异常', async () => {
-      mockFamilyRepository.findOneBy.mockResolvedValue(mockFamily);
-      mockFamilyMemberRepository.findOneBy.mockResolvedValue({
+      mockFamilyRepository.findById.mockResolvedValue(mockFamily);
+      mockFamilyMemberRepository.findByUserAndFamily.mockResolvedValue({
         ...mockMember,
         status: MemberStatus.APPROVED,
       });
 
-      await expect(service.applyToFamily('user_456', 'family_123')).rejects.toThrow();
+      await expect(
+        service.applyToFamily('user_456', 'family_123'),
+      ).rejects.toThrow();
     });
 
     it('家庭不存在时应该抛出异常', async () => {
-      mockFamilyRepository.findOneBy.mockResolvedValue(null);
+      mockFamilyRepository.findById.mockResolvedValue(null);
 
-      await expect(service.applyToFamily('user_456', 'not_exist')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.applyToFamily('user_456', 'not_exist'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -190,16 +163,7 @@ describe('FamilyService', () => {
         },
       ];
 
-      const mockQB = {
-        leftJoinAndSelect: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue(mockMembers),
-      };
-
-      mockFamilyMemberRepository.createQueryBuilder.mockReturnValue(mockQB);
+      mockFamilyMemberRepository.getMembers.mockResolvedValue(mockMembers);
 
       const result = await service.getFamilyMembers('family_123');
 

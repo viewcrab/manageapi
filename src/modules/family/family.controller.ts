@@ -83,7 +83,8 @@ export class FamilyController {
   @ApiOperation({ summary: '邀请用户加入家庭（单个或批量）' })
   @ApiBody({
     type: InviteFamilyMemberDto,
-    description: '单个邀请传 familyId + uesrId；批量邀请传 familyId + userIds 数组',
+    description:
+      '单个邀请传 familyId + uesrId；批量邀请传 familyId + userIds 数组',
   })
   async inviteUser(
     @Body() data: InviteFamilyMemberDto | BatchInviteFamilyMemberDto,
@@ -104,11 +105,11 @@ export class FamilyController {
   @ApiTags('用户申请加入家庭')
   @Post('/apply')
   @ApiOperation({ summary: '用户申请加入家庭' })
-  @ApiBody({ type: ApplyFamilyMemberDto, description: '用户申请加入家庭请求体' })
-  async applyUser(
-    @Body() data: ApplyFamilyMemberDto,
-    @Req() req: RequestReq,
-  ) {
+  @ApiBody({
+    type: ApplyFamilyMemberDto,
+    description: '用户申请加入家庭请求体',
+  })
+  async applyUser(@Body() data: ApplyFamilyMemberDto, @Req() req: RequestReq) {
     const userId = req.user?.id;
     if (userId) {
       return await this.familyService.applyToFamily(userId, data.familyId);
@@ -141,10 +142,7 @@ export class FamilyController {
   @Post('/audit')
   @ApiOperation({ summary: '审核家庭成员申请' })
   @ApiBody({ type: AuditMemberDto, description: '审核成员请求体' })
-  async auditMember(
-    @Body() data: AuditMemberDto,
-    @Req() req: RequestReq,
-  ) {
+  async auditMember(@Body() data: AuditMemberDto, @Req() req: RequestReq) {
     const operatorId = req.user?.id;
     return await this.familyService.auditMember(data, operatorId);
   }

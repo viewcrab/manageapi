@@ -122,4 +122,3 @@ export class AuditMemberDto {
   @IsString({ message: '备注必须是字符串' })
   desc?: string;
 }
-
