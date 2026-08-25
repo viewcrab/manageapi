@@ -1,12 +1,7 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
 import Redis from 'ioredis';
-import { UserRole } from './entities/user-role.entity';
-import { RoleResource } from './entities/role-resource.entity';
-import { Role } from '@app/modules/auth/entities/role.entity';
-import { RoleApiPermission } from './entities/role-api-permission.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
+import { PermissionCacheRepository } from './permission-cache.repository';
 
 // 菜单树节点接口
 export interface MenuTreeNode {
@@ -37,7 +32,7 @@ export interface UserPermissions {
 @Injectable()
 export class PermissionCacheService {
   private readonly logger = new Logger(PermissionCacheService.name);
-  
+
   // 缓存 key 前缀
   private readonly CACHE_KEY_PREFIX = 'user:permissions:';
   // 缓存过期时间：15分钟（秒）
@@ -46,16 +41,8 @@ export class PermissionCacheService {
   constructor(
     @Inject('REDIS_CLIENT')
     private readonly redis: Redis,
-    @InjectRepository(UserRole)
-    private userRoleRepo: Repository<UserRole>,
-    @InjectRepository(RoleResource)
-    private roleResourceRepo: Repository<RoleResource>,
-    @InjectRepository(Role)
-    private roleRepo: Repository<Role>,
-    @InjectRepository(RoleApiPermission)
-    private apiPermRepo: Repository<RoleApiPermission>,
-    @InjectRepository(Resource)
-    private resourceRepo: Repository<Resource>,
+    // ✅ Repository 模式：数据访问全部下沉到 PermissionCacheRepository
+    private readonly permissionCacheRepository: PermissionCacheRepository,
   ) {}
 
   // 生成缓存 key
@@ -66,10 +53,8 @@ export class PermissionCacheService {
   // 从数据库查询用户权限
   async queryUserPermissionsFromDb(userId: string): Promise<UserPermissions> {
     // 1. 查询用户的所有角色
-    const userRoles = await this.userRoleRepo.find({
-      where: { userId },
-      select: ['roleId'],
-    });
+    const userRoles =
+      await this.permissionCacheRepository.findRoleIdsByUserId(userId);
     const roleIds = userRoles.map((ur) => ur.roleId);
 
     // 2. 查询这些角色的所有权限
@@ -77,9 +62,10 @@ export class PermissionCacheService {
     const elementIds: string[] = [];
 
     if (roleIds.length > 0) {
-      const roleResources = await this.roleResourceRepo.find({
-        where: roleIds.map((roleId) => ({ roleId })),
-      });
+      const roleResources =
+        await this.permissionCacheRepository.findRoleResourcesByRoleIds(
+          roleIds,
+        );
 
       roleResources.forEach((rr) => {
         if (rr.resourceIds) {
@@ -98,9 +84,10 @@ export class PermissionCacheService {
     // 3. 解析 ELEMENT 资源 → 权限码列表（供 @RequirePermission 守卫按码校验）
     const elementCodes: string[] = [];
     if (uniqueElementIds.length > 0) {
-      const elements = await this.resourceRepo.find({
-        where: { id: In(uniqueElementIds), type: 'ELEMENT' },
-      });
+      const elements =
+        await this.permissionCacheRepository.findElementsByIds(
+          uniqueElementIds,
+        );
       elements.forEach((e) => {
         if (e.resourceCode) elementCodes.push(e.resourceCode);
       });
@@ -110,9 +97,8 @@ export class PermissionCacheService {
     //     —— 既并入 elementCodes 供守卫校验，也单独保留 apiPermissionCodes 供前端按钮显隐下发
     const apiPermissionCodes: string[] = [];
     if (roleIds.length > 0) {
-      const apiPerms = await this.apiPermRepo.find({
-        where: { roleId: In(roleIds) },
-      });
+      const apiPerms =
+        await this.permissionCacheRepository.findApiPermsByRoleIds(roleIds);
       apiPerms.forEach((p) => {
         apiPermissionCodes.push(p.permissionCode);
         elementCodes.push(p.permissionCode);
@@ -124,9 +110,8 @@ export class PermissionCacheService {
     // 4. 判断是否超级管理员（任一启用角色 role_type = ADMIN）
     let isAdmin = false;
     if (roleIds.length > 0) {
-      const adminRoles = await this.roleRepo.count({
-        where: { id: In(roleIds), roleType: 'ADMIN', enabled: 'Y' },
-      });
+      const adminRoles =
+        await this.permissionCacheRepository.countAdminRoles(roleIds);
       isAdmin = adminRoles > 0;
     }
 
@@ -155,7 +140,9 @@ export class PermissionCacheService {
         'EX',
         this.CACHE_TTL_SECONDS,
       );
-      this.logger.debug(`缓存用户权限成功: ${userId}, TTL=${this.CACHE_TTL_SECONDS}s`);
+      this.logger.debug(
+        `缓存用户权限成功: ${userId}, TTL=${this.CACHE_TTL_SECONDS}s`,
+      );
     } catch (error) {
       this.logger.error(`缓存用户权限失败: ${userId}`, error);
     }
@@ -199,17 +186,17 @@ export class PermissionCacheService {
   async clearPermissionsByRoleId(roleId: string): Promise<void> {
     try {
       // 查询该角色下的所有用户
-      const userRoles = await this.userRoleRepo.find({
-        where: { roleId },
-        select: ['userId'],
-      });
+      const userRoles =
+        await this.permissionCacheRepository.findUserIdsByRoleId(roleId);
 
       // 清除这些用户的缓存
       if (userRoles.length > 0) {
         const keys = userRoles.map((ur) => this.getCacheKey(ur.userId));
         if (keys.length > 0) {
           await this.redis.del(...keys);
-          this.logger.debug(`批量清除缓存: roleId=${roleId}, 用户数=${keys.length}`);
+          this.logger.debug(
+            `批量清除缓存: roleId=${roleId}, 用户数=${keys.length}`,
+          );
         }
       }
     } catch (error) {
@@ -269,45 +256,29 @@ export class PermissionCacheService {
 
     // 1.1 管理员（任一启用角色 role_type = ADMIN）：下发该系统的全部资源树（含全部 ELEMENT 权限码）
     if (permissions?.isAdmin) {
-      const whereAll: any = {
-        enabled: 'Y',
-        type: In(['MENU', 'PAGE', 'ELEMENT']),
-      };
-      if (system) {
-        whereAll.system = system;
-      }
-      const allResources = await this.resourceRepo.find({
-        where: whereAll,
-        order: { sort: 'ASC' },
-      });
+      const allResources =
+        await this.permissionCacheRepository.findEnabledResources(system);
       return this.buildMenuTree(allResources);
     }
 
     if (
       !permissions ||
-      (permissions.resourceIds.length === 0 && permissions.elementIds.length === 0)
+      (permissions.resourceIds.length === 0 &&
+        permissions.elementIds.length === 0)
     ) {
       return [];
     }
 
     // 2. 查询用户有权限的所有资源（MENU/PAGE + ELEMENT，ELEMENT 用于下发权限码给前端）
-    const resourceIds = [
-      ...permissions.resourceIds,
-      ...permissions.elementIds,
-    ];
+    const resourceIds = [...permissions.resourceIds, ...permissions.elementIds];
 
     // 3. 向上递归查询所有父元素直到 pid 为空
     const allResourceIds = new Set<string>(resourceIds);
     let currentIds = [...resourceIds];
 
     while (currentIds.length > 0) {
-      const parents = await this.resourceRepo.find({
-        where: {
-          id: In(currentIds),
-          enabled: 'Y',
-        },
-        select: ['pid'],
-      });
+      const parents =
+        await this.permissionCacheRepository.findEnabledPidsByIds(currentIds);
 
       const parentIds = parents
         .map((p) => p.pid)
@@ -320,20 +291,11 @@ export class PermissionCacheService {
     }
 
     // 4. 查询所有资源（含 ELEMENT，前端据此收集权限码）
-    const whereCondition: any = {
-      id: In([...allResourceIds]),
-      enabled: 'Y',
-      type: In(['MENU', 'PAGE', 'ELEMENT']),
-    };
-
-    if (system) {
-      whereCondition.system = system;
-    }
-
-    const resources = await this.resourceRepo.find({
-      where: whereCondition,
-      order: { sort: 'ASC' },
-    });
+    const resources =
+      await this.permissionCacheRepository.findEnabledResourcesByIds(
+        [...allResourceIds],
+        system,
+      );
 
     // 5. 构建树形结构
     return this.buildMenuTree(resources);

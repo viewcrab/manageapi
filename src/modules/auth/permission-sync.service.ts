@@ -1,11 +1,10 @@
 // src/modules/auth/permission-sync.service.ts
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource } from 'typeorm';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 import { REQUIRE_PERMISSION_KEY } from '@app/common/decorators/require-permission.decorator';
 import { CODE_NAMES } from './api-permission.constants';
+import { PermissionSyncRepository } from './permission-sync.repository';
 
 // 权限码 → 父节点定位器。match 为权限码前缀（含冒号，长前缀在前以避免 resource 误匹配 resource-module）。
 // 父节点按声明顺序逐个尝试定位（resource_path → resource_code → resource_name）。
@@ -53,10 +52,9 @@ export class PermissionSyncService implements OnModuleInit {
   private permissionCodes: string[] = [];
 
   constructor(
-    @InjectRepository(Resource)
-    private readonly resourceRepo: Repository<Resource>,
+    // ✅ Repository 模式：数据访问全部下沉到 PermissionSyncRepository
+    private readonly permissionSyncRepository: PermissionSyncRepository,
     private readonly discovery: DiscoveryService,
-    private readonly dataSource: DataSource,
   ) {}
 
   // 返回全部接口权限码（@RequirePermission 声明的码）
@@ -69,7 +67,7 @@ export class PermissionSyncService implements OnModuleInit {
       const codes = this.scanRequirePermissionCodes();
       this.permissionCodes = codes;
       // 确保「角色接口权限」表存在（synchronize: false，需手动建表）
-      await this.ensureRoleApiPermissionTable();
+      await this.permissionSyncRepository.ensureRoleApiPermissionTable();
       if (codes.length === 0) {
         return;
       }
@@ -80,7 +78,10 @@ export class PermissionSyncService implements OnModuleInit {
       );
     } catch (error) {
       // 同步失败不影响应用启动，只记录日志
-      this.logger.error('接口权限码自动同步失败', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        '接口权限码自动同步失败',
+        error instanceof Error ? error.stack : error,
+      );
     }
   }
 
@@ -125,9 +126,7 @@ export class PermissionSyncService implements OnModuleInit {
   // 为每个缺失的权限码创建 ELEMENT 资源（幂等）
   private async syncElements(codes: string[]): Promise<number> {
     // 一次性加载 system 系统的 MENU/PAGE，建立父节点索引
-    const parents = await this.resourceRepo.find({
-      where: { system: 'system', type: In(['MENU', 'PAGE']) },
-    });
+    const parents = await this.permissionSyncRepository.findParentResources();
     const byPath = new Map<string, Resource>();
     const byCode = new Map<string, Resource>();
     const byName = new Map<string, Resource>();
@@ -143,19 +142,19 @@ export class PermissionSyncService implements OnModuleInit {
     const now = Math.floor(Date.now() / 1000);
 
     for (const code of codes) {
-      const existing = await this.resourceRepo.findOne({
-        where: { resourceCode: code, type: 'ELEMENT' },
-      });
+      const existing =
+        await this.permissionSyncRepository.findElementByCode(code);
       if (existing) continue;
 
-      const parent = this.resolveParent(code, byPath, byCode, byName) ?? fallbackParent;
+      const parent =
+        this.resolveParent(code, byPath, byCode, byName) ?? fallbackParent;
       if (!parent) {
         this.logger.warn(`权限码 ${code} 找不到挂载父节点，已跳过`);
         continue;
       }
 
       const id = 'perm_' + code.replace(/[^a-zA-Z0-9_]/g, '_');
-      if (await this.resourceRepo.exist({ where: { id } })) {
+      if (await this.permissionSyncRepository.existsById(id)) {
         this.logger.warn(`权限码 ${code} 的资源 ID ${id} 已被占用，已跳过`);
         continue;
       }
@@ -174,23 +173,26 @@ export class PermissionSyncService implements OnModuleInit {
       element.createTime = now;
       element.updateTime = now;
       element.enabled = 'Y';
-      await this.resourceRepo.save(element);
+      await this.permissionSyncRepository.save(element);
       created++;
-      this.logger.log(`✓ 自动同步接口权限码 ${code} -> ${id}（挂在「${parent.resourceName}」下）`);
+      this.logger.log(
+        `✓ 自动同步接口权限码 ${code} -> ${id}（挂在「${parent.resourceName}」下）`,
+      );
     }
 
     // 回填中文名：已存在但 resource_name 仍等于码本身的（说明没被管理页改过），
     // 用默认中文名补齐；用户手动改过的名称不会被覆盖。
     let backfilled = 0;
-    const existTargets = await this.resourceRepo.find({
-      where: codes.map((code) => ({ resourceCode: code, type: 'ELEMENT' as const })),
-    });
+    const existTargets =
+      await this.permissionSyncRepository.findElementsByCodes(codes);
     for (const e of existTargets) {
-      const chineseName = e.resourceCode ? CODE_NAMES[e.resourceCode] : undefined;
+      const chineseName = e.resourceCode
+        ? CODE_NAMES[e.resourceCode]
+        : undefined;
       if (chineseName && e.resourceName === e.resourceCode) {
         e.resourceName = chineseName;
         e.updateTime = now;
-        await this.resourceRepo.save(e);
+        await this.permissionSyncRepository.save(e);
         backfilled++;
       }
     }
@@ -217,13 +219,16 @@ export class PermissionSyncService implements OnModuleInit {
   }
 
   // 兜底父节点：优先「系统管理」，不存在则自动创建聚合 MENU
-  private async ensureFallbackParent(byName: Map<string, Resource>): Promise<Resource | null> {
+  private async ensureFallbackParent(
+    byName: Map<string, Resource>,
+  ): Promise<Resource | null> {
     const sysMenu = byName.get(FALLBACK_PARENT_NAME);
     if (sysMenu) return sysMenu;
 
-    const existing = await this.resourceRepo.findOne({
-      where: { resourceCode: FALLBACK_MENU_CODE, system: 'system' },
-    });
+    const existing = await this.permissionSyncRepository.findByCodeAndSystem(
+      FALLBACK_MENU_CODE,
+      'system',
+    );
     if (existing) return existing;
 
     const now = Math.floor(Date.now() / 1000);
@@ -241,22 +246,10 @@ export class PermissionSyncService implements OnModuleInit {
     menu.createTime = now;
     menu.updateTime = now;
     menu.enabled = 'Y';
-    const created = await this.resourceRepo.save(menu);
-    this.logger.log(`已自动创建聚合菜单「${FALLBACK_MENU_NAME}」用于承载无法归类的接口权限码`);
+    const created = await this.permissionSyncRepository.save(menu);
+    this.logger.log(
+      `已自动创建聚合菜单「${FALLBACK_MENU_NAME}」用于承载无法归类的接口权限码`,
+    );
     return created;
-  }
-
-  // 确保 role_api_permission 表存在（项目 synchronize: false，TypeORM 不会自动建表）
-  private async ensureRoleApiPermissionTable(): Promise<void> {
-    await this.dataSource.query(`
-      CREATE TABLE IF NOT EXISTS role_api_permission (
-        role_id VARCHAR(64) NOT NULL COMMENT '角色ID',
-        permission_code VARCHAR(100) NOT NULL COMMENT '接口权限码（与 @RequirePermission 一致）',
-        create_time INT UNSIGNED NULL COMMENT '授权时间',
-        create_user VARCHAR(100) NULL COMMENT '授权人ID',
-        PRIMARY KEY (role_id, permission_code)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色接口权限绑定（独立于菜单资源授权）'
-    `);
-    this.logger.log('已确保 role_api_permission 表存在');
   }
 }

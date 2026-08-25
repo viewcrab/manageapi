@@ -2,27 +2,33 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { PermissionCacheService } from './permission-cache.service';
+import { PermissionCacheRepository } from './permission-cache.repository';
 import { UserRole } from './entities/user-role.entity';
 import { RoleResource } from './entities/role-resource.entity';
 import { Role } from './entities/role.entity';
 import { RoleApiPermission } from './entities/role-api-permission.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
-import Redis from 'ioredis';
 
 describe('PermissionCacheService', () => {
   let service: PermissionCacheService;
-  let mockRedis: jest.Mocked<Redis>;
+  // 显式声明 jest.Mock 形状，避免 jest.Mocked<Redis> 的 this 类型触发 unbound-method
+  let mockRedis: {
+    get: jest.Mock;
+    set: jest.Mock;
+    del: jest.Mock;
+  };
 
   beforeEach(async () => {
     mockRedis = {
       get: jest.fn(),
       set: jest.fn(),
       del: jest.fn(),
-    } as any;
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PermissionCacheService,
+        PermissionCacheRepository,
         {
           provide: 'REDIS_CLIENT',
           useValue: mockRedis,
@@ -43,6 +49,7 @@ describe('PermissionCacheService', () => {
           provide: getRepositoryToken(Role),
           useValue: {
             find: jest.fn().mockResolvedValue([]),
+            count: jest.fn().mockResolvedValue(0),
           },
         },
         {
@@ -102,7 +109,9 @@ describe('PermissionCacheService', () => {
 
       await service.clearUserPermissions('user_123');
 
-      expect(mockRedis.del).toHaveBeenCalledWith(expect.stringContaining('user_123'));
+      expect(mockRedis.del).toHaveBeenCalledWith(
+        expect.stringContaining('user_123'),
+      );
     });
   });
 });

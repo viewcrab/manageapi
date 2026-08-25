@@ -13,7 +13,9 @@ import { UserRole } from '@app/modules/auth/entities/user-role.entity';
 import { RoleApiPermission } from './entities/role-api-permission.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 import { PermissionCacheService } from './permission-cache.service';
+import { PermissionCacheRepository } from './permission-cache.repository';
 import { PermissionSyncService } from './permission-sync.service';
+import { PermissionSyncRepository } from './permission-sync.repository';
 import { ApiPermissionService } from './api-permission.service';
 import { ApiPermissionRepository } from './api-permission.repository';
 import { ApiPermissionController } from './api-permission.controller';
@@ -40,8 +42,10 @@ import { RedisModule } from '../redis/redis.module';
     RoleService,
     RoleRepository,
     PermissionCacheService,
+    PermissionCacheRepository,
     // 启动时自动扫描 @RequirePermission 并补齐 ELEMENT 权限资源（缺什么补什么）
     PermissionSyncService,
+    PermissionSyncRepository,
     // 独立「接口权限」体系（角色 ↔ 接口权限码，非菜单授权）
     ApiPermissionService,
     ApiPermissionRepository,
