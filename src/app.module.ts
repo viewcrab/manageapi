@@ -25,6 +25,7 @@ import { ArchitectureModule } from '@modules/architecture/architecture.module';
 import { AuditModule } from '@modules/audit/audit.module';
 import { BlogModule } from '@modules/blog/blog.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
+import { MetricsModule } from '@app/common/metrics/metrics.module';
 
 // 注意：移除 CacheModule 的导入
 
@@ -91,6 +92,7 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
     ArchitectureModule,
     AuditModule,
     BlogModule,
+    MetricsModule,
   ],
   controllers: [AppController, AboutController],
   providers: [AppService, AboutService, JwtStrategy],

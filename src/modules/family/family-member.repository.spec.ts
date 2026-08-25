@@ -110,6 +110,30 @@ describe('FamilyMemberRepository', () => {
     });
   });
 
+  describe('findByFamilyAndUsers（批量，避免 N+1）', () => {
+    it('空用户数组直接返回 []，不触发 SQL', async () => {
+      const result = await repository.findByFamilyAndUsers('fam_1', []);
+      expect(result).toEqual([]);
+      expect(repo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('批量 IN 查询家庭成员关系', async () => {
+      qb.getMany.mockResolvedValue([member]);
+      const result = await repository.findByFamilyAndUsers('fam_1', [
+        'user_1',
+        'user_2',
+      ]);
+      expect(qb.where).toHaveBeenCalledWith('member.familyId = :familyId', {
+        familyId: 'fam_1',
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'member.userId IN (:...userIds)',
+        { userIds: ['user_1', 'user_2'] },
+      );
+      expect(result).toEqual([member]);
+    });
+  });
+
   describe('getMembers', () => {
     it('不带状态过滤返回全部成员并映射字段', async () => {
       qb.getMany.mockResolvedValue([member]);

@@ -27,6 +27,21 @@ export class FamilyMemberRepository {
     return this.repo.findOneBy({ userId, familyId });
   }
 
+  /** 批量查询多个用户在指定家庭的成员关系（IN 查询），避免批量邀请/审核时 N+1 逐条查询 */
+  async findByFamilyAndUsers(
+    familyId: string,
+    userIds: string[],
+  ): Promise<FamilyMember[]> {
+    if (userIds.length === 0) {
+      return [];
+    }
+    return this.repo
+      .createQueryBuilder('member')
+      .where('member.familyId = :familyId', { familyId })
+      .andWhere('member.userId IN (:...userIds)', { userIds })
+      .getMany();
+  }
+
   /** 按 家庭 + 用户 + 状态 查询成员关系（用于校验操作人权限；userId 可为 undefined，TypeORM 会忽略该条件） */
   findByFamilyAndUser(
     familyId: string,

@@ -55,6 +55,7 @@ describe('FamilyService', () => {
     mockFamilyMemberRepository = {
       findById: jest.fn(),
       findByUserAndFamily: jest.fn(),
+      findByFamilyAndUsers: jest.fn(),
       findByFamilyAndUser: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
@@ -305,14 +306,11 @@ describe('FamilyService', () => {
       expect(result.success).toBe(false);
     });
 
-    it('批量邀请部分成功返回统计', async () => {
+    it('批量邀请部分成功返回统计（一次批量查询去重，无 N+1）', async () => {
       mockFamilyRepository.findById.mockResolvedValue(mockFamily);
-      mockFamilyMemberRepository.findByUserAndFamily
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
-          ...mockMember,
-          status: MemberStatus.APPROVED,
-        });
+      mockFamilyMemberRepository.findByFamilyAndUsers.mockResolvedValue([
+        { ...mockMember, userId: 'user_2', status: MemberStatus.APPROVED },
+      ]);
       mockFamilyMemberRepository.create.mockReturnValue(mockMember);
       mockFamilyMemberRepository.save.mockResolvedValue(mockMember);
 
@@ -323,6 +321,13 @@ describe('FamilyService', () => {
 
       expect(result.success).toBe(true);
       expect(result.message).toContain('成功邀请 1 位用户');
+      // 只触发一次批量查询，而非逐用户 find
+      expect(
+        mockFamilyMemberRepository.findByFamilyAndUsers,
+      ).toHaveBeenCalledWith('family_123', ['user_1', 'user_2']);
+      expect(
+        mockFamilyMemberRepository.findByUserAndFamily,
+      ).not.toHaveBeenCalled();
     });
   });
 

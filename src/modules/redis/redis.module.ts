@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import Redis from 'ioredis';
+import { CacheUtil } from '@app/common/utils/cache.util';
 
 @Global()
 @Module({
@@ -20,7 +21,8 @@ import Redis from 'ioredis';
         });
       },
     },
+    CacheUtil,
   ],
-  exports: ['REDIS_CLIENT'],
+  exports: ['REDIS_CLIENT', CacheUtil],
 })
 export class RedisModule {}

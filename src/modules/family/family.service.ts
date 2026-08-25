@@ -151,12 +151,19 @@ export class FamilyService {
       message: string;
     }> = [];
 
+    // ✅ 批量查询已存在的成员关系，避免对 N 个用户逐条 find 的 N+1 查询
+    const existingMembers =
+      await this.familyMemberRepository.findByFamilyAndUsers(
+        familyId,
+        validUserIds,
+      );
+    const existingMap = new Map(
+      existingMembers.map((m) => [m.userId, m] as const),
+    );
+
     for (const userId of validUserIds) {
       try {
-        const existing = await this.familyMemberRepository.findByUserAndFamily(
-          userId,
-          familyId,
-        );
+        const existing = existingMap.get(userId);
 
         if (existing) {
           if (existing.status === MemberStatus.APPROVED) {
@@ -204,7 +211,7 @@ export class FamilyService {
           await this.familyMemberRepository.save(application);
           results.push({ userId, success: true, message: '邀请成功' });
         }
-      } catch (error) {
+      } catch {
         results.push({ userId, success: false, message: '邀请失败' });
       }
     }
