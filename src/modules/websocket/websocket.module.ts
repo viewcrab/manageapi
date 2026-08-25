@@ -6,6 +6,7 @@ import { ChatGroupMember } from './entities/chat-group-member.entity';
 import { WebSocketGatewayService } from './websocket.gateway';
 import { MessageService } from './services/message.service';
 import { GroupChatService } from './services/group.service';
+import { GroupChatRepository } from './services/group-chat.repository';
 import { ChatController } from './chat.controller';
 import { JwtModule } from '@nestjs/jwt';
 
@@ -18,7 +19,12 @@ import { JwtModule } from '@nestjs/jwt';
     }),
   ],
   controllers: [ChatController],
-  providers: [WebSocketGatewayService, MessageService, GroupChatService],
+  providers: [
+    WebSocketGatewayService,
+    MessageService,
+    GroupChatService,
+    GroupChatRepository,
+  ],
   exports: [WebSocketGatewayService, MessageService, GroupChatService],
 })
 export class WebSocketModule implements OnModuleInit {

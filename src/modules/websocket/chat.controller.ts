@@ -67,7 +67,7 @@ export class ChatController {
     // 单聊会话（内部已分页，这里取大 pageSize 拉全量再与群聊合并）
     const [singleRes, groupList] = await Promise.all([
       this.messageService.getRecentConversations(userId, 1, 10000, onlineIds),
-      this.groupChatService.getGroupConversations(userId, onlineIds),
+      this.groupChatService.getGroupConversations(userId),
     ]);
 
     const singleList = (singleRes.list || []).map((it) => ({
@@ -151,10 +151,7 @@ export class ChatController {
   @Get('/group/:groupId')
   @ApiOperation({ summary: '群详情 + 成员' })
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
-  async groupDetail(
-    @Param('groupId') groupId: string,
-    @Req() req: ReqContext,
-  ) {
+  async groupDetail(@Param('groupId') groupId: string, @Req() req: ReqContext) {
     return this.groupChatService.getGroupDetail(groupId, req.user.id);
   }
 
@@ -189,7 +186,11 @@ export class ChatController {
   @Delete('/group/:groupId/members/:userId')
   @ApiOperation({ summary: '移出群成员' })
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
-  @ApiParam({ name: 'userId', type: String, description: '被移出成员的用户 ID' })
+  @ApiParam({
+    name: 'userId',
+    type: String,
+    description: '被移出成员的用户 ID',
+  })
   async removeMember(
     @Param('groupId') groupId: string,
     @Param('userId') userId: string,
@@ -201,10 +202,7 @@ export class ChatController {
   @Post('/group/:groupId/leave')
   @ApiOperation({ summary: '退出群聊' })
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
-  async leaveGroup(
-    @Param('groupId') groupId: string,
-    @Req() req: ReqContext,
-  ) {
+  async leaveGroup(@Param('groupId') groupId: string, @Req() req: ReqContext) {
     return this.groupChatService.leaveGroup(groupId, req.user.id);
   }
 

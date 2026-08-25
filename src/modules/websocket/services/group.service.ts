@@ -5,94 +5,29 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
-import { v4 as uuidv4 } from 'uuid';
 import { ChatGroup } from '../entities/chat-group.entity';
-import { ChatGroupMember, GroupRole } from '../entities/chat-group-member.entity';
-import { getTableNameByGroupId, CHAT_TABLE_COUNT } from '../utils/chat-session.util';
-import { User } from '@app/entities/user.entity';
+import { ChatGroupMember } from '../entities/chat-group-member.entity';
 import { getTimeInt } from '@app/utils';
+import { GroupChatRepository } from './group-chat.repository';
 
 /**
  * 群聊服务：群/成员 CRUD + 群消息落库/历史/未读 + 群会话聚合
  * 群消息与单聊共用 64 张分片表，分片键为 groupId（见 getTableNameByGroupId）
+ * 数据访问全部下沉到 GroupChatRepository。
  */
 @Injectable()
 export class GroupChatService {
   private readonly logger = new Logger(GroupChatService.name);
 
   constructor(
-    @InjectRepository(ChatGroup)
-    private readonly groupRepository: Repository<ChatGroup>,
-    @InjectRepository(ChatGroupMember)
-    private readonly memberRepository: Repository<ChatGroupMember>,
-    private readonly dataSource: DataSource,
+    // ✅ Repository 模式：数据访问全部下沉到 GroupChatRepository
+    private readonly groupChatRepository: GroupChatRepository,
   ) {}
 
   // ==================== 建表 / 加列（幂等，不依赖 synchronize） ====================
 
-  async ensureGroupTables() {
-    await this.dataSource.query(`
-      CREATE TABLE IF NOT EXISTS \`chat_group\` (
-        \`id\` VARCHAR(16) NOT NULL,
-        \`group_name\` VARCHAR(100) NOT NULL,
-        \`avatar\` TEXT NULL,
-        \`owner_id\` VARCHAR(32) NOT NULL,
-        \`announcement\` TEXT NULL,
-        \`create_time\` INT UNSIGNED NOT NULL DEFAULT 0,
-        \`update_time\` INT UNSIGNED NOT NULL DEFAULT 0,
-        PRIMARY KEY (\`id\`)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    `);
-    await this.dataSource.query(`
-      CREATE TABLE IF NOT EXISTS \`chat_group_member\` (
-        \`id\` VARCHAR(16) NOT NULL,
-        \`group_id\` VARCHAR(32) NOT NULL,
-        \`user_id\` VARCHAR(32) NOT NULL,
-        \`role\` VARCHAR(10) NOT NULL DEFAULT 'member',
-        \`nickname\` VARCHAR(100) NULL,
-        \`last_read_time\` INT UNSIGNED NOT NULL DEFAULT 0,
-        \`joined_time\` INT UNSIGNED NOT NULL DEFAULT 0,
-        PRIMARY KEY (\`id\`),
-        UNIQUE KEY \`uk_group_user\` (\`group_id\`, \`user_id\`),
-        KEY \`idx_user\` (\`user_id\`)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    `);
-    this.logger.log('Ensured group chat tables (chat_group / chat_group_member)');
-
-    await this.ensureGroupColumns();
-  }
-
-  /** 幂等补齐 chat_type / group_id 两列（模板表 + 64 分片表） */
-  private async ensureGroupColumns() {
-    const tables = [
-      'chat_messages',
-      ...Array.from({ length: CHAT_TABLE_COUNT }, (_, i) => `chat_messages_${i}`),
-    ];
-    const cols: Array<[string, string]> = [
-      ['chat_type', "VARCHAR(10) NOT NULL DEFAULT 'SINGLE'"],
-      ['group_id', 'VARCHAR(32) NULL'],
-    ];
-    for (const t of tables) {
-      for (const [col, def] of cols) {
-        try {
-          const rows: any[] = await this.dataSource.query(
-            `SELECT COUNT(*) AS c FROM information_schema.columns
-             WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
-            [t, col],
-          );
-          if (parseInt(rows[0]?.c || '0', 10) === 0) {
-            await this.dataSource.query(
-              `ALTER TABLE \`${t}\` ADD COLUMN \`${col}\` ${def}`,
-            );
-            this.logger.log(`[ensureGroupColumns] ${t}.${col} added`);
-          }
-        } catch (e: any) {
-          this.logger.warn(`[ensureGroupColumns] ${t}.${col} failed: ${e?.message}`);
-        }
-      }
-    }
+  ensureGroupTables() {
+    return this.groupChatRepository.ensureGroupTables();
   }
 
   // ==================== 群 / 成员 CRUD ====================
@@ -110,64 +45,17 @@ export class GroupChatService {
     if (!ownerId) {
       throw new BadRequestException('创建人缺失');
     }
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-    try {
-      const group = queryRunner.manager.create(ChatGroup, {
-        name: cleanName,
-        avatar: avatar || '',
-        ownerId,
-        announcement: '',
-      });
-      const savedGroup = await queryRunner.manager.save(group);
-
-      const now = getTimeInt();
-      // 群主入群
-      await queryRunner.manager.save(
-        queryRunner.manager.create(ChatGroupMember, {
-          groupId: savedGroup.id,
-          userId: ownerId,
-          role: 'owner',
-          lastReadTime: now,
-        }),
-      );
-      // 其余成员（去重、排除群主）
-      const uniqueIds = Array.from(new Set(memberIds.filter((id) => id && id !== ownerId)));
-      if (uniqueIds.length > 0) {
-        const members = uniqueIds.map((userId) =>
-          queryRunner.manager.create(ChatGroupMember, {
-            groupId: savedGroup.id,
-            userId,
-            role: 'member',
-            lastReadTime: 0,
-          }),
-        );
-        await queryRunner.manager.save(members);
-      }
-      await queryRunner.commitTransaction();
-      return savedGroup;
-    } catch (e) {
-      await queryRunner.rollbackTransaction();
-      throw e;
-    } finally {
-      await queryRunner.release();
-    }
+    return this.groupChatRepository.createGroupTx(
+      cleanName,
+      ownerId,
+      avatar || '',
+      memberIds,
+    );
   }
 
   /** 我的群列表（含成员数） */
   async getMyGroups(userId: string) {
-    const rows = await this.dataSource.query(
-      `SELECT g.id, g.group_name, g.avatar, g.owner_id, g.announcement, g.create_time, g.update_time,
-              m.role, m.nickname, m.last_read_time,
-              (SELECT COUNT(*) FROM chat_group_member mm WHERE mm.group_id = g.id) AS member_count
-       FROM chat_group_member m
-       JOIN chat_group g ON m.group_id = g.id
-       WHERE m.user_id = ?
-       ORDER BY g.update_time DESC`,
-      [userId],
-    );
+    const rows = await this.groupChatRepository.findMyGroups(userId);
     return rows.map((r: any) => ({
       groupId: r.id,
       name: r.group_name,
@@ -184,21 +72,14 @@ export class GroupChatService {
 
   /** 群详情 + 成员（含用户信息） */
   async getGroupDetail(groupId: string, userId: string) {
-    const group = await this.groupRepository.findOneBy({ id: groupId });
+    const group = await this.groupChatRepository.findGroupById(groupId);
     if (!group) {
       throw new NotFoundException('群不存在');
     }
     await this.assertMember(groupId, userId);
 
-    const members = await this.dataSource.query(
-      `SELECT m.id, m.group_id, m.user_id, m.role, m.nickname, m.joined_time,
-              u.user_code, u.name, u.nickname AS user_nickname, u.avatar, u.mobile
-       FROM chat_group_member m
-       JOIN user u ON m.user_id = u.id
-       WHERE m.group_id = ?
-       ORDER BY m.joined_time ASC`,
-      [groupId],
-    );
+    const members =
+      await this.groupChatRepository.findGroupMembersWithUser(groupId);
 
     return {
       group: {
@@ -228,23 +109,33 @@ export class GroupChatService {
     const group = await this.getGroup(groupId);
 
     const uniqueIds = Array.from(new Set(userIds.filter((id) => id)));
-    const existing = await this.memberRepository.find({
-      where: { groupId, userId: In(uniqueIds) },
-    });
+    const existing = await this.groupChatRepository.findMembersByIds(
+      groupId,
+      uniqueIds,
+    );
     const existingIds = new Set(existing.map((m) => m.userId));
     const toAdd = uniqueIds.filter((id) => !existingIds.has(id));
 
     if (toAdd.length > 0) {
       const members = toAdd.map((userId) =>
-        this.memberRepository.create({ groupId, userId, role: 'member', lastReadTime: 0 }),
+        this.groupChatRepository.createMember({
+          groupId,
+          userId,
+          role: 'member',
+          lastReadTime: 0,
+        }),
       );
-      await this.memberRepository.save(members);
+      await this.groupChatRepository.saveMembers(members);
     }
     await this.touchGroup(group);
     return { added: toAdd.length, skipped: uniqueIds.length - toAdd.length };
   }
 
-  async removeMember(groupId: string, operatorId: string, targetUserId: string) {
+  async removeMember(
+    groupId: string,
+    operatorId: string,
+    targetUserId: string,
+  ) {
     const group = await this.getGroup(groupId);
     const operator = await this.getMember(groupId, operatorId);
     if (!operator) {
@@ -260,12 +151,13 @@ export class GroupChatService {
     }
     // 只有群主能移除管理员；管理员可移除普通成员
     const canRemove =
-      operator.role === 'owner' || (operator.role === 'admin' && target.role === 'member');
+      operator.role === 'owner' ||
+      (operator.role === 'admin' && target.role === 'member');
     if (!canRemove) {
       throw new ForbiddenException('权限不足');
     }
 
-    await this.memberRepository.remove(target);
+    await this.groupChatRepository.removeMemberEntity(target);
     await this.touchGroup(group);
     return { success: true };
   }
@@ -277,7 +169,8 @@ export class GroupChatService {
       throw new BadRequestException('你不在该群');
     }
 
-    const members = await this.memberRepository.find({ where: { groupId } });
+    const members =
+      await this.groupChatRepository.findMembersByGroupId(groupId);
     if (member.role === 'owner' && members.length > 1) {
       // 群主退出：转给最早加入的管理员或普通成员
       const successor =
@@ -285,21 +178,24 @@ export class GroupChatService {
         members.find((m) => m.id !== member.id);
       if (successor) {
         successor.role = 'owner';
-        await this.memberRepository.save(successor);
+        await this.groupChatRepository.saveMember(successor);
         group.ownerId = successor.userId;
-        await this.groupRepository.save(group);
+        await this.groupChatRepository.saveGroup(group);
       }
     }
-    await this.memberRepository.remove(member);
+    await this.groupChatRepository.removeMemberEntity(member);
 
     // 群主退出且无其他成员 → 解散群
     if (member.role === 'owner' && members.length <= 1) {
-      await this.memberRepository.delete({ groupId });
-      await this.groupRepository.delete({ id: groupId });
+      await this.groupChatRepository.deleteMembersByGroupId(groupId);
+      await this.groupChatRepository.deleteGroup(groupId);
     } else {
       await this.touchGroup(group);
     }
-    return { success: true, disbanded: member.role === 'owner' && members.length <= 1 };
+    return {
+      success: true,
+      disbanded: member.role === 'owner' && members.length <= 1,
+    };
   }
 
   async updateGroup(
@@ -319,13 +215,13 @@ export class GroupChatService {
     }
     if (dto.avatar !== undefined) group.avatar = dto.avatar;
     if (dto.announcement !== undefined) group.announcement = dto.announcement;
-    await this.groupRepository.save(group);
+    await this.groupChatRepository.saveGroup(group);
     return group;
   }
 
   // ==================== 群消息（分片表） ====================
 
-  async saveGroupMessage(data: {
+  saveGroupMessage(data: {
     groupId: string;
     sender: string;
     senderName: string;
@@ -334,32 +230,7 @@ export class GroupChatService {
     audioUrl?: string;
     duration?: number;
   }) {
-    const tableName = getTableNameByGroupId(data.groupId);
-    const id = uuidv4();
-    const now = Math.floor(Date.now() / 1000);
-
-    await this.dataSource.query(
-      `INSERT INTO \`${tableName}\`
-         (id, sender, sender_name, receiver, receiver_name, content, isRead, message_type, chat_type, group_id, create_time, update_time, audio_url, duration)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        data.sender,
-        data.senderName,
-        data.groupId,
-        '', // receiver_name 群聊无需
-        data.content,
-        false,
-        data.messageType || 'text',
-        'GROUP',
-        data.groupId,
-        now,
-        now,
-        data.audioUrl ?? null,
-        data.duration ?? null,
-      ],
-    );
-    return { id, sender: data.sender, senderName: data.senderName, createTime: now };
+    return this.groupChatRepository.insertGroupMessage(data);
   }
 
   async getGroupHistory(
@@ -370,27 +241,18 @@ export class GroupChatService {
     beforeTime?: number,
   ) {
     await this.assertMember(groupId, userId);
-    const tableName = getTableNameByGroupId(groupId);
     const offset = (page - 1) * limit;
 
-    let countQuery = `SELECT COUNT(*) AS total FROM \`${tableName}\` WHERE group_id = ?`;
-    const countParams: any[] = [groupId];
-    if (beforeTime !== undefined) {
-      countQuery += ' AND create_time < ?';
-      countParams.push(beforeTime);
-    }
-    const countResult = await this.dataSource.query(countQuery, countParams);
-    const total = parseInt(countResult[0]?.total || '0', 10);
-
-    let query = `SELECT * FROM \`${tableName}\` WHERE group_id = ?`;
-    const params: any[] = [groupId];
-    if (beforeTime !== undefined) {
-      query += ' AND create_time < ?';
-      params.push(beforeTime);
-    }
-    query += ' ORDER BY create_time DESC LIMIT ? OFFSET ?';
-    params.push(limit, offset);
-    const messages = await this.dataSource.query(query, params);
+    const total = await this.groupChatRepository.countGroupMessages(
+      groupId,
+      beforeTime,
+    );
+    const messages = await this.groupChatRepository.queryGroupMessages(
+      groupId,
+      limit,
+      offset,
+      beforeTime,
+    );
 
     return {
       type: 'CHAT_HISTORY',
@@ -419,46 +281,34 @@ export class GroupChatService {
     const member = await this.getMember(groupId, userId);
     if (!member) return;
     member.lastReadTime = getTimeInt();
-    await this.memberRepository.save(member);
+    await this.groupChatRepository.saveMember(member);
   }
 
   async getGroupUnreadCount(userId: string, groupId: string): Promise<number> {
     const member = await this.getMember(groupId, userId);
     if (!member) return 0;
-    const tableName = getTableNameByGroupId(groupId);
-    const rows = await this.dataSource.query(
-      `SELECT COUNT(*) AS c FROM \`${tableName}\`
-       WHERE group_id = ? AND sender != ? AND create_time > ?`,
-      [groupId, userId, member.lastReadTime],
+    return this.groupChatRepository.countGroupUnread(
+      groupId,
+      userId,
+      member.lastReadTime,
     );
-    return parseInt(rows[0]?.c || '0', 10);
   }
 
   /** 群会话聚合：返回用户所在群的最近消息/未读数，供「最近会话」与单聊合并 */
-  async getGroupConversations(userId: string, onlineIds?: Set<string>) {
-    const myRows = await this.dataSource.query(
-      `SELECT g.id, g.group_name, g.avatar, g.owner_id, g.update_time, m.last_read_time,
-              (SELECT COUNT(*) FROM chat_group_member mm WHERE mm.group_id = g.id) AS member_count
-       FROM chat_group_member m
-       JOIN chat_group g ON m.group_id = g.id
-       WHERE m.user_id = ?`,
-      [userId],
-    );
+  async getGroupConversations(userId: string) {
+    const myRows =
+      await this.groupChatRepository.findGroupConversationsRaw(userId);
 
     const list: any[] = [];
     for (const r of myRows) {
       const groupId = r.id;
-      const tableName = getTableNameByGroupId(groupId);
       try {
-        const lastRows = await this.dataSource.query(
-          `SELECT content, message_type, create_time FROM \`${tableName}\`
-           WHERE group_id = ? ORDER BY create_time DESC LIMIT 1`,
-          [groupId],
-        );
-        const unreadRows = await this.dataSource.query(
-          `SELECT COUNT(*) AS c FROM \`${tableName}\`
-           WHERE group_id = ? AND sender != ? AND create_time > ?`,
-          [groupId, userId, r.last_read_time || 0],
+        const lastRows =
+          await this.groupChatRepository.findLastGroupMessage(groupId);
+        const unread = await this.groupChatRepository.countGroupUnread(
+          groupId,
+          userId,
+          r.last_read_time || 0,
         );
         const last = lastRows[0];
         list.push({
@@ -472,11 +322,13 @@ export class GroupChatService {
           lastContent: last?.content || '',
           lastMessageType: last?.message_type || 'text',
           lastTime: Number(last?.create_time) || 0,
-          unread: parseInt(unreadRows[0]?.c || '0', 10),
+          unread,
           isOnline: false,
         });
       } catch (e: any) {
-        this.logger.warn(`getGroupConversations: group ${groupId} failed: ${e?.message}`);
+        this.logger.warn(
+          `getGroupConversations: group ${groupId} failed: ${e?.message}`,
+        );
       }
     }
     return list;
@@ -485,13 +337,16 @@ export class GroupChatService {
   // ==================== 内部工具 ====================
 
   async getGroup(groupId: string): Promise<ChatGroup> {
-    const group = await this.groupRepository.findOneBy({ id: groupId });
+    const group = await this.groupChatRepository.findGroupById(groupId);
     if (!group) throw new NotFoundException('群不存在');
     return group;
   }
 
-  async getMember(groupId: string, userId: string): Promise<ChatGroupMember | null> {
-    return this.memberRepository.findOneBy({ groupId, userId });
+  async getMember(
+    groupId: string,
+    userId: string,
+  ): Promise<ChatGroupMember | null> {
+    return this.groupChatRepository.findMember(groupId, userId);
   }
 
   async isMember(groupId: string, userId: string): Promise<boolean> {
@@ -507,7 +362,8 @@ export class GroupChatService {
 
   /** 群成员 userId 列表（供网关广播） */
   async getMemberIds(groupId: string): Promise<string[]> {
-    const members = await this.memberRepository.find({ where: { groupId } });
+    const members =
+      await this.groupChatRepository.findMembersByGroupId(groupId);
     return members.map((m) => m.userId);
   }
 
@@ -515,12 +371,12 @@ export class GroupChatService {
   async getMemberDisplayName(groupId: string, userId: string): Promise<string> {
     const member = await this.getMember(groupId, userId);
     if (member?.nickname) return member.nickname;
-    const user = await this.dataSource.getRepository(User).findOneBy({ id: userId });
+    const user = await this.groupChatRepository.findUserNameById(userId);
     return user?.name || user?.nickname || user?.userCode || userId;
   }
 
   private async touchGroup(group: ChatGroup) {
     group.updateTime = getTimeInt();
-    await this.groupRepository.save(group);
+    await this.groupChatRepository.saveGroup(group);
   }
 }
