@@ -110,10 +110,31 @@ export class BillingController {
 
   @Get('/summary/platform')
   @ApiOperation({ summary: '按平台汇总账单金额' })
-  @ApiQuery({ name: 'userId', required: false, type: String, description: '用户ID（不传则取当前登录用户）' })
-  @ApiQuery({ name: 'type', required: true, type: String, description: '汇总类型：platform / billingType', example: 'platform' })
-  @ApiQuery({ name: 'startTime', required: false, type: String, description: '开始时间（包含）时间戳(秒)' })
-  @ApiQuery({ name: 'endTime', required: false, type: String, description: '结束时间（包含）时间戳(秒)' })
+  @ApiQuery({
+    name: 'userId',
+    required: false,
+    type: String,
+    description: '用户ID（不传则取当前登录用户）',
+  })
+  @ApiQuery({
+    name: 'type',
+    required: true,
+    type: String,
+    description: '汇总类型：platform / billingType',
+    example: 'platform',
+  })
+  @ApiQuery({
+    name: 'startTime',
+    required: false,
+    type: String,
+    description: '开始时间（包含）时间戳(秒)',
+  })
+  @ApiQuery({
+    name: 'endTime',
+    required: false,
+    type: String,
+    description: '结束时间（包含）时间戳(秒)',
+  })
   @ApiResponse({
     status: 200,
     description: '汇总成功',

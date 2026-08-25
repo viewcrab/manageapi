@@ -3,10 +3,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { Billing } from './billing.entity';
 import {
   CreateBillingDto,
@@ -16,6 +13,7 @@ import {
 } from './billing.dto';
 import { getTimeInt } from '@app/utils';
 import { QuickCodeCacheService } from '@app/modules/quickCode/quickCode.cache.service';
+import { BillingRepository } from './billing.repository';
 
 export interface PlatformSummary {
   name: string;
@@ -24,19 +22,19 @@ export interface PlatformSummary {
 
 @Injectable()
 export class BillingService {
-  private readonly logger = new Logger(BillingService.name);
-
   constructor(
-    @InjectRepository(Billing)
-    private billingRepository: Repository<Billing>,
-    private quickCodeCacheService: QuickCodeCacheService, // ✅ 使用缓存服务
+    // ✅ Repository 模式：只依赖仓储层，快码富化仍保留在 Service
+    private readonly billingRepository: BillingRepository,
+    private readonly quickCodeCacheService: QuickCodeCacheService,
   ) {}
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
     if (!userId) {
       throw new BadRequestException('用户信息缺失，请重新登录');
     }
-    const inOutType = (dto.type || 'OUTPUT').toUpperCase() as 'OUTPUT' | 'INPUT';
+    const inOutType = (dto.type || 'OUTPUT').toUpperCase() as
+      | 'OUTPUT'
+      | 'INPUT';
     const billing = this.billingRepository.create({
       ...dto,
       type: inOutType,
@@ -65,11 +63,7 @@ export class BillingService {
   }
 
   async findOneById(id: string, userId: string): Promise<Billing> {
-    const billing = await this.billingRepository.findOneBy({
-      id,
-      userId,
-      enabled: 'Y',
-    });
+    const billing = await this.billingRepository.findById(id, userId);
     if (!billing) {
       throw new NotFoundException('账单不存在或已被删除');
     }
@@ -77,78 +71,17 @@ export class BillingService {
   }
 
   async findAll(query: QueryBillingDto) {
-    const {
-      userId,
-      startTime,
-      endTime,
-      platform,
-      billingType,
-      address,
-      page = 1,
-      pageSize = 10,
-      type,
-    } = query;
+    const { page = 1, pageSize = 10 } = query;
 
-    const qb = this.billingRepository
-      .createQueryBuilder('billing')
-      .where('billing.enabled = :enabled', { enabled: 'Y' });
-
-    if (userId) {
-      qb.andWhere('billing.userId = :userId', { userId });
-    }
-    if (type) {
-      qb.andWhere('billing.type = :type', { type });
-    }
-    if (startTime) {
-      qb.andWhere('billing.billingTime >= :startTime', { startTime });
-    }
-    if (endTime) {
-      qb.andWhere('billing.billingTime <= :endTime', { endTime });
-    }
-    if (platform?.length) {
-      qb.andWhere('billing.platform IN (:...platform)', { platform });
-    }
-    if (billingType?.length) {
-      qb.andWhere('billing.billingType IN (:...billingType)', { billingType });
-    }
-    if (address) {
-      qb.andWhere('billing.address LIKE :address', {
-        address: `%${address}%`,
-      });
-    }
-
-    const [items, total] = await qb
-      .leftJoinAndSelect('billing.user', 'user')
-      .select([
-        'billing.id',
-        'billing.value',
-        'billing.platform',
-        'billing.billingType',
-        'billing.type',
-        'billing.address',
-        'billing.lng',
-        'billing.lat',
-        'billing.userId',
-        'billing.billingTime',
-        'billing.billingDesc',
-        'billing.enabled',
-        'billing.updateTime',
-        'user.id',
-        'user.userCode',
-        'user.name',
-        'user.nickname',
-        'user.avatar',
-      ])
-      .orderBy('billing.billingTime', 'DESC')
-      .skip((page - 1) * pageSize)
-      .take(pageSize)
-      .getManyAndCount();
+    const { items, total } = await this.billingRepository.findList(query);
 
     // ============================================================
     // ✅ 优化：批量从缓存获取快码数据，减少数据库查询
     // ============================================================
-    const platformCodeMap = await this.quickCodeCacheService.findByGroupValue('PLATFORM');
-    const billingTypeCodeMap = await this.quickCodeCacheService.findByGroupValue('BILLING_TYPE');
+    const platformCodeMap =
+      await this.quickCodeCacheService.findByGroupValue('PLATFORM');
+    const billingTypeCodeMap =
+      await this.quickCodeCacheService.findByGroupValue('BILLING_TYPE');
 
     // 创建快码映射表
     const platformMap = new Map(
@@ -189,30 +122,12 @@ export class BillingService {
   async getSummaryByPlatform(
     query: BillingSummaryDto,
   ): Promise<PlatformSummary[]> {
-    const { userId, startTime, endTime, type } = query;
-    const inOutType = 'OUTPUT';
+    const { type } = query;
 
-    let qb = this.billingRepository
-      .createQueryBuilder('billing')
-      .select(`billing.${type}`, `${type}`)
-      .addSelect('SUM(billing.value)', 'totalValue')
-      .where('billing.userId = :userId', { userId })
-      .andWhere('billing.enabled = :enabled', { enabled: 'Y' })
-      .andWhere('billing.type = :inOutType', { inOutType });
-
-    if (startTime) {
-      qb = qb.andWhere('billing.billingTime >= :startTime', { startTime });
-    }
-    if (endTime) {
-      qb = qb.andWhere('billing.billingTime <= :endTime', { endTime });
-    }
-
-    qb.groupBy(`billing.${type}`);
-
-    const rawResults = await qb.getRawMany();
+    const rawResults = await this.billingRepository.getSummaryByPlatform(query);
 
     return rawResults.map((row) => ({
-      name: row[type] as string,
+      name: row[type],
       totalValue: parseFloat(row.totalValue) || 0,
     }));
   }
