@@ -6,18 +6,17 @@ import {
   Put,
   Body,
   Param,
-  Req,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
-import type { Request as RequestReq } from 'express';
 import { ApiPermissionService } from './api-permission.service';
 import {
   SaveApiPermissionsDto,
   UpdateApiPermissionDto,
 } from './dto/api-permission.dto';
 import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
 @ApiTags('接口权限')
 @Controller('/api/api-permission')
@@ -49,9 +48,8 @@ export class ApiPermissionController {
   async saveRoleCodes(
     @Param('roleId') roleId: string,
     @Body() dto: SaveApiPermissionsDto,
-    @Req() req: RequestReq,
+    @CurrentUserId() operatorId: string,
   ) {
-    const operatorId = (req.user as any)?.id ?? (req.user as any)?.userId;
     await this.apiPermissionService.saveRoleCodes(
       roleId,
       dto.permissionCodes,
@@ -82,9 +80,8 @@ export class ApiPermissionController {
   async updateCode(
     @Param('code') code: string,
     @Body() dto: UpdateApiPermissionDto,
-    @Req() req: RequestReq,
+    @CurrentUserId() operatorId: string,
   ) {
-    const operatorId = (req.user as any)?.id ?? (req.user as any)?.userId;
     await this.apiPermissionService.updateCode(code, dto, operatorId);
     return { success: true };
   }

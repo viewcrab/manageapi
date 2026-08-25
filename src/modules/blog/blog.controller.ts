@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   Query,
-  Req,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
@@ -19,6 +18,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { Public } from '@app/common/decorators/public.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import { BlogService } from './blog.service';
 import {
   CreateArticleDto,
@@ -102,8 +102,11 @@ export class BlogController {
   @Post('/article/create')
   @ApiOperation({ summary: '创建文章（默认草稿；status=published 直接发布）' })
   @ApiBody({ type: CreateArticleDto })
-  createArticle(@Req() req: ReqContext, @Body() dto: CreateArticleDto) {
-    return this.blogService.createArticle(req.user.id, dto);
+  createArticle(
+    @Body() dto: CreateArticleDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.blogService.createArticle(userId, dto);
   }
 
   @Put('/article/update/:id')
@@ -111,25 +114,25 @@ export class BlogController {
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateArticleDto })
   updateArticle(
-    @Req() req: ReqContext,
     @Param('id') id: string,
     @Body() dto: UpdateArticleDto,
+    @CurrentUserId() userId: string,
   ) {
-    return this.blogService.updateArticle(req.user.id, id, dto);
+    return this.blogService.updateArticle(userId, id, dto);
   }
 
   @Post('/article/delete/:id')
   @ApiOperation({ summary: '删除文章（软删，仅作者）' })
   @ApiParam({ name: 'id', type: String })
-  deleteArticle(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.deleteArticle(req.user.id, id);
+  deleteArticle(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.deleteArticle(userId, id);
   }
 
   @Get('/my/article/:id')
   @ApiOperation({ summary: '编辑页取自己的文章全文（含草稿，仅作者）' })
   @ApiParam({ name: 'id', type: String })
-  editorArticle(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.editorArticle(req.user.id, id);
+  editorArticle(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.editorArticle(userId, id);
   }
 
   // ==================== 需登录：专题 ====================
@@ -137,8 +140,8 @@ export class BlogController {
   @Post('/topic/create')
   @ApiOperation({ summary: '创建专题' })
   @ApiBody({ type: CreateTopicDto })
-  createTopic(@Req() req: ReqContext, @Body() dto: CreateTopicDto) {
-    return this.blogService.createTopic(req.user.id, dto);
+  createTopic(@Body() dto: CreateTopicDto, @CurrentUserId() userId: string) {
+    return this.blogService.createTopic(userId, dto);
   }
 
   @Put('/topic/update/:id')
@@ -146,18 +149,18 @@ export class BlogController {
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UpdateTopicDto })
   updateTopic(
-    @Req() req: ReqContext,
     @Param('id') id: string,
     @Body() dto: UpdateTopicDto,
+    @CurrentUserId() userId: string,
   ) {
-    return this.blogService.updateTopic(req.user.id, id, dto);
+    return this.blogService.updateTopic(userId, id, dto);
   }
 
   @Post('/topic/delete/:id')
   @ApiOperation({ summary: '删除专题（软删，同时将文章移出系列）' })
   @ApiParam({ name: 'id', type: String })
-  deleteTopic(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.deleteTopic(req.user.id, id);
+  deleteTopic(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.deleteTopic(userId, id);
   }
 
   // ==================== 需登录：互动 ====================
@@ -165,55 +168,64 @@ export class BlogController {
   @Post('/article/like/:id')
   @ApiOperation({ summary: '点赞/取消点赞文章' })
   @ApiParam({ name: 'id', type: String })
-  toggleLikeArticle(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.toggleLikeArticle(req.user.id, id);
+  toggleLikeArticle(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.toggleLikeArticle(userId, id);
   }
 
   @Post('/article/favorite/:id')
   @ApiOperation({ summary: '收藏/取消收藏文章' })
   @ApiParam({ name: 'id', type: String })
-  toggleFavorite(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.toggleFavorite(req.user.id, id);
+  toggleFavorite(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.toggleFavorite(userId, id);
   }
 
   @Post('/comment/create')
   @ApiOperation({ summary: '发表评论' })
   @ApiBody({ type: CreateCommentDto })
-  createComment(@Req() req: ReqContext, @Body() dto: CreateCommentDto) {
-    return this.blogService.createComment(req.user.id, dto);
+  createComment(
+    @Body() dto: CreateCommentDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.blogService.createComment(userId, dto);
   }
 
   @Post('/comment/like/:id')
   @ApiOperation({ summary: '点赞/取消点赞评论' })
   @ApiParam({ name: 'id', type: String })
-  toggleLikeComment(@Req() req: ReqContext, @Param('id') id: string) {
-    return this.blogService.toggleLikeComment(req.user.id, id);
+  toggleLikeComment(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.blogService.toggleLikeComment(userId, id);
   }
 
   // ==================== 需登录：个人中心 ====================
 
   @Get('/my/articles')
   @ApiOperation({ summary: '我的文章（含草稿）' })
-  myArticles(@Req() req: ReqContext, @Query() query: QueryMyArticlesDto) {
-    return this.blogService.myArticles(req.user.id, query);
+  myArticles(
+    @Query() query: QueryMyArticlesDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.blogService.myArticles(userId, query);
   }
 
   @Get('/my/favorites')
   @ApiOperation({ summary: '我收藏的文章' })
-  myFavorites(@Req() req: ReqContext, @Query() query: QueryMyArticlesDto) {
-    return this.blogService.myFavorites(req.user.id, query);
+  myFavorites(
+    @Query() query: QueryMyArticlesDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.blogService.myFavorites(userId, query);
   }
 
   @Get('/my/topics')
   @ApiOperation({ summary: '我的专题' })
-  myTopics(@Req() req: ReqContext) {
-    return this.blogService.myTopics(req.user.id);
+  myTopics(@CurrentUserId() userId: string) {
+    return this.blogService.myTopics(userId);
   }
 
   @Post('/me/like-states')
   @ApiOperation({ summary: '批量查询我的点赞/收藏态（详情页用）' })
   @ApiBody({ type: LikeStatesDto })
-  likeStates(@Req() req: ReqContext, @Body() dto: LikeStatesDto) {
-    return this.blogService.likeStates(req.user.id, dto);
+  likeStates(@Body() dto: LikeStatesDto, @CurrentUserId() userId: string) {
+    return this.blogService.likeStates(userId, dto);
   }
 }

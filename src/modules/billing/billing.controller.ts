@@ -8,10 +8,8 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   UsePipes,
   ValidationPipe,
-  Req,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import {
@@ -34,6 +32,7 @@ import {
 } from './billing.dto';
 import { Billing } from './billing.entity';
 import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
 @ApiTags('账单管理')
 @ApiBearerAuth()
@@ -48,8 +47,7 @@ export class BillingController {
   @ApiBody({ type: CreateBillingDto })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
-  create(@Body() dto: CreateBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  create(@Body() dto: CreateBillingDto, @CurrentUserId() userId: string) {
     return this.billingService.create(dto, userId);
   }
 
@@ -59,8 +57,7 @@ export class BillingController {
   @ApiBody({ type: CreateInputDto })
   @ApiResponse({ status: 201, description: '账单创建成功', type: Billing })
   @ApiResponse({ status: 400, description: '请求参数错误' })
-  createInput(@Body() dto: CreateInputDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  createInput(@Body() dto: CreateInputDto, @CurrentUserId() userId: string) {
     return this.billingService.create(dto, userId);
   }
 
@@ -68,8 +65,7 @@ export class BillingController {
   @Put('/update')
   @ApiOperation({ summary: '更新账单' })
   @ApiBody({ type: UpdateBillingDto })
-  update(@Body() dto: UpdateBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  update(@Body() dto: UpdateBillingDto, @CurrentUserId() userId: string) {
     dto.platform = dto.platform || '';
     dto.billingType = dto.billingType || '';
     return this.billingService.update(dto, userId);
@@ -79,8 +75,10 @@ export class BillingController {
   @Delete('/:id')
   @ApiOperation({ summary: '删除账单（软删除）' })
   @ApiParam({ name: 'id', type: String, description: '账单ID（UUID）' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() userId: string,
+  ) {
     return this.billingService.softRemove(id, userId);
   }
 
@@ -102,8 +100,7 @@ export class BillingController {
       },
     },
   })
-  findUser(@Body() dto: QueryBillingDto, @Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  findUser(@Body() dto: QueryBillingDto, @CurrentUserId() userId: string) {
     dto.userId = userId;
     return this.billingService.findAll(dto);
   }
@@ -151,9 +148,8 @@ export class BillingController {
   })
   async getSummaryByPlatform(
     @Query() query: BillingSummaryDto,
-    @Req() req: AnyObject,
+    @CurrentUserId() userId: string,
   ): Promise<PlatformSummary[]> {
-    const userId = (req.user as AnyObject).id as string;
     if (!query.userId) {
       query.userId = userId;
     }

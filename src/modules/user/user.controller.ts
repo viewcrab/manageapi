@@ -8,12 +8,9 @@ import {
   Query,
   UsePipes,
   ValidationPipe,
-  Req,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { QrLoginService } from './qr-login.service';
-import { AuthGuard } from '@nestjs/passport';
 import {
   generateRsaKeyPair,
   decryptWithPrivateKey,
@@ -25,7 +22,6 @@ import {
   ApiParam,
   ApiResponse,
   ApiQuery,
-  ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
 import {
@@ -42,6 +38,12 @@ import { JwtService } from '@nestjs/jwt';
 import { PermissionCacheService } from '../auth/permission-cache.service';
 import { Public } from '@app/common/decorators/public.decorator';
 import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
+import {
+  CurrentUser,
+  CurrentUserId,
+} from '@app/common/decorators/current-user.decorator';
+import type { AuthUser } from '@app/common/decorators/current-user.decorator';
+
 @ApiTags('用户管理')
 @Controller('/api/user')
 export class UserController {
@@ -58,8 +60,7 @@ export class UserController {
   @ApiBody({ type: CreateUserDto })
   @ApiResponse({ status: 201, description: '用户创建成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async create(@Body() dto: CreateUserDto, @Req() req: ReqContext) {
-    const userId = req.user?.id;
+  async create(@Body() dto: CreateUserDto, @CurrentUserId() userId: string) {
     return this.userService.create(dto, userId);
   }
 
@@ -69,8 +70,7 @@ export class UserController {
   @ApiBody({ type: UpdateUserDto })
   @ApiResponse({ status: 200, description: '用户更新成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async update(@Body() dto: UpdateUserDto, @Req() req: ReqContext) {
-    const userId = req.user?.id;
+  async update(@Body() dto: UpdateUserDto, @CurrentUserId() userId: string) {
     return this.userService.update(dto, userId);
   }
 
@@ -79,8 +79,7 @@ export class UserController {
   @ApiOperation({ summary: '删除用户' })
   @ApiParam({ name: 'id', type: String, description: '用户ID' })
   @ApiResponse({ status: 200, description: '用户删除成功' })
-  async remove(@Param('id') id: string, @Req() req: ReqContext) {
-    const userId = req.user?.id;
+  async remove(@Param('id') id: string, @CurrentUserId() userId: string) {
     return this.userService.remove(id, userId);
   }
 
@@ -208,8 +207,7 @@ export class UserController {
 
   @Get('/login/token')
   @ApiOperation({ summary: '获取临时 token（有效期 2 小时）' })
-  tokenLogin(@Req() req: ReqContext): string {
-    const user = req.user;
+  tokenLogin(@CurrentUser() user: AuthUser): string {
     return this.jwtService.sign(
       {
         id: user.id,
@@ -270,47 +268,37 @@ export class UserController {
   @ApiOperation({ summary: 'App 扫码后标记已扫码（PC 端显示待确认）' })
   @ApiBody({ type: QrLoginDto })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async scanQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
-    return this.qrLoginService.scan(dto.ticket, req.user?.id);
+  async scanQr(@Body() dto: QrLoginDto, @CurrentUserId() userId: string) {
+    return this.qrLoginService.scan(dto.ticket, userId);
   }
 
   @Post('/login/qr/confirm')
   @ApiOperation({ summary: 'App 确认登录（PC 端随后轮询拿到 token）' })
   @ApiBody({ type: QrLoginDto })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async confirmQr(@Body() dto: QrLoginDto, @Req() req: ReqContext) {
-    return this.qrLoginService.confirm(dto.ticket, req.user?.id);
+  async confirmQr(@Body() dto: QrLoginDto, @CurrentUserId() userId: string) {
+    return this.qrLoginService.confirm(dto.ticket, userId);
   }
 
   @Post('/logout')
   @ApiOperation({ summary: '退出登录（清除 app_refresh_token）' })
   @ApiResponse({ status: 200, description: '退出成功' })
-  async logout(@Req() req: ReqContext) {
-    await this.userService.clearAppRefreshToken(req.user?.id);
+  async logout(@CurrentUserId() userId: string) {
+    await this.userService.clearAppRefreshToken(userId);
     return { message: '退出成功' };
   }
 
   @Get('/permissions')
   @ApiOperation({ summary: '获取当前用户权限' })
   @ApiResponse({ status: 200, description: '返回用户权限列表' })
-  async getUserPermissions(@Req() req: ReqContext) {
-    const userId = req.user?.id;
-    if (!userId) {
-      throw new UnauthorizedException('未登录');
-    }
-
+  async getUserPermissions(@CurrentUserId() userId: string) {
     return await this.permissionCacheService.getUserPermissions(userId);
   }
 
   @Post('/permissions/refresh')
   @ApiOperation({ summary: '刷新当前用户权限缓存' })
   @ApiResponse({ status: 200, description: '刷新成功' })
-  async refreshUserPermissions(@Req() req: ReqContext) {
-    const userId = req.user?.id;
-    if (!userId) {
-      throw new UnauthorizedException('未登录');
-    }
-
+  async refreshUserPermissions(@CurrentUserId() userId: string) {
     return await this.permissionCacheService.cacheUserPermissions(userId);
   }
 
@@ -324,10 +312,9 @@ export class UserController {
   })
   @ApiResponse({ status: 200, description: '返回菜单树' })
   async getUserMenuTree(
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
     @Query('system') system?: string,
   ) {
-    const userId = req.user?.id;
     const menuTree = await this.permissionCacheService.getUserMenuTree(
       userId,
       system,
@@ -338,8 +325,7 @@ export class UserController {
   @Get('/api-permissions')
   @ApiOperation({ summary: '获取当前用户的接口权限码（独立于菜单的接口权限）' })
   @ApiResponse({ status: 200, description: '返回接口权限码列表' })
-  async getUserApiPermissions(@Req() req: ReqContext) {
-    const userId = req.user?.id;
+  async getUserApiPermissions(@CurrentUserId() userId: string) {
     const codes =
       await this.permissionCacheService.getUserApiPermissionCodes(userId);
     return { codes };
@@ -348,8 +334,8 @@ export class UserController {
   @Get('/message')
   @ApiOperation({ summary: '获取当前用户信息' })
   @ApiResponse({ status: 200, description: '获取当前用户信息' })
-  async getUserMessage(@Req() req: ReqContext) {
-    return await this.userService.findOne(req.user?.id);
+  async getUserMessage(@CurrentUserId() userId: string) {
+    return await this.userService.findOne(userId);
   }
 
   @Get('/online')

@@ -7,8 +7,8 @@ import {
   Body,
   Param,
   Query,
-  Req,
 } from '@nestjs/common';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import {
   ApiTags,
   ApiOperation,
@@ -39,8 +39,11 @@ export class ResourceModuleController {
   @ApiOperation({ summary: '创建资源模块' })
   @ApiBody({ type: CreateResourceModuleDto })
   @ApiResponse({ status: 201, type: ResourceModule })
-  async create(@Body() dto: CreateResourceModuleDto, @Req() req: ReqContext) {
-    return this.moduleService.create(dto, req.user?.id);
+  async create(
+    @Body() dto: CreateResourceModuleDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.moduleService.create(dto, userId);
   }
 
   @RequirePermission('resource-module:update')

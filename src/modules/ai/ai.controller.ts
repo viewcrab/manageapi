@@ -9,13 +9,14 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
-import type { Response, Request } from 'express';
+import type { Response } from 'express';
 import { AiRateLimitGuard } from '@app/common/guards/ai-rate-limit.guard';
+import { CurrentUser } from '@app/common/decorators/current-user.decorator';
+import type { AuthUser } from '@app/common/decorators/current-user.decorator';
 import { AiService } from './ai.service';
 import { ChatDto } from './ai.dto';
 
@@ -35,9 +36,9 @@ export class AiController {
   @Header('Content-Type', 'text/plain; charset=utf-8')
   @Header('Cache-Control', 'no-cache, no-transform')
   async chat(
-    @Req() req: Request,
     @Body() body: ChatDto,
     @Res() res: Response,
+    @CurrentUser() user: AuthUser,
   ): Promise<void> {
     const { messages } = body;
     if (!messages || messages.length === 0) {
@@ -45,13 +46,6 @@ export class AiController {
       res.end();
       return;
     }
-
-    const user = (req.user ?? {}) as {
-      id?: string;
-      userCode?: string;
-      mobile?: string;
-      token?: string;
-    };
 
     res.flushHeaders?.();
     await this.aiService.streamChatAuto(

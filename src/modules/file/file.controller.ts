@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   Query,
-  Req,
   Res,
   UseInterceptors,
   UploadedFile,
@@ -27,7 +26,7 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import { nanoid } from 'nanoid';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import { FileService, MAX_FILE_SIZE } from './file.service';
 import {
   ConfirmDto,
@@ -317,11 +316,7 @@ export class FileController {
   @Get('/temp-access/:tempId')
   @ApiOperation({ summary: '临时文件流访问（2 小时过期校验）' })
   @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
-  async tempAccess(
-    @Param('tempId') tempId: string,
-    @Res() res: Response,
-    @Req() _req: Request,
-  ) {
+  async tempAccess(@Param('tempId') tempId: string, @Res() res: Response) {
     const info = await this.fileService.getTempFileForStream(tempId);
     if (info.expired) {
       throw new GoneException('临时文件已过期');

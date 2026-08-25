@@ -7,7 +7,6 @@ import {
   Body,
   Query,
   Param,
-  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +19,7 @@ import {
 import { MessageService } from './services/message.service';
 import { GroupChatService } from './services/group.service';
 import { WebSocketGatewayService } from './websocket.gateway';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
 /**
  * 聊天相关 REST 接口
@@ -48,11 +48,10 @@ export class ChatController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 20 })
   async recentConversations(
+    @CurrentUserId() userId: string,
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
-    @Req() req: ReqContext,
   ) {
-    const userId = req.user.id;
     const p = parseInt(page, 10) || 1;
     const ps = parseInt(pageSize, 10) || 20;
 
@@ -102,9 +101,12 @@ export class ChatController {
       },
     },
   })
-  async markRead(@Body() body: { peerId: string }, @Req() req: ReqContext) {
+  async markRead(
+    @Body() body: { peerId: string },
+    @CurrentUserId() userId: string,
+  ) {
     await this.messageService.markConversationRead(
-      req.user.id,
+      userId,
       String(body.peerId || ''),
     );
     return { success: true };
@@ -131,10 +133,10 @@ export class ChatController {
   })
   async createGroup(
     @Body() body: { name: string; memberIds?: string[]; avatar?: string },
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
   ) {
     const group = await this.groupChatService.createGroup(
-      req.user.id,
+      userId,
       body.name,
       body.memberIds || [],
       body.avatar,
@@ -144,15 +146,18 @@ export class ChatController {
 
   @Get('/groups')
   @ApiOperation({ summary: '我的群聊列表' })
-  async myGroups(@Req() req: ReqContext) {
-    return this.groupChatService.getMyGroups(req.user.id);
+  async myGroups(@CurrentUserId() userId: string) {
+    return this.groupChatService.getMyGroups(userId);
   }
 
   @Get('/group/:groupId')
   @ApiOperation({ summary: '群详情 + 成员' })
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
-  async groupDetail(@Param('groupId') groupId: string, @Req() req: ReqContext) {
-    return this.groupChatService.getGroupDetail(groupId, req.user.id);
+  async groupDetail(
+    @Param('groupId') groupId: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.groupChatService.getGroupDetail(groupId, userId);
   }
 
   @Post('/group/:groupId/members')
@@ -174,11 +179,11 @@ export class ChatController {
   async addMembers(
     @Param('groupId') groupId: string,
     @Body() body: { userIds: string[] },
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
   ) {
     return this.groupChatService.addMembers(
       groupId,
-      req.user.id,
+      userId,
       body.userIds || [],
     );
   }
@@ -194,16 +199,19 @@ export class ChatController {
   async removeMember(
     @Param('groupId') groupId: string,
     @Param('userId') userId: string,
-    @Req() req: ReqContext,
+    @CurrentUserId() operatorId: string,
   ) {
-    return this.groupChatService.removeMember(groupId, req.user.id, userId);
+    return this.groupChatService.removeMember(groupId, operatorId, userId);
   }
 
   @Post('/group/:groupId/leave')
   @ApiOperation({ summary: '退出群聊' })
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
-  async leaveGroup(@Param('groupId') groupId: string, @Req() req: ReqContext) {
-    return this.groupChatService.leaveGroup(groupId, req.user.id);
+  async leaveGroup(
+    @Param('groupId') groupId: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.groupChatService.leaveGroup(groupId, userId);
   }
 
   @Put('/group/:groupId')
@@ -222,9 +230,9 @@ export class ChatController {
   async updateGroup(
     @Param('groupId') groupId: string,
     @Body() body: { name?: string; avatar?: string; announcement?: string },
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
   ) {
-    return this.groupChatService.updateGroup(groupId, req.user.id, body);
+    return this.groupChatService.updateGroup(groupId, userId, body);
   }
 
   @Get('/group/:groupId/history')
@@ -235,14 +243,14 @@ export class ChatController {
   @ApiQuery({ name: 'beforeTime', required: false, type: Number })
   async groupHistory(
     @Param('groupId') groupId: string,
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '30',
     @Query('beforeTime') beforeTime?: string,
   ) {
     return this.groupChatService.getGroupHistory(
       groupId,
-      req.user.id,
+      userId,
       parseInt(pageSize, 10) || 30,
       parseInt(page, 10) || 1,
       beforeTime !== undefined ? parseInt(beforeTime, 10) : undefined,
@@ -254,9 +262,9 @@ export class ChatController {
   @ApiParam({ name: 'groupId', type: String, description: '群 ID' })
   async markGroupRead(
     @Param('groupId') groupId: string,
-    @Req() req: ReqContext,
+    @CurrentUserId() userId: string,
   ) {
-    await this.groupChatService.markGroupRead(groupId, req.user.id);
+    await this.groupChatService.markGroupRead(groupId, userId);
     return { success: true };
   }
 }

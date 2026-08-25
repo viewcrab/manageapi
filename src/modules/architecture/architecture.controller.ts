@@ -3,7 +3,6 @@ import {
   Get,
   Post,
   Body,
-  Req,
   Query,
   ParseIntPipe,
   ValidationPipe,
@@ -11,6 +10,7 @@ import {
   Delete,
   UsePipes,
 } from '@nestjs/common';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import { ArchitectureService } from './architecture.service';
 import {
   ApiTags,
@@ -71,8 +71,7 @@ export class ArchitectureController {
 
   @Get('/my')
   @ApiOperation({ summary: '获取我的架构树' })
-  async myTree(@Req() req: AnyObject) {
-    const userId = (req.user as AnyObject).id as string;
+  async myTree(@CurrentUserId() userId: string) {
     return await this.architectureService.getMyTree(userId);
   }
 

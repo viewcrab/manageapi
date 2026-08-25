@@ -8,7 +8,6 @@ import {
   Body,
   Param,
   Query,
-  Req,
   ValidationPipe,
   UsePipes,
 } from '@nestjs/common';
@@ -22,6 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { AuditService } from './audit.service';
 import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import {
   CreateFlowDto,
   UpdateFlowDto,
@@ -49,8 +49,11 @@ export class AuditController {
   @Post('/flow/create')
   @ApiOperation({ summary: '创建审核模板' })
   @ApiBody({ type: CreateFlowDto })
-  async createFlow(@Body() dto: CreateFlowDto, @Req() req: any) {
-    return this.auditService.createFlow(dto, req.user.id);
+  async createFlow(
+    @Body() dto: CreateFlowDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.createFlow(dto, userId);
   }
 
   @RequirePermission('audit:manage')
@@ -128,36 +131,42 @@ export class AuditController {
   @Post('/instance/draft')
   @ApiOperation({ summary: '保存草稿' })
   @ApiBody({ type: CreateInstanceDto })
-  async saveDraft(@Body() dto: CreateInstanceDto, @Req() req: any) {
-    return this.auditService.saveDraft(dto, req.user.id);
+  async saveDraft(
+    @Body() dto: CreateInstanceDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.saveDraft(dto, userId);
   }
 
   @Post('/instance/submit')
   @ApiOperation({ summary: '提交草稿' })
   @ApiBody({ type: SubmitDraftDto })
-  async submitDraft(@Body() dto: SubmitDraftDto, @Req() req: any) {
-    return this.auditService.submitDraft(dto, req.user.id);
+  async submitDraft(
+    @Body() dto: SubmitDraftDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.submitDraft(dto, userId);
   }
 
   @Post('/instance/audit')
   @ApiOperation({ summary: '审核操作（通过/驳回）' })
   @ApiBody({ type: AuditActionDto })
-  async audit(@Body() dto: AuditActionDto, @Req() req: any) {
-    return this.auditService.audit(dto, req.user.id);
+  async audit(@Body() dto: AuditActionDto, @CurrentUserId() userId: string) {
+    return this.auditService.audit(dto, userId);
   }
 
   @Post('/instance/withdraw')
   @ApiOperation({ summary: '撤回审核' })
   @ApiBody({ type: WithdrawDto })
-  async withdraw(@Body() dto: WithdrawDto, @Req() req: any) {
-    return this.auditService.withdraw(dto, req.user.id);
+  async withdraw(@Body() dto: WithdrawDto, @CurrentUserId() userId: string) {
+    return this.auditService.withdraw(dto, userId);
   }
 
   @Post('/instance/abandon/:id')
   @ApiOperation({ summary: '废弃审核' })
   @ApiParam({ name: 'id', type: String, description: '审核实例ID' })
-  async abandon(@Param('id') id: string, @Req() req: any) {
-    return this.auditService.abandon(id, req.user.id);
+  async abandon(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.auditService.abandon(id, userId);
   }
 
   @Post('/instance/resubmit/:id')
@@ -167,16 +176,19 @@ export class AuditController {
   async resubmit(
     @Param('id') id: string,
     @Body() dto: ResubmitDto,
-    @Req() req: any,
+    @CurrentUserId() userId: string,
   ) {
-    return this.auditService.resubmit(id, req.user.id, dto);
+    return this.auditService.resubmit(id, userId, dto);
   }
 
   @Get('/instance/detail/:id')
   @ApiOperation({ summary: '获取审核详情' })
   @ApiParam({ name: 'id', type: String, description: '审核实例ID' })
-  async getInstanceDetail(@Param('id') id: string, @Req() req: any) {
-    return this.auditService.getInstanceDetail(id, req.user.id);
+  async getInstanceDetail(
+    @Param('id') id: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.getInstanceDetail(id, userId);
   }
 
   @Get('/instance/my')
@@ -207,8 +219,11 @@ export class AuditController {
     example: 10,
     description: '每页条数（默认 10）',
   })
-  async getMyInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
-    return this.auditService.getMyInstances(req.user.id, query);
+  async getMyInstances(
+    @Query() query: QueryInstanceDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.getMyInstances(userId, query);
   }
 
   @Get('/instance/audited')
@@ -241,9 +256,9 @@ export class AuditController {
   })
   async getMyAuditedInstances(
     @Query() query: QueryInstanceDto,
-    @Req() req: any,
+    @CurrentUserId() userId: string,
   ) {
-    return this.auditService.getMyAuditedInstances(req.user.id, query);
+    return this.auditService.getMyAuditedInstances(userId, query);
   }
 
   @Get('/instance/pending')
@@ -274,14 +289,17 @@ export class AuditController {
     example: 10,
     description: '每页条数（默认 10）',
   })
-  async getPendingInstances(@Query() query: QueryInstanceDto, @Req() req: any) {
-    return this.auditService.getPendingInstances(req.user.id, query);
+  async getPendingInstances(
+    @Query() query: QueryInstanceDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.auditService.getPendingInstances(userId, query);
   }
 
   @Get('/instance/drafts')
   @ApiOperation({ summary: '我的草稿列表' })
-  async getMyDrafts(@Req() req: any) {
-    return this.auditService.getMyDrafts(req.user.id);
+  async getMyDrafts(@CurrentUserId() userId: string) {
+    return this.auditService.getMyDrafts(userId);
   }
 
   @Get('/instance/versions/:id')

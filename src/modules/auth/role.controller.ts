@@ -10,7 +10,6 @@ import {
   UsePipes,
   ValidationPipe,
   Query,
-  Req,
   Logger,
 } from '@nestjs/common';
 import {
@@ -34,9 +33,9 @@ import {
   QueryRoleUsersDto,
 } from './dto/auth.dto';
 import { RoleDetailVo, RoleWithMenuVo, RoleListVo } from './vo/auth.vo';
-import type { Request as RequestReq } from 'express';
 import { PaginatedVo } from '@app/common/vo/paginated.vo';
 import { RequirePermission } from '@app/common/decorators/require-permission.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
 @ApiTags('角色管理')
 @Controller('/api/role')
@@ -50,8 +49,7 @@ export class RoleController {
   @ApiBody({ type: CreateRoleDto })
   @ApiResponse({ status: 201, type: RoleWithMenuVo })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async create(@Body() dto: CreateRoleDto, @Req() req: RequestReq) {
-    const userId = (req.user as AnyObject).userId as string;
+  async create(@Body() dto: CreateRoleDto, @CurrentUserId() userId: string) {
     return this.roleService.create(dto, userId);
   }
 
@@ -197,9 +195,8 @@ export class RoleController {
   @UsePipes(new ValidationPipe({ transform: true }))
   async assignUsersToRole(
     @Body() dto: AssignUsersToRoleDto,
-    @Req() req: RequestReq,
+    @CurrentUserId() operatorId: string,
   ) {
-    const operatorId = (req.user as AnyObject).userId as string;
     return this.roleService.assignUsersToRole(dto, operatorId);
   }
 

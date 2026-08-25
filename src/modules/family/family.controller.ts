@@ -4,13 +4,11 @@ import {
   Get,
   Post,
   Body,
-  Req,
   Query,
   ParseIntPipe,
   ValidationPipe,
   Param,
   Delete,
-  ParseUUIDPipe,
   UsePipes,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
@@ -29,7 +27,7 @@ import {
   ApplyFamilyMemberDto,
   AuditMemberDto,
 } from './dto/family.dto';
-import type { Request as RequestReq } from 'express';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
 @ApiTags('家庭')
 @Controller('/api/family')
@@ -42,8 +40,10 @@ export class FamilyController {
   @ApiResponse({ status: 0, description: '用户创建成功' })
   @ApiResponse({ status: 400, description: '请求参数错误' })
   @ApiBody({ type: CreateFamilyDto, description: '创建家庭请求体' })
-  async createFamily(@Body() data: CreateFamilyDto, @Req() req: AnyObject) {
-    const ownerId = (req.user as AnyObject).userId as string;
+  async createFamily(
+    @Body() data: CreateFamilyDto,
+    @CurrentUserId() ownerId: string,
+  ) {
     data.ownerId = ownerId;
     return await this.familyService.create(data);
   }
@@ -109,11 +109,11 @@ export class FamilyController {
     type: ApplyFamilyMemberDto,
     description: '用户申请加入家庭请求体',
   })
-  async applyUser(@Body() data: ApplyFamilyMemberDto, @Req() req: RequestReq) {
-    const userId = req.user?.id;
-    if (userId) {
-      return await this.familyService.applyToFamily(userId, data.familyId);
-    }
+  async applyUser(
+    @Body() data: ApplyFamilyMemberDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return await this.familyService.applyToFamily(userId, data.familyId);
   }
 
   @ApiTags('获取家庭成员列表')
@@ -142,8 +142,10 @@ export class FamilyController {
   @Post('/audit')
   @ApiOperation({ summary: '审核家庭成员申请' })
   @ApiBody({ type: AuditMemberDto, description: '审核成员请求体' })
-  async auditMember(@Body() data: AuditMemberDto, @Req() req: RequestReq) {
-    const operatorId = req.user?.id;
+  async auditMember(
+    @Body() data: AuditMemberDto,
+    @CurrentUserId() operatorId: string,
+  ) {
     return await this.familyService.auditMember(data, operatorId);
   }
 
@@ -156,9 +158,8 @@ export class FamilyController {
   async removeMember(
     @Param('familyId') familyId: string,
     @Param('memberId') memberId: string,
-    @Req() req: RequestReq,
+    @CurrentUserId() operatorId: string,
   ) {
-    const operatorId = req.user?.id;
     return await this.familyService.removeMember(
       familyId,
       memberId,
