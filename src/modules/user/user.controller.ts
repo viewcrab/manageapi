@@ -9,6 +9,7 @@ import {
   UsePipes,
   ValidationPipe,
   Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { QrLoginService } from './qr-login.service';
@@ -187,12 +188,7 @@ export class UserController {
     },
   })
   async register(@Body() data: UserRegisterParams) {
-    return {
-      code: 0,
-      data: await this.userService.register(data),
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.userService.register(data);
   }
 
   @Public()
@@ -292,15 +288,10 @@ export class UserController {
   async getUserPermissions(@Req() req: ReqContext) {
     const userId = req.user?.id;
     if (!userId) {
-      return { code: 401, message: '未登录' };
+      throw new UnauthorizedException('未登录');
     }
 
-    const permissions =
-      await this.permissionCacheService.getUserPermissions(userId);
-    return {
-      code: 200,
-      data: permissions,
-    };
+    return await this.permissionCacheService.getUserPermissions(userId);
   }
 
   @Post('/permissions/refresh')
@@ -309,16 +300,10 @@ export class UserController {
   async refreshUserPermissions(@Req() req: ReqContext) {
     const userId = req.user?.id;
     if (!userId) {
-      return { code: 401, message: '未登录' };
+      throw new UnauthorizedException('未登录');
     }
 
-    const permissions =
-      await this.permissionCacheService.cacheUserPermissions(userId);
-    return {
-      code: 200,
-      message: '刷新成功',
-      data: permissions,
-    };
+    return await this.permissionCacheService.cacheUserPermissions(userId);
   }
 
   @Get('/menu-tree')

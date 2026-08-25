@@ -46,12 +46,7 @@ export class QuickCodeController {
   @Get('/tree')
   @ApiOperation({ summary: '获取快码树形结构' })
   async getTree() {
-    return {
-      code: 0,
-      data: await this.quickCodeService.findTree(),
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.quickCodeService.findTree();
   }
 
   @Get('/group/query')

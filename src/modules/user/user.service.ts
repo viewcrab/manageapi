@@ -173,7 +173,6 @@ export class UserService {
       total,
       page,
       pageSize,
-      code: 200,
     };
   }
 

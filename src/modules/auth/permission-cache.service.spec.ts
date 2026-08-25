@@ -4,6 +4,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { PermissionCacheService } from './permission-cache.service';
 import { UserRole } from './entities/user-role.entity';
 import { RoleResource } from './entities/role-resource.entity';
+import { Role } from './entities/role.entity';
+import { RoleApiPermission } from './entities/role-api-permission.entity';
 import { Resource } from '@app/modules/resource/entities/resource.entity';
 import Redis from 'ioredis';
 
@@ -33,6 +35,18 @@ describe('PermissionCacheService', () => {
         },
         {
           provide: getRepositoryToken(RoleResource),
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: getRepositoryToken(Role),
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: getRepositoryToken(RoleApiPermission),
           useValue: {
             find: jest.fn().mockResolvedValue([]),
           },

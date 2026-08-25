@@ -86,6 +86,6 @@ export class SwaggerAuthController {
     });
 
     this.logger.log(`[SwaggerLogin] 登录成功: ${userCode}`);
-    return { code: 0, message: '登录成功' };
+    return { message: '登录成功' };
   }
 }

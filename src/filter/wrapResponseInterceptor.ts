@@ -9,6 +9,7 @@ import {
 import { Observable } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { isProduction } from '@app/utils/logger';
+import { BaseResponseVo } from '@app/common/vo/base.vo';
 
 @Injectable()
 export class WrapResponseInterceptor implements NestInterceptor {
@@ -48,11 +49,8 @@ export class WrapResponseInterceptor implements NestInterceptor {
           );
         },
       }),
-      map((data) => ({
-        data,
-        code: 200,
-        message: 'success',
-      })),
+      // ✅ 统一响应包装：{ code, success, message, data, timestamp }
+      map((data) => BaseResponseVo.success(data)),
     );
   }
 }

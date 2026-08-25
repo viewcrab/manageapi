@@ -9,15 +9,8 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { isProduction } from '@app/utils/logger';
-
-export interface ErrorResponse {
-  code: number;
-  success: false;
-  message: string;
-  timestamp: string;
-  path?: string;
-  data?: null;
-}
+import { ErrorCode } from '@app/common/constants/error-code.constant';
+import { BaseResponseVo } from '@app/common/vo/base.vo';
 
 function hasMessageProperty(obj: any): obj is { message: string | string[] } {
   return obj !== null && typeof obj === 'object' && 'message' in obj;
@@ -34,7 +27,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status: number;
     let message: string;
-    let code: number = -1;
+    let code: number = ErrorCode.UNKNOWN_ERROR;
 
     // 处理 OPTIONS 请求
     if (request.method === 'OPTIONS') {
@@ -63,40 +56,40 @@ export class HttpExceptionFilter implements ExceptionFilter {
         }
       }
 
-      if (code === -1) {
+      if (code === ErrorCode.UNKNOWN_ERROR) {
         switch (status) {
           case HttpStatus.BAD_REQUEST:
-            code = 400;
+            code = ErrorCode.BAD_REQUEST;
             break;
           case HttpStatus.UNAUTHORIZED:
-            code = 401;
+            code = ErrorCode.UNAUTHORIZED;
             break;
           case HttpStatus.FORBIDDEN:
-            code = 403;
+            code = ErrorCode.FORBIDDEN;
             break;
           case HttpStatus.NOT_FOUND:
-            code = 404;
+            code = ErrorCode.NOT_FOUND;
             break;
           case HttpStatus.CONFLICT:
-            code = 409;
+            code = ErrorCode.CONFLICT;
             break;
           case HttpStatus.UNPROCESSABLE_ENTITY:
-            code = 422;
+            code = ErrorCode.UNPROCESSABLE_ENTITY;
             break;
           case HttpStatus.TOO_MANY_REQUESTS:
-            code = 429;
+            code = ErrorCode.TOO_MANY_REQUESTS;
             break;
           default:
-            code = -1;
+            code = ErrorCode.UNKNOWN_ERROR;
         }
       }
     } else {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
-      code = -1;
+      code = ErrorCode.UNKNOWN_ERROR;
       message = isProduction()
         ? '服务器内部错误，请稍后重试'
         : '服务器内部错误';
-      
+
       // ✅ 生产环境只记录错误摘要，开发环境记录完整堆栈
       if (isProduction()) {
         this.logger.error(
@@ -120,15 +113,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.debug(logMessage);
     }
 
-    const errorResponse: ErrorResponse = {
-      code: code,
-      success: false,
-      message: message,
-      timestamp: new Date().toISOString(),
-      path: request.url,
-      data: null,
-    };
-
-    response.status(status).json(errorResponse);
+    response.status(status).json(
+      BaseResponseVo.error(code, message, request.url),
+    );
   }
 }

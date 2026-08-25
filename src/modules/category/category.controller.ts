@@ -25,12 +25,7 @@ export class CategoryController {
   @Get('/tree')
   @ApiOperation({ summary: '获取分类树' })
   async getTree() {
-    return {
-      code: 0,
-      data: await this.categoryService.findTree(),
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.categoryService.findTree();
   }
 
   @RequirePermission('category:manage')
@@ -38,12 +33,7 @@ export class CategoryController {
   @ApiOperation({ summary: '创建分类' })
   @ApiBody({ type: CreateCategoryDto, description: '创建分类请求体' })
   async create(@Body() data: CreateCategoryDto) {
-    return {
-      code: 0,
-      data: await this.categoryService.create(data as Category),
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.categoryService.create(data as Category);
   }
 
   @RequirePermission('category:manage')
@@ -55,12 +45,7 @@ export class CategoryController {
     @Param('id', ParseIntPipe) id: number,
     @Body() data: CreateCategoryDto,
   ) {
-    return {
-      code: 0,
-      data: await this.categoryService.update(id, data as Partial<Category>),
-      msg: '成功',
-      timestamp: new Date().getTime(),
-    };
+    return await this.categoryService.update(id, data as Partial<Category>);
   }
 
   // ✅ 修复：使用 delete 方法（TypeORM 内置）
@@ -70,10 +55,5 @@ export class CategoryController {
   @ApiParam({ name: 'id', type: Number, description: '分类ID' })
   async delete(@Param('id', ParseIntPipe) id: number) {
     await this.categoryService.remove(id);
-    return {
-      code: 0,
-      msg: '删除成功',
-      timestamp: new Date().getTime(),
-    };
   }
 }
