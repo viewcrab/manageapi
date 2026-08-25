@@ -1,5 +1,10 @@
 // src/modules/user/qr-login.service.ts
-import { Injectable, BadRequestException, Inject, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  Inject,
+  Logger,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
 import Redis from 'ioredis';
@@ -149,7 +154,10 @@ export class QrLoginService {
   // ============================================================
   //  App 扫码后标记为已扫码
   // ============================================================
-  async scan(ticket: string, userId: string): Promise<{ status: QrSessionStatus }> {
+  async scan(
+    ticket: string,
+    userId: string,
+  ): Promise<{ status: QrSessionStatus }> {
     const session = await this.getSession(ticket);
 
     if (!session) {
@@ -193,7 +201,10 @@ export class QrLoginService {
   // ============================================================
   //  App 确认登录
   // ============================================================
-  async confirm(ticket: string, userId: string): Promise<{ status: QrSessionStatus }> {
+  async confirm(
+    ticket: string,
+    userId: string,
+  ): Promise<{ status: QrSessionStatus }> {
     const session = await this.getSession(ticket);
 
     if (!session) {

@@ -29,7 +29,12 @@ import * as path from 'path';
 import { nanoid } from 'nanoid';
 import type { Request, Response } from 'express';
 import { FileService, MAX_FILE_SIZE } from './file.service';
-import { ConfirmDto, QueryFileDto, QueryTempFileDto, BatchAccessDto } from './file.dto';
+import {
+  ConfirmDto,
+  QueryFileDto,
+  QueryTempFileDto,
+  BatchAccessDto,
+} from './file.dto';
 
 /** uploads 根目录绝对路径 */
 const UPLOADS_ROOT = path.join(process.cwd(), 'uploads');
@@ -153,10 +158,7 @@ export class FileController {
   @Get('/temp-stream/:tokenId')
   @ApiOperation({ summary: '临时地址流访问（2 小时过期校验）' })
   @ApiParam({ name: 'tokenId', type: String, description: '临时访问令牌ID' })
-  async tempStream(
-    @Param('tokenId') tokenId: string,
-    @Res() res: Response,
-  ) {
+  async tempStream(@Param('tokenId') tokenId: string, @Res() res: Response) {
     const info = await this.fileService.getAccessTokenFile(tokenId);
     if (info.expired) {
       throw new GoneException('临时访问地址已过期');
@@ -179,10 +181,7 @@ export class FileController {
   @Get('/perm-stream/:id')
   @ApiOperation({ summary: '永久地址流访问（无时限）' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
-  async permStream(
-    @Param('id') id: string,
-    @Res() res: Response,
-  ) {
+  async permStream(@Param('id') id: string, @Res() res: Response) {
     const info = await this.fileService.getPermanentFileForStream(id);
     if (!fs.existsSync(info.absPath)) {
       throw new GoneException('文件不存在');
@@ -201,10 +200,32 @@ export class FileController {
   /** 永久文件分页列表 */
   @Get('/list')
   @ApiOperation({ summary: '永久文件列表' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
-  @ApiQuery({ name: 'originalName', required: false, type: String, description: '原始文件名（模糊搜索）' })
-  @ApiQuery({ name: 'mimeType', required: false, type: String, description: '文件 MIME 类型' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页数量',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'originalName',
+    required: false,
+    type: String,
+    description: '原始文件名（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'mimeType',
+    required: false,
+    type: String,
+    description: '文件 MIME 类型',
+  })
   async list(@Query() query: QueryFileDto) {
     return this.fileService.findList(query);
   }
@@ -212,11 +233,38 @@ export class FileController {
   /** 临时文件分页列表（默认只返回未过期）*/
   @Get('/temp-list')
   @ApiOperation({ summary: '临时文件列表' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
-  @ApiQuery({ name: 'originalName', required: false, type: String, description: '原始文件名（模糊搜索）' })
-  @ApiQuery({ name: 'mimeType', required: false, type: String, description: '文件 MIME 类型' })
-  @ApiQuery({ name: 'includeExpired', required: false, type: Boolean, description: '是否包含已过期的临时文件' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页数量',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'originalName',
+    required: false,
+    type: String,
+    description: '原始文件名（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'mimeType',
+    required: false,
+    type: String,
+    description: '文件 MIME 类型',
+  })
+  @ApiQuery({
+    name: 'includeExpired',
+    required: false,
+    type: Boolean,
+    description: '是否包含已过期的临时文件',
+  })
   async tempList(@Query() query: QueryTempFileDto) {
     return this.fileService.findTempList(query);
   }

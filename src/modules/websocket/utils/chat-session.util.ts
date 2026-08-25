@@ -12,7 +12,7 @@ export function hashString(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
+    hash = (hash << 5) - hash + char;
     hash = hash & hash;
   }
   return Math.abs(hash);
@@ -27,7 +27,10 @@ export function getTableName(sessionId: string): string {
   return `chat_messages_${index}`;
 }
 
-export function getTableNameByUserIds(userId1: string, userId2: string): string {
+export function getTableNameByUserIds(
+  userId1: string,
+  userId2: string,
+): string {
   const sessionId = generateSessionId(userId1, userId2);
   return getTableName(sessionId);
 }

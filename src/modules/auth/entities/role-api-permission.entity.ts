@@ -14,7 +14,10 @@ export class RoleApiPermission {
   @PrimaryColumn({ name: 'role_id', length: 64 })
   roleId: string;
 
-  @ApiProperty({ example: 'role:create', description: '接口权限码（与 @RequirePermission 一致）' })
+  @ApiProperty({
+    example: 'role:create',
+    description: '接口权限码（与 @RequirePermission 一致）',
+  })
   @PrimaryColumn({ name: 'permission_code', length: 100 })
   permissionCode: string;
 

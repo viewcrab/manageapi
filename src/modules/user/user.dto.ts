@@ -8,7 +8,7 @@ import {
   Min,
   Max,
   IsInt,
-  IsBoolean
+  IsBoolean,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -182,17 +182,21 @@ export class QueryUserDto {
   excludeUserId?: string;
 
   @IsOptional()
-  @Type(() => Number)  // ✅ 自动将字符串转为数字
-  @IsInt()             // ✅ 验证是否为整数
-  @Min(1)              // ✅ 最小值为 1
-  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
+  @Type(() => Number) // ✅ 自动将字符串转为数字
+  @IsInt() // ✅ 验证是否为整数
+  @Min(1) // ✅ 最小值为 1
+  @ApiPropertyOptional({
+    description: '页码（默认 1）',
+    example: 1,
+    default: 1,
+  })
   page?: number;
 
   @IsOptional()
-  @Type(() => Number)  // ✅ 自动将字符串转为数字
-  @IsInt()             // ✅ 验证是否为整数
-  @Min(1)              // ✅ 最小值为 1
-  @Max(100)            // ✅ 最大值为 100
+  @Type(() => Number) // ✅ 自动将字符串转为数字
+  @IsInt() // ✅ 验证是否为整数
+  @Min(1) // ✅ 最小值为 1
+  @Max(100) // ✅ 最大值为 100
   @ApiPropertyOptional({ description: '每页数量', example: '10' })
   pageSize?: number;
 

@@ -16,9 +16,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { User } from '@app/entities/user.entity';
 import { encryptPassword } from '@app/utils/md5';
 import { Public } from '@app/common/decorators/public.decorator';
-import {
-  SWAGGER_AUTH_COOKIE,
-} from '@app/common/middleware/swagger-auth.middleware';
+import { SWAGGER_AUTH_COOKIE } from '@app/common/middleware/swagger-auth.middleware';
 
 interface SwaggerLoginBody {
   userCode?: string;

@@ -17,7 +17,7 @@ import { AuthGuard } from '@nestjs/passport';
 import {
   generateRsaKeyPair,
   decryptWithPrivateKey,
-  decryptWithPrivateKeyFlutter
+  decryptWithPrivateKeyFlutter,
 } from '@app/utils/rsa.utils';
 import {
   ApiTags,
@@ -157,8 +157,8 @@ export class UserController {
     description: '返回登录信息',
     schema: {
       properties: {
-        refershToken: { type: 'string', description: '刷新token' }, 
-        token: { type: 'string', description: '临时token' },  
+        refershToken: { type: 'string', description: '刷新token' },
+        token: { type: 'string', description: '临时token' },
         userCode: { type: 'string', description: '用户账号' },
         mobile: { type: 'string', description: '手机号' },
         nickName: { type: 'string', description: '昵称' },
@@ -181,8 +181,16 @@ export class UserController {
       type: 'object',
       required: ['userCode', 'mobile', 'pwd'],
       properties: {
-        userCode: { type: 'string', description: '用户账号', example: 'zhangsan' },
-        mobile: { type: 'string', description: '手机号', example: '13800138000' },
+        userCode: {
+          type: 'string',
+          description: '用户账号',
+          example: 'zhangsan',
+        },
+        mobile: {
+          type: 'string',
+          description: '手机号',
+          example: '13800138000',
+        },
         pwd: { type: 'string', description: '密码（RSA加密后）' },
       },
     },
@@ -347,9 +355,26 @@ export class UserController {
   @Get('/online')
   @ApiOperation({ summary: '获取在线用户列表' })
   @ApiResponse({ status: 200, description: '获取在线用户列表' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 20 })
-  @ApiQuery({ name: 'keyword', required: false, type: String, description: '搜索关键词（userCode/name/nickname）' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页数量',
+    example: 20,
+  })
+  @ApiQuery({
+    name: 'keyword',
+    required: false,
+    type: String,
+    description: '搜索关键词（userCode/name/nickname）',
+  })
   async getOnlineUsers(
     @Query('page') page: number = 1,
     @Query('pageSize') pageSize: number = 20,

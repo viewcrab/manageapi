@@ -30,7 +30,11 @@ export class ConfirmDto {
  * type=permanent → 永久地址（无时限）
  */
 export class BatchAccessDto {
-  @ApiProperty({ description: '文件ID列表', type: [String], example: ['file_1'] })
+  @ApiProperty({
+    description: '文件ID列表',
+    type: [String],
+    example: ['file_1'],
+  })
   @IsArray()
   @ArrayNotEmpty({ message: 'ids 不能为空' })
   @IsString({ each: true })
@@ -51,14 +55,22 @@ export class BatchAccessDto {
  * 永久文件列表查询 DTO
  */
 export class QueryFileDto {
-  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
+  @ApiPropertyOptional({
+    description: '页码（默认 1）',
+    example: 1,
+    default: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ description: '每页条数（默认 10）', example: 10, default: 10 })
+  @ApiPropertyOptional({
+    description: '每页条数（默认 10）',
+    example: 10,
+    default: 10,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -70,7 +82,10 @@ export class QueryFileDto {
   @IsString()
   originalName?: string;
 
-  @ApiPropertyOptional({ description: 'MIME 类型（精确匹配）', example: 'image/png' })
+  @ApiPropertyOptional({
+    description: 'MIME 类型（精确匹配）',
+    example: 'image/png',
+  })
   @IsOptional()
   @IsString()
   mimeType?: string;
@@ -81,14 +96,22 @@ export class QueryFileDto {
  * includeExpired=true 时也返回已过期但未清理的临时文件
  */
 export class QueryTempFileDto {
-  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
+  @ApiPropertyOptional({
+    description: '页码（默认 1）',
+    example: 1,
+    default: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ description: '每页条数（默认 10）', example: 10, default: 10 })
+  @ApiPropertyOptional({
+    description: '每页条数（默认 10）',
+    example: 10,
+    default: 10,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -100,12 +123,18 @@ export class QueryTempFileDto {
   @IsString()
   originalName?: string;
 
-  @ApiPropertyOptional({ description: 'MIME 类型（精确匹配）', example: 'image/png' })
+  @ApiPropertyOptional({
+    description: 'MIME 类型（精确匹配）',
+    example: 'image/png',
+  })
   @IsOptional()
   @IsString()
   mimeType?: string;
 
-  @ApiPropertyOptional({ description: '是否包含已过期文件（默认 false）', example: false })
+  @ApiPropertyOptional({
+    description: '是否包含已过期文件（默认 false）',
+    example: false,
+  })
   @IsOptional()
   @Type(() => Boolean)
   @IsBoolean()

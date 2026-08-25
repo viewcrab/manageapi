@@ -52,7 +52,7 @@ async function bootstrap() {
       'x-access-token',
       'X-CSRF-Token',
       'Platform',
-      'App-Version'
+      'App-Version',
     ],
     exposedHeaders: ['Authorization'],
     preflightContinue: false,

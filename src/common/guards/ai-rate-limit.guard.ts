@@ -35,21 +35,29 @@ export class AiRateLimitGuard implements CanActivate {
   private readonly keyPrefix: string;
 
   constructor(@Inject('REDIS_CLIENT') private readonly redis: Redis) {
-    this.maxRequests = parseInt(process.env.AI_RATE_LIMIT_MAX_REQUESTS || '10', 10);
-    this.windowSeconds = parseInt(process.env.AI_RATE_LIMIT_WINDOW_SECONDS || '60', 10);
+    this.maxRequests = parseInt(
+      process.env.AI_RATE_LIMIT_MAX_REQUESTS || '10',
+      10,
+    );
+    this.windowSeconds = parseInt(
+      process.env.AI_RATE_LIMIT_WINDOW_SECONDS || '60',
+      10,
+    );
     this.keyPrefix = process.env.AI_RATE_LIMIT_KEY_PREFIX || 'ai:ratelimit';
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    const userId: string | undefined = (request.user as any)?.id;
+    const userId: string | undefined = request.user?.id;
     const ip =
       request.ip ||
       request.connection?.remoteAddress ||
       request.socket?.remoteAddress ||
       'unknown';
-    const key = userId ? `${this.keyPrefix}:user:${userId}` : `${this.keyPrefix}:ip:${ip}`;
+    const key = userId
+      ? `${this.keyPrefix}:user:${userId}`
+      : `${this.keyPrefix}:ip:${ip}`;
 
     try {
       const current = await this.redis.get(key);
@@ -67,7 +75,7 @@ export class AiRateLimitGuard implements CanActivate {
 
         this.logger.warn(
           `[RATE-LIMIT] key=${key} count=${count}/${this.maxRequests} ` +
-          `window=${this.windowSeconds}s — 已拒绝，剩余 ${remainingSeconds}s 后重置`,
+            `window=${this.windowSeconds}s — 已拒绝，剩余 ${remainingSeconds}s 后重置`,
         );
 
         // ✅ 直接抛出 HttpException，不要被 catch 捕获
@@ -101,7 +109,9 @@ export class AiRateLimitGuard implements CanActivate {
       }
 
       // ✅ 只有 Redis 异常时才走降级策略
-      this.logger.error(`[RATE-LIMIT] Redis 操作失败: ${error.message}，采用降级策略允许通过`);
+      this.logger.error(
+        `[RATE-LIMIT] Redis 操作失败: ${error.message}，采用降级策略允许通过`,
+      );
       return true;
     }
   }

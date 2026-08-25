@@ -30,16 +30,22 @@ export class RateLimitHeaderInterceptor implements NestInterceptor {
   private readonly keyPrefix: string;
 
   constructor(@Inject('REDIS_CLIENT') private readonly redis: Redis) {
-    this.maxRequests = parseInt(process.env.AI_RATE_LIMIT_MAX_REQUESTS || '10', 10);
+    this.maxRequests = parseInt(
+      process.env.AI_RATE_LIMIT_MAX_REQUESTS || '10',
+      10,
+    );
     this.keyPrefix = process.env.AI_RATE_LIMIT_KEY_PREFIX || 'ai:ratelimit';
   }
 
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
+  async intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Promise<Observable<any>> {
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
 
     // 获取用户标识（与 AiRateLimitGuard 保持一致）
-    const userId = (request.user as any)?.id;
+    const userId = request.user?.id;
     const ip =
       request.ip ||
       request.connection?.remoteAddress ||

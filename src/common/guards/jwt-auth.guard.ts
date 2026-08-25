@@ -6,7 +6,7 @@ import {
   Logger,
   // ❌ 移除 Reflector 从这里导入
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';  // ✅ 从 @nestjs/core 导入
+import { Reflector } from '@nestjs/core'; // ✅ 从 @nestjs/core 导入
 import { AuthGuard } from '@nestjs/passport';
 import { IS_PUBLIC_KEY } from '@app/common/decorators/public.decorator';
 
@@ -14,20 +14,21 @@ import { IS_PUBLIC_KEY } from '@app/common/decorators/public.decorator';
 export class JwtAuthGuard extends AuthGuard('jwt') {
   private readonly logger = new Logger(JwtAuthGuard.name);
 
-  constructor(private reflector: Reflector) {  // ✅ 现在可以正常使用了
+  constructor(private reflector: Reflector) {
+    // ✅ 现在可以正常使用了
     super();
   }
 
   canActivate(context: ExecutionContext) {
     // 检查是否有 @Public 装饰器
-    const isPublic = this.reflector.getAllAndOverride<boolean>(
-      IS_PUBLIC_KEY,
-      [context.getHandler(), context.getClass()]
-    );
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     if (isPublic) {
       this.logger.debug(`[JWT] 公开接口: ${context.getHandler().name}`);
-      return true;  // 跳过认证
+      return true; // 跳过认证
     }
 
     // 需要认证的接口
@@ -48,13 +49,13 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
   private getErrorMessage(info: any): string {
     if (!info) return '请先登录';
-    
+
     const messages: Record<string, string> = {
       TokenExpiredError: '登录已过期，请重新登录',
       JsonWebTokenError: '无效的访问令牌',
       NotBeforeError: '令牌尚未生效',
     };
-    
+
     return messages[info.name] || '请先登录';
   }
 }

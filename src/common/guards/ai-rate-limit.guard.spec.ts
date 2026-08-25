@@ -6,7 +6,10 @@ describe('AiRateLimitGuard', () => {
   let guard: AiRateLimitGuard;
   let mockRedis: any;
 
-  const createMockContext = (userId?: string, ip?: string): ExecutionContext => {
+  const createMockContext = (
+    userId?: string,
+    ip?: string,
+  ): ExecutionContext => {
     const request = {
       user: userId ? { id: userId } : undefined,
       ip: ip || '127.0.0.1',
@@ -30,7 +33,7 @@ describe('AiRateLimitGuard', () => {
       expire: jest.fn(),
       ttl: jest.fn(),
     };
-    guard = new AiRateLimitGuard(mockRedis as any);
+    guard = new AiRateLimitGuard(mockRedis);
   });
 
   it('应该被定义', () => {

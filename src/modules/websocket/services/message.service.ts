@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { DataSource, In } from 'typeorm';
 import { ChatMessage } from '../entities/message.entity';
-import { getTableNameByUserIds, CHAT_TABLE_COUNT } from '../utils/chat-session.util';
+import {
+  getTableNameByUserIds,
+  CHAT_TABLE_COUNT,
+} from '../utils/chat-session.util';
 import { User } from '@app/entities/user.entity';
 
 @Injectable()
@@ -25,7 +28,9 @@ export class MessageService {
           ALTER TABLE \`${tableName}\` MODIFY COLUMN \`id\` VARCHAR(36) NOT NULL DEFAULT UUID()
         `);
       } catch (error) {
-        this.logger.warn(`Failed to create table ${tableName}: ${error.message}`);
+        this.logger.warn(
+          `Failed to create table ${tableName}: ${error.message}`,
+        );
       }
     }
     this.logger.log(`Ensured ${CHAT_TABLE_COUNT} chat message tables`);
@@ -42,7 +47,10 @@ export class MessageService {
   private async ensureVoiceColumns() {
     const tables = [
       'chat_messages',
-      ...Array.from({ length: CHAT_TABLE_COUNT }, (_, i) => `chat_messages_${i}`),
+      ...Array.from(
+        { length: CHAT_TABLE_COUNT },
+        (_, i) => `chat_messages_${i}`,
+      ),
     ];
     const cols: Array<[string, string]> = [
       ['audio_url', 'VARCHAR(500) NULL'],
@@ -64,7 +72,9 @@ export class MessageService {
           }
         } catch (e: any) {
           // 列已存在或其他异常：仅告警，不中断启动
-          this.logger.warn(`[ensureVoiceColumns] ${t}.${col} failed: ${e?.message}`);
+          this.logger.warn(
+            `[ensureVoiceColumns] ${t}.${col} failed: ${e?.message}`,
+          );
         }
       }
     }
@@ -95,7 +105,7 @@ export class MessageService {
         message.updateTime,
         message.audioUrl ?? null,
         message.duration ?? null,
-      ]
+      ],
     );
 
     return {
@@ -104,7 +114,13 @@ export class MessageService {
     };
   }
 
-  async getChatHistory(user1: string, user2: string, limit: number = 30, page: number = 1, beforeTime?: number) {
+  async getChatHistory(
+    user1: string,
+    user2: string,
+    limit: number = 30,
+    page: number = 1,
+    beforeTime?: number,
+  ) {
     console.error('=======================================');
     console.error(user1, user2, limit, page, beforeTime);
     const tableName = getTableNameByUserIds(user1, user2);
@@ -114,17 +130,19 @@ export class MessageService {
     const countQuery = `SELECT COUNT(*) as total FROM \`${tableName}\`
                         WHERE (sender = ? AND receiver = ?) OR (sender = ? AND receiver = ?)`;
     const countParams: any[] = [user1, user2, user2, user1];
-    
+
     // 如果指定了 beforeTime，计数时也要加上时间条件，保持总数与查询结果一致
     let countQueryWithCondition = countQuery;
     const countParamsWithCondition = [...countParams];
     if (beforeTime !== undefined) {
-        countQueryWithCondition += ' AND create_time < ?';
-        countParamsWithCondition.push(beforeTime);
+      countQueryWithCondition += ' AND create_time < ?';
+      countParamsWithCondition.push(beforeTime);
     }
-   
-    
-    const countResult = await this.dataSource.query(countQueryWithCondition, countParamsWithCondition);
+
+    const countResult = await this.dataSource.query(
+      countQueryWithCondition,
+      countParamsWithCondition,
+    );
     const total = parseInt(countResult[0]?.total || 0);
 
     // 2. 获取分页数据
@@ -158,7 +176,7 @@ export class MessageService {
         audioUrl: msg.audio_url,
         duration: msg.duration,
         createTime: msg.create_time,
-      }))
+      })),
     };
   }
 
@@ -169,10 +187,12 @@ export class MessageService {
         try {
           await this.dataSource.query(
             `UPDATE \`${tableName}\` SET isRead = 1 WHERE id = ?`,
-            [sender]
+            [sender],
           );
         } catch (error) {
-          this.logger.warn(`Failed to mark message as read in table ${tableName}: ${error.message}`);
+          this.logger.warn(
+            `Failed to mark message as read in table ${tableName}: ${error.message}`,
+          );
         }
       }
       return;
@@ -183,7 +203,7 @@ export class MessageService {
     await this.dataSource.query(
       `UPDATE \`${tableName}\` SET isRead = 1
        WHERE sender = ? AND receiver = ? AND isRead = 0`,
-      [sender, receiver]
+      [sender, receiver],
     );
   }
 
@@ -204,7 +224,9 @@ export class MessageService {
           [peerId, userId],
         );
       } catch (error) {
-        this.logger.warn(`markConversationRead: table ${tableName} failed: ${error.message}`);
+        this.logger.warn(
+          `markConversationRead: table ${tableName} failed: ${error.message}`,
+        );
       }
     }
   }
@@ -217,11 +239,13 @@ export class MessageService {
       try {
         const [result] = await this.dataSource.query(
           `SELECT COUNT(*) as count FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0`,
-          [userId]
+          [userId],
         );
         totalCount += parseInt(result.count) || 0;
       } catch (error) {
-        this.logger.warn(`Failed to get unread count from table ${tableName}: ${error.message}`);
+        this.logger.warn(
+          `Failed to get unread count from table ${tableName}: ${error.message}`,
+        );
       }
     }
 
@@ -236,11 +260,13 @@ export class MessageService {
       try {
         const messages = await this.dataSource.query(
           `SELECT * FROM \`${tableName}\` WHERE receiver = ? AND isRead = 0 ORDER BY create_time DESC LIMIT ?`,
-          [userId, limit]
+          [userId, limit],
         );
         allMessages = allMessages.concat(messages);
       } catch (error) {
-        this.logger.warn(`Failed to get unread messages from table ${tableName}: ${error.message}`);
+        this.logger.warn(
+          `Failed to get unread messages from table ${tableName}: ${error.message}`,
+        );
       }
     }
 
@@ -309,8 +335,9 @@ export class MessageService {
     //   - COALESCE(content,'') 避免 GROUP_CONCAT 跳过 NULL 导致 last_content/last_type 错位
     const tableQueries = Array.from({ length: CHAT_TABLE_COUNT }, (_, i) => {
       const tableName = `chat_messages_${i}`;
-      return this.dataSource.query(
-        `SELECT
+      return this.dataSource
+        .query(
+          `SELECT
            CASE WHEN sender = ? THEN receiver ELSE sender END AS peer_id,
            MAX(create_time) AS last_time,
            SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(content,'') ORDER BY create_time DESC SEPARATOR '|||'), '|||', 1) AS last_content,
@@ -319,12 +346,15 @@ export class MessageService {
          FROM \`${tableName}\`
          WHERE sender = ? OR receiver = ?
          GROUP BY peer_id`,
-        [userId, userId, userId, userId],
-      ).catch((err: any) => {
-        // 单表查询失败不阻断整体（参考 getUnreadCount 的容错策略）
-        this.logger.warn(`getRecentConversations: table ${tableName} failed: ${err?.message}`);
-        return [];
-      });
+          [userId, userId, userId, userId],
+        )
+        .catch((err: any) => {
+          // 单表查询失败不阻断整体（参考 getUnreadCount 的容错策略）
+          this.logger.warn(
+            `getRecentConversations: table ${tableName} failed: ${err?.message}`,
+          );
+          return [];
+        });
     });
 
     const allResults: any[] = (await Promise.all(tableQueries)).flat();

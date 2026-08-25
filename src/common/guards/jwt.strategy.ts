@@ -43,8 +43,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // 获取配置的 token 名称，默认 x-access-token
-    const tokenName = (process.env.TOKEN_NAME || 'x-access-token').toLowerCase();
-    
+    const tokenName = (
+      process.env.TOKEN_NAME || 'x-access-token'
+    ).toLowerCase();
+
     // 尝试所有可能的变体（不区分大小写）
     const possibleNames = [
       tokenName,
@@ -78,7 +80,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   validate(req: Request, payload: TokenData) {
     // 1. 提取 token（使用与 jwtFromRequest 相同的逻辑）
     const token = this.extractToken(req);
-    
+
     if (!token) {
       this.logger.warn(`[JWT] 未找到 token，路径: ${req.url}`);
       throw new UnauthorizedException('Token 未提供');
@@ -91,16 +93,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // 3. 刷新 token 只能用于刷新接口
-    if (payload.tokenType === 'refershToken' && !this.isRefreshEndpoint(req.url)) {
+    if (
+      payload.tokenType === 'refershToken' &&
+      !this.isRefreshEndpoint(req.url)
+    ) {
       this.logger.warn(
-        `[JWT] 刷新 token 被用于非刷新接口: ${req.url}，用户: ${payload.userCode}`
+        `[JWT] 刷新 token 被用于非刷新接口: ${req.url}，用户: ${payload.userCode}`,
       );
       throw new UnauthorizedException('Token 类型不匹配');
     }
 
     // 4. 校验必要字段
     if (!payload.id || !payload.userCode) {
-      this.logger.warn(`[JWT] token 缺少必要字段: id=${payload.id}, userCode=${payload.userCode}`);
+      this.logger.warn(
+        `[JWT] token 缺少必要字段: id=${payload.id}, userCode=${payload.userCode}`,
+      );
       throw new UnauthorizedException('Token 数据不完整');
     }
 
@@ -117,8 +124,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * ✅ 从请求中提取 token（与 jwtFromRequest 保持一致）
    */
   private extractToken(req: Request): string | null {
-    const tokenName = (process.env.TOKEN_NAME || 'x-access-token').toLowerCase();
-    
+    const tokenName = (
+      process.env.TOKEN_NAME || 'x-access-token'
+    ).toLowerCase();
+
     // 尝试从自定义 Header 提取
     const headerValue = req.headers[tokenName];
     if (headerValue && typeof headerValue === 'string') {
@@ -153,7 +162,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       '/api/auth/refresh',
       '/api/token/refresh',
     ];
-    return refreshPaths.some(path => url.includes(path));
+    return refreshPaths.some((path) => url.includes(path));
   }
 }
 

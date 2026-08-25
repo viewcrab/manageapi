@@ -1,5 +1,10 @@
 // utils/preciseMath.spec.ts
-import { preciseAdd, preciseSubtract, preciseMultiply, preciseDivide } from './preciseMath';
+import {
+  preciseAdd,
+  preciseSubtract,
+  preciseMultiply,
+  preciseDivide,
+} from './preciseMath';
 
 describe('精确数学计算工具测试', () => {
   describe('精确加法测试', () => {

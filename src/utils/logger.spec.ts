@@ -24,7 +24,7 @@ describe('Logger 工具测试', () => {
       process.env.NODE_ENV = 'production';
       // ✅ 确保 LOG_LEVEL 没有被设置
       delete process.env.LOG_LEVEL;
-      
+
       const levels = getLogLevels();
       expect(levels).toContain('warn');
       expect(levels).toContain('error');

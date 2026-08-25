@@ -49,7 +49,9 @@ export class PermissionGuard implements CanActivate {
       return true;
     }
 
-    if (await this.permissionCache.hasAnyPermissionByCodes(userId, requiredCodes)) {
+    if (
+      await this.permissionCache.hasAnyPermissionByCodes(userId, requiredCodes)
+    ) {
       return true;
     }
 

@@ -59,7 +59,6 @@ export function decryptWithPrivateKey(
   return decrypted;
 }
 
-
 export function decryptWithPrivateKeyFlutter(
   encryptedBase64: string,
   privateKeyPem: string,
@@ -73,8 +72,8 @@ export function decryptWithPrivateKeyFlutter(
   const decrypted = privateKey.decrypt(encrypted, 'RSA-OAEP', {
     md: forge.md.sha256.create(),
     mgf1: {
-      md: forge.md.sha256.create(),  // 改成 SHA-256
-    },  
+      md: forge.md.sha256.create(), // 改成 SHA-256
+    },
   });
   return decrypted;
 }

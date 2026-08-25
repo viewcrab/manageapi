@@ -94,7 +94,11 @@ export function preciseMultiply(a: number, b: number): number {
  * @param precision 保留小数位数，默认为10
  * @returns 两数之商
  */
-export function preciseDivide(a: number, b: number, precision: number = 10): number {
+export function preciseDivide(
+  a: number,
+  b: number,
+  precision: number = 10,
+): number {
   if (b === 0) {
     throw new Error('除数不能为零');
   }

@@ -246,7 +246,8 @@ export class WebSocketGatewayService
         userCode: userInfo?.userCode || decoded.userCode,
         mobile: userInfo?.mobile || decoded.mobile,
         name: userInfo?.name || (userInfo as any)?.nickName || decoded.userCode,
-        nickName: (userInfo as any)?.nickName || userInfo?.name || decoded.userCode,
+        nickName:
+          (userInfo as any)?.nickName || userInfo?.name || decoded.userCode,
       };
 
       // 必须保证 id 非空，否则后续分表存储、消息转发都会失败
@@ -317,7 +318,9 @@ export class WebSocketGatewayService
     const senderName: string =
       String(
         userInfo?.name || userInfo?.nickName || userInfo?.userCode || '',
-      ) || String((data as any).senderName || '') || senderId;
+      ) ||
+      String((data as any).senderName || '') ||
+      senderId;
     const receiverId: string = String(data.receiver || '');
 
     if (!senderId) {
@@ -418,7 +421,9 @@ export class WebSocketGatewayService
     // 校验发送者是群成员
     const isMember = await this.groupChatService.isMember(groupId, senderId);
     if (!isMember) {
-      this.logger.warn(`Group message sender not member: sender=${senderId} group=${groupId}`);
+      this.logger.warn(
+        `Group message sender not member: sender=${senderId} group=${groupId}`,
+      );
       return;
     }
 
@@ -433,9 +438,9 @@ export class WebSocketGatewayService
       sender: senderId,
       senderName,
       content: data.content,
-      messageType: (data as any).messageType || 'text',
-      audioUrl: (data as any).audioUrl,
-      duration: (data as any).duration,
+      messageType: data.messageType || 'text',
+      audioUrl: data.audioUrl,
+      duration: data.duration,
     });
 
     const chatMessage = {
@@ -449,9 +454,9 @@ export class WebSocketGatewayService
       receiver: groupId,
       createTime: saved.createTime,
       timestamp: new Date(saved.createTime * 1000).toISOString(),
-      messageType: (data as any).messageType || 'text',
-      duration: (data as any).duration,
-      audioUrl: (data as any).audioUrl,
+      messageType: data.messageType || 'text',
+      duration: data.duration,
+      audioUrl: data.audioUrl,
     };
 
     // 广播给所有在线成员的所有设备（含发送者的其他设备，多端同步）
@@ -496,8 +501,8 @@ export class WebSocketGatewayService
 
   // 广播在线用户列表
   private broadcastOnlineUsers() {
-    const onlineUserList = Array.from(this.onlineUsers).map(user => ({
-      ...user
+    const onlineUserList = Array.from(this.onlineUsers).map((user) => ({
+      ...user,
     }));
     this.broadcast('onlineUsers', {
       type: 'ONLINE_USERS',
@@ -580,7 +585,13 @@ export class WebSocketGatewayService
   async handleGetChatHistory(
     @ConnectedSocket() client: Socket,
     @MessageBody()
-    data: { user1: string; user2: string; limit?: number; beforeTime?: number, page?: number },
+    data: {
+      user1: string;
+      user2: string;
+      limit?: number;
+      beforeTime?: number;
+      page?: number;
+    },
   ) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
@@ -645,9 +656,7 @@ export class WebSocketGatewayService
       };
     }
 
-    const unreadCount = await this.messageService.getUnreadCount(
-      userInfo.id,
-    );
+    const unreadCount = await this.messageService.getUnreadCount(userInfo.id);
     return {
       type: 'UNREAD_COUNT',
       count: unreadCount,
@@ -794,10 +803,7 @@ export class WebSocketGatewayService
 
   // 处理 WebRTC 挂断通知（任一方挂断时通知对方清理资源）
   @SubscribeMessage('webrtc:end')
-  handleWebRTCEnd(
-    client: Socket,
-    data: { to: string; duration?: number },
-  ) {
+  handleWebRTCEnd(client: Socket, data: { to: string; duration?: number }) {
     const userInfo = this.clientUsers.get(client.id);
     if (!userInfo) {
       this.logger.warn('WebRTC end from client without user info');

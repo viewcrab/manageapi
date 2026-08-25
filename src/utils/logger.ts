@@ -19,11 +19,25 @@ export enum LogLevel {
  */
 export const getLogLevels = (): LogLevel[] => {
   const env = process.env.NODE_ENV || 'development';
-  const logLevel = process.env.LOG_LEVEL || (env === 'production' ? 'warn' : 'debug');
+  const logLevel =
+    process.env.LOG_LEVEL || (env === 'production' ? 'warn' : 'debug');
 
   const levelMap: Record<string, LogLevel[]> = {
-    debug: [LogLevel.DEBUG, LogLevel.VERBOSE, LogLevel.LOG, LogLevel.WARN, LogLevel.ERROR, LogLevel.FATAL],
-    verbose: [LogLevel.VERBOSE, LogLevel.LOG, LogLevel.WARN, LogLevel.ERROR, LogLevel.FATAL],
+    debug: [
+      LogLevel.DEBUG,
+      LogLevel.VERBOSE,
+      LogLevel.LOG,
+      LogLevel.WARN,
+      LogLevel.ERROR,
+      LogLevel.FATAL,
+    ],
+    verbose: [
+      LogLevel.VERBOSE,
+      LogLevel.LOG,
+      LogLevel.WARN,
+      LogLevel.ERROR,
+      LogLevel.FATAL,
+    ],
     log: [LogLevel.LOG, LogLevel.WARN, LogLevel.ERROR, LogLevel.FATAL],
     warn: [LogLevel.WARN, LogLevel.ERROR, LogLevel.FATAL],
     error: [LogLevel.ERROR, LogLevel.FATAL],
@@ -94,11 +108,18 @@ export class Logger {
     const requestId = req?.id || req?.headers?.['x-request-id'] || 'unknown';
     const method = req?.method || 'UNKNOWN';
     const url = req?.url || req?.originalUrl || 'unknown';
-    this.logger.log(`[${requestId}] ${method} ${url} - ${message}`, ...optionalParams);
+    this.logger.log(
+      `[${requestId}] ${method} ${url} - ${message}`,
+      ...optionalParams,
+    );
   }
 
   // 特殊：记录性能日志
-  performance(message: string, durationMs: number, ...optionalParams: any[]): void {
+  performance(
+    message: string,
+    durationMs: number,
+    ...optionalParams: any[]
+  ): void {
     this.logger.log(`[PERF] ${message} - ${durationMs}ms`, ...optionalParams);
   }
 }

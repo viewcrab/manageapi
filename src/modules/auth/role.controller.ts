@@ -11,7 +11,7 @@ import {
   ValidationPipe,
   Query,
   Req,
-  Logger
+  Logger,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -103,7 +103,12 @@ export class RoleController {
   @Get(':id/menu-tree')
   @ApiOperation({ summary: '获取角色的权限菜单树（用于前端渲染）' })
   @ApiParam({ name: 'id', type: String, description: '角色ID' })
-  @ApiQuery({ name: 'terminal', required: false, type: String, description: '终端类型：PC / APP / MINI_PROGRAM' })
+  @ApiQuery({
+    name: 'terminal',
+    required: false,
+    type: String,
+    description: '终端类型：PC / APP / MINI_PROGRAM',
+  })
   @ApiResponse({ status: 200, type: [RoleWithMenuVo] })
   async getMenuTree(
     @Param() { id }: RoleIdDto,
@@ -114,10 +119,32 @@ export class RoleController {
 
   @Get('/query')
   @ApiOperation({ summary: '获取角色列表（支持按名称模糊搜索）' })
-  @ApiQuery({ name: 'roleName', required: false, type: String, description: '角色名称（模糊搜索）' })
-  @ApiQuery({ name: 'system', required: false, type: String, description: '所属系统（精确匹配）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: '当前页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 10, description: '每页条数（默认 10，最大 100）' })
+  @ApiQuery({
+    name: 'roleName',
+    required: false,
+    type: String,
+    description: '角色名称（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'system',
+    required: false,
+    type: String,
+    description: '所属系统（精确匹配）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '当前页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    example: 10,
+    description: '每页条数（默认 10，最大 100）',
+  })
   @ApiResponse({
     status: 200,
     description: '返回分页角色列表',
@@ -141,7 +168,12 @@ export class RoleController {
 
   @Get('/resource')
   @ApiOperation({ summary: '获取角色的资源授权信息' })
-  @ApiQuery({ name: 'roleId', required: true, type: String, description: '角色ID' })
+  @ApiQuery({
+    name: 'roleId',
+    required: true,
+    type: String,
+    description: '角色ID',
+  })
   @ApiResponse({ status: 200, type: [RoleWithMenuVo] })
   async findRoleResource(@Query() query: { roleId: string }) {
     return this.roleService.findByRoleId(query.roleId);
@@ -173,18 +205,51 @@ export class RoleController {
 
   @Get('/users')
   @ApiOperation({ summary: '获取角色的用户列表' })
-  @ApiQuery({ name: 'roleId', required: true, type: String, description: '角色ID' })
-  @ApiQuery({ name: 'system', required: false, type: String, description: '所属系统（精确匹配）' })
-  @ApiQuery({ name: 'name', required: false, type: String, description: '用户姓名（模糊搜索）' })
-  @ApiQuery({ name: 'userCode', required: false, type: String, description: '用户账号（模糊搜索）' })
-  @ApiQuery({ name: 'mobile', required: false, type: String, description: '手机号（模糊搜索）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '当前页码（默认 1）' })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数（默认 10，最大 100）' })
+  @ApiQuery({
+    name: 'roleId',
+    required: true,
+    type: String,
+    description: '角色ID',
+  })
+  @ApiQuery({
+    name: 'system',
+    required: false,
+    type: String,
+    description: '所属系统（精确匹配）',
+  })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    type: String,
+    description: '用户姓名（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'userCode',
+    required: false,
+    type: String,
+    description: '用户账号（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'mobile',
+    required: false,
+    type: String,
+    description: '手机号（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '当前页码（默认 1）',
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页条数（默认 10，最大 100）',
+  })
   @ApiResponse({ status: 200, description: '返回用户列表' })
   async getRoleUsers(@Query() query: QueryRoleUsersDto) {
-    this.logger.log(
-        `参数：${JSON.stringify(query)}`,
-      );
+    this.logger.log(`参数：${JSON.stringify(query)}`);
     return this.roleService.getRoleUsers(query);
   }
 
