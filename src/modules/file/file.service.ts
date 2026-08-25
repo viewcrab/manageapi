@@ -4,15 +4,12 @@ import {
   NotFoundException,
   Logger,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import * as fs from 'fs';
 import * as path from 'path';
 import { nanoid } from 'nanoid';
 import { FileTemp } from '@app/entities/file-temp.entity';
 import { FileRecord } from './entities/file-record.entity';
-import { FileAccessToken } from './entities/file-access-token.entity';
 import { getTimeInt } from '@app/utils';
 import {
   ConfirmDto,
@@ -20,6 +17,7 @@ import {
   QueryTempFileDto,
   BatchAccessDto,
 } from './file.dto';
+import { FileRepository } from './file.repository';
 
 /** 临时文件有效期（秒）：2 小时 */
 const TEMP_EXPIRE_SECONDS = 2 * 60 * 60;
@@ -44,12 +42,8 @@ export class FileService {
   private readonly uploadsRoot = path.join(process.cwd(), 'uploads');
 
   constructor(
-    @InjectRepository(FileTemp)
-    private readonly tempRepo: Repository<FileTemp>,
-    @InjectRepository(FileRecord)
-    private readonly recordRepo: Repository<FileRecord>,
-    @InjectRepository(FileAccessToken)
-    private readonly tokenRepo: Repository<FileAccessToken>,
+    // ✅ Repository 模式：数据访问全部下沉到 FileRepository
+    private readonly fileRepository: FileRepository,
   ) {}
 
   // ============================ 上传 ============================
@@ -79,11 +73,15 @@ export class FileService {
     const now = getTimeInt();
     // multer(busboy) 默认用 latin1 解码 multipart 文件名，浏览器实际发送的是 UTF-8 字节，
     // 直接用 file.originalname 会导致中文文件名乱码，需将 latin1 串转回 UTF-8 还原
-    const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const originalName = Buffer.from(file.originalname, 'latin1').toString(
+      'utf8',
+    );
     // file.path 是 multer 保存后的绝对路径，storagePath 存相对 uploads 的路径
-    const relPath = path.relative(this.uploadsRoot, file.path).replace(/\\/g, '/');
+    const relPath = path
+      .relative(this.uploadsRoot, file.path)
+      .replace(/\\/g, '/');
 
-    const temp = this.tempRepo.create({
+    const temp = this.fileRepository.createTemp({
       originalName,
       storageName: file.filename,
       storagePath: relPath,
@@ -94,7 +92,7 @@ export class FileService {
       createTime: now,
       updateTime: now,
     });
-    const saved = await this.tempRepo.save(temp);
+    const saved = await this.fileRepository.saveTemp(temp);
 
     return {
       tempId: saved.id,
@@ -119,7 +117,7 @@ export class FileService {
     permanentUrl: string;
     accessCount: number;
   }> {
-    const temp = await this.tempRepo.findOneBy({ id: dto.tempId });
+    const temp = await this.fileRepository.findTempById(dto.tempId);
     if (!temp) {
       throw new NotFoundException('临时文件不存在或已处理');
     }
@@ -149,7 +147,7 @@ export class FileService {
     }
 
     // 创建永久记录
-    const record = this.recordRepo.create({
+    const record = this.fileRepository.createRecord({
       originalName: temp.originalName,
       storageName: newStorageName,
       storagePath: newRelPath,
@@ -159,10 +157,10 @@ export class FileService {
       createTime: now,
       updateTime: now,
     });
-    const saved = await this.recordRepo.save(record);
+    const saved = await this.fileRepository.saveRecord(record);
 
     // 删除临时记录
-    await this.tempRepo.delete({ id: temp.id });
+    await this.fileRepository.deleteTemp(temp.id);
 
     return {
       fileId: saved.id,
@@ -184,7 +182,7 @@ export class FileService {
     accessCount: number;
     expireAt: number;
   }> {
-    const record = await this.recordRepo.findOneBy({ id });
+    const record = await this.fileRepository.findRecordById(id);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
@@ -192,17 +190,17 @@ export class FileService {
     const expireAt = now + TEMP_EXPIRE_SECONDS;
 
     // 创建临时访问令牌
-    const token = this.tokenRepo.create({
+    const token = this.fileRepository.createToken({
       fileId: record.id,
       expireAt,
       createTime: now,
     });
-    await this.tokenRepo.save(token);
+    await this.fileRepository.saveToken(token);
 
     // 访问计数 +1，刷新最后访问时间
     record.accessCount += 1;
     record.updateTime = now;
-    await this.recordRepo.save(record);
+    await this.fileRepository.saveRecord(record);
 
     return {
       url: `/api/file/temp-stream/${token.id}`,
@@ -220,14 +218,14 @@ export class FileService {
     url: string;
     accessCount: number;
   }> {
-    const record = await this.recordRepo.findOneBy({ id });
+    const record = await this.fileRepository.findRecordById(id);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
     const now = getTimeInt();
     record.accessCount += 1;
     record.updateTime = now;
-    await this.recordRepo.save(record);
+    await this.fileRepository.saveRecord(record);
     return {
       url: `/api/file/perm-stream/${record.id}`,
       accessCount: record.accessCount,
@@ -246,7 +244,13 @@ export class FileService {
     success: number;
     failed: number;
     results: Array<
-      | { id: string; success: true; url: string; accessCount: number; expireAt?: number }
+      | {
+          id: string;
+          success: true;
+          url: string;
+          accessCount: number;
+          expireAt?: number;
+        }
       | { id: string; success: false; error: string }
     >;
   }> {
@@ -300,11 +304,11 @@ export class FileService {
     mimeType: string;
     expired: boolean;
   }> {
-    const token = await this.tokenRepo.findOneBy({ id: tokenId });
+    const token = await this.fileRepository.findTokenById(tokenId);
     if (!token) {
       throw new NotFoundException('访问令牌不存在或已失效');
     }
-    const record = await this.recordRepo.findOneBy({ id: token.fileId });
+    const record = await this.fileRepository.findRecordById(token.fileId);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
@@ -327,7 +331,7 @@ export class FileService {
     originalName: string;
     mimeType: string;
   }> {
-    const record = await this.recordRepo.findOneBy({ id });
+    const record = await this.fileRepository.findRecordById(id);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
@@ -335,7 +339,11 @@ export class FileService {
     return {
       absPath,
       originalName: record.originalName,
-      mimeType: this._resolveMimeType(record.originalName, record.storageName, record.mimeType),
+      mimeType: this._resolveMimeType(
+        record.originalName,
+        record.storageName,
+        record.mimeType,
+      ),
     };
   }
 
@@ -349,7 +357,11 @@ export class FileService {
     storageName: string,
     rawMimeType?: string | null,
   ): string {
-    if (rawMimeType && rawMimeType !== 'application/octet-stream' && rawMimeType.length > 0) {
+    if (
+      rawMimeType &&
+      rawMimeType !== 'application/octet-stream' &&
+      rawMimeType.length > 0
+    ) {
       return rawMimeType;
     }
     const ext = path
@@ -385,53 +397,22 @@ export class FileService {
 
   /** 永久文件分页列表 */
   async findList(query: QueryFileDto) {
-    const { page = 1, pageSize = 10, originalName, mimeType } = query;
-    const qb = this.recordRepo.createQueryBuilder('f');
-    if (originalName) {
-      qb.andWhere('f.originalName LIKE :name', { name: `%${originalName}%` });
-    }
-    if (mimeType) {
-      qb.andWhere('f.mimeType LIKE :mt', { mt: `%${mimeType}%` });
-    }
-    const [list, total] = await qb
-      .orderBy('f.createTime', 'DESC')
-      .skip((page - 1) * pageSize)
-      .take(pageSize)
-      .getManyAndCount();
+    const { page = 1, pageSize = 10 } = query;
+    const { list, total } = await this.fileRepository.findList(query);
     return { list, total, page, pageSize };
   }
 
   /** 临时文件分页列表：默认只返回未过期 */
   async findTempList(query: QueryTempFileDto) {
-    const {
-      page = 1,
-      pageSize = 10,
-      originalName,
-      mimeType,
-      includeExpired = false,
-    } = query;
-    const qb = this.tempRepo.createQueryBuilder('t');
-    if (!includeExpired) {
-      qb.andWhere('t.expireAt > :now', { now: getTimeInt() });
-    }
-    if (originalName) {
-      qb.andWhere('t.originalName LIKE :name', { name: `%${originalName}%` });
-    }
-    if (mimeType) {
-      qb.andWhere('t.mimeType LIKE :mt', { mt: `%${mimeType}%` });
-    }
-    const [list, total] = await qb
-      .orderBy('t.createTime', 'DESC')
-      .skip((page - 1) * pageSize)
-      .take(pageSize)
-      .getManyAndCount();
+    const { page = 1, pageSize = 10 } = query;
+    const { list, total } = await this.fileRepository.findTempList(query);
     return { list, total, page, pageSize };
   }
 
   // ============================ 详情 ============================
 
   async findOne(id: string): Promise<FileRecord> {
-    const record = await this.recordRepo.findOneBy({ id });
+    const record = await this.fileRepository.findRecordById(id);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
@@ -439,7 +420,7 @@ export class FileService {
   }
 
   async findOneTemp(tempId: string): Promise<FileTemp> {
-    const temp = await this.tempRepo.findOneBy({ id: tempId });
+    const temp = await this.fileRepository.findTempById(tempId);
     if (!temp) {
       throw new NotFoundException('临时文件不存在');
     }
@@ -458,7 +439,7 @@ export class FileService {
     mimeType: string;
     expired: boolean;
   }> {
-    const temp = await this.tempRepo.findOneBy({ id: tempId });
+    const temp = await this.fileRepository.findTempById(tempId);
     if (!temp) {
       throw new NotFoundException('临时文件不存在');
     }
@@ -476,7 +457,7 @@ export class FileService {
 
   /** 删除永久文件：删记录 + 物理文件 */
   async remove(id: string): Promise<void> {
-    const record = await this.recordRepo.findOneBy({ id });
+    const record = await this.fileRepository.findRecordById(id);
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
@@ -484,12 +465,12 @@ export class FileService {
     if (fs.existsSync(abs)) {
       fs.unlinkSync(abs);
     }
-    await this.recordRepo.delete({ id });
+    await this.fileRepository.deleteRecord(id);
   }
 
   /** 删除临时文件：删记录 + 物理文件（手动删除） */
   async removeTemp(tempId: string): Promise<void> {
-    const temp = await this.tempRepo.findOneBy({ id: tempId });
+    const temp = await this.fileRepository.findTempById(tempId);
     if (!temp) {
       throw new NotFoundException('临时文件不存在');
     }
@@ -497,7 +478,7 @@ export class FileService {
     if (fs.existsSync(abs)) {
       fs.unlinkSync(abs);
     }
-    await this.tempRepo.delete({ id: tempId });
+    await this.fileRepository.deleteTemp(tempId);
   }
 
   // ============================ 清理过期 ============================
@@ -508,10 +489,7 @@ export class FileService {
    */
   async cleanupExpired(): Promise<{ cleaned: number }> {
     const now = getTimeInt();
-    const expired = await this.tempRepo
-      .createQueryBuilder('t')
-      .where('t.expireAt < :now', { now })
-      .getMany();
+    const expired = await this.fileRepository.findExpiredTemps(now);
 
     let cleaned = 0;
     for (const temp of expired) {
@@ -524,7 +502,7 @@ export class FileService {
           this.logger.error(`[FileCleanup] 删除物理文件失败: ${abs}`, e);
         }
       }
-      await this.tempRepo.delete({ id: temp.id });
+      await this.fileRepository.deleteTemp(temp.id);
       cleaned++;
     }
     return { cleaned };
@@ -536,9 +514,7 @@ export class FileService {
    */
   async cleanupExpiredTokens(): Promise<{ cleaned: number }> {
     const now = getTimeInt();
-    const res = await this.tokenRepo.delete({
-      expireAt: LessThan(now),
-    });
+    const res = await this.fileRepository.deleteExpiredTokens(now);
     return { cleaned: res.affected || 0 };
   }
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileController } from './file.controller';
 import { FileService } from './file.service';
+import { FileRepository } from './file.repository';
 import { FileRecord } from './entities/file-record.entity';
 import { FileTemp } from '@app/entities/file-temp.entity';
 import { FileAccessToken } from './entities/file-access-token.entity';
@@ -17,6 +18,6 @@ import { FileAccessToken } from './entities/file-access-token.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([FileTemp, FileRecord, FileAccessToken])],
   controllers: [FileController],
-  providers: [FileService],
+  providers: [FileService, FileRepository],
 })
 export class FileModule {}
