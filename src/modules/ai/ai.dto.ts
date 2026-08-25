@@ -41,7 +41,11 @@ export class UIMessageDto {
   @MaxLength(100, { message: '消息 id 过长' })
   id?: string;
 
-  @ApiProperty({ description: '消息角色', enum: ['system', 'user', 'assistant'], example: 'user' })
+  @ApiProperty({
+    description: '消息角色',
+    enum: ['system', 'user', 'assistant'],
+    example: 'user',
+  })
   @IsString()
   @MaxLength(20, { message: 'role 值过长' })
   role: 'system' | 'user' | 'assistant';
@@ -57,7 +61,9 @@ export class UIMessageDto {
   @Type(() => UIMessagePartDto)
   parts?: UIMessagePartDto[];
 
-  @ApiPropertyOptional({ description: '兼容旧版 v3 的纯文本内容（与 parts 二选一）' })
+  @ApiPropertyOptional({
+    description: '兼容旧版 v3 的纯文本内容（与 parts 二选一）',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(MAX_MESSAGE_LENGTH, { message: '单条消息内容过长' })
@@ -70,7 +76,9 @@ export class ChatDto {
     type: () => [UIMessageDto],
   })
   @IsArray()
-  @ArrayMaxSize(MAX_MESSAGES_COUNT, { message: `消息数量不能超过 ${MAX_MESSAGES_COUNT} 条` })
+  @ArrayMaxSize(MAX_MESSAGES_COUNT, {
+    message: `消息数量不能超过 ${MAX_MESSAGES_COUNT} 条`,
+  })
   @ValidateNested({ each: true })
   @Type(() => UIMessageDto)
   messages: UIMessageDto[];

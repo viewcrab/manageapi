@@ -15,6 +15,7 @@ import { Resource } from '@app/modules/resource/entities/resource.entity';
 import { PermissionCacheService } from './permission-cache.service';
 import { PermissionSyncService } from './permission-sync.service';
 import { ApiPermissionService } from './api-permission.service';
+import { ApiPermissionRepository } from './api-permission.repository';
 import { ApiPermissionController } from './api-permission.controller';
 import { WebSocketModule } from '../websocket/websocket.module';
 import { RedisModule } from '../redis/redis.module';
@@ -43,6 +44,7 @@ import { RedisModule } from '../redis/redis.module';
     PermissionSyncService,
     // 独立「接口权限」体系（角色 ↔ 接口权限码，非菜单授权）
     ApiPermissionService,
+    ApiPermissionRepository,
     // 全局守卫：先认证（JwtAuthGuard，支持 @Public），后校验接口权限码（PermissionGuard）
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },

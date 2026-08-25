@@ -1,13 +1,11 @@
 // src/modules/audit/services/notification.service.ts
 import { Injectable, Logger, Inject } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { AuditNotification } from '../entities/audit-notification.entity';
-import { AuditInstance } from '../entities/audit-instance.entity';
 import { NotificationType } from '../enums';
 import { getTimeInt } from '@app/utils';
 import { WebSocketGatewayService } from '../../websocket/websocket.gateway';
 import { JPushService } from './jpush.service';
+import { NotificationRepository } from './notification.repository';
 import Redis from 'ioredis';
 
 export interface SendNotificationDto {
@@ -24,10 +22,8 @@ export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
 
   constructor(
-    @InjectRepository(AuditNotification)
-    private notificationRepo: Repository<AuditNotification>,
-    @InjectRepository(AuditInstance)
-    private instanceRepo: Repository<AuditInstance>,
+    // ✅ Repository 模式：数据访问下沉到 NotificationRepository
+    private readonly notificationRepository: NotificationRepository,
     private webSocketGateway: WebSocketGatewayService,
     private jpushService: JPushService,
     @Inject('REDIS_CLIENT') private readonly redis: Redis,
@@ -35,7 +31,7 @@ export class NotificationService {
 
   async sendNotification(dto: SendNotificationDto): Promise<AuditNotification> {
     // 1. 创建通知记录
-    const notification = this.notificationRepo.create({
+    const notification = this.notificationRepository.createNotification({
       instanceId: dto.instanceId,
       nodeInstanceId: dto.nodeInstanceId,
       receiverId: dto.receiverId,
@@ -46,7 +42,8 @@ export class NotificationService {
       pushStatus: 0,
       createTime: getTimeInt(),
     });
-    const saved = await this.notificationRepo.save(notification);
+    const saved =
+      await this.notificationRepository.saveNotification(notification);
 
     // 2. 异步推送（不阻塞主流程）
     this.pushNotificationAsync(saved).catch((error) => {
@@ -56,23 +53,29 @@ export class NotificationService {
     return saved;
   }
 
-  private async pushNotificationAsync(notification: AuditNotification): Promise<void> {
+  private async pushNotificationAsync(
+    notification: AuditNotification,
+  ): Promise<void> {
     try {
       // 检查用户在线状态
       const isOnline = await this.checkUserOnline(notification.receiverId);
 
       if (isOnline) {
         // WebSocket推送
-        const sent = this.webSocketGateway.sendToUser(notification.receiverId, 'audit_notification', {
-          id: notification.id,
-          type: notification.type,
-          title: notification.title,
-          content: notification.content,
-          instanceId: notification.instanceId,
-          nodeInstanceId: notification.nodeInstanceId,
-          createTime: notification.createTime,
-          isRead: notification.isRead,
-        });
+        const sent = this.webSocketGateway.sendToUser(
+          notification.receiverId,
+          'audit_notification',
+          {
+            id: notification.id,
+            type: notification.type,
+            title: notification.title,
+            content: notification.content,
+            instanceId: notification.instanceId,
+            nodeInstanceId: notification.nodeInstanceId,
+            createTime: notification.createTime,
+            isRead: notification.isRead,
+          },
+        );
 
         if (sent) {
           await this.updatePushStatus(notification.id, 1);
@@ -105,9 +108,9 @@ export class NotificationService {
   private async sendJPush(notification: AuditNotification): Promise<void> {
     try {
       // 获取实例信息，构建跳转链接
-      const instance = await this.instanceRepo.findOne({
-        where: { id: notification.instanceId },
-      });
+      const instance = await this.notificationRepository.findInstanceById(
+        notification.instanceId,
+      );
 
       await this.jpushService.push({
         userId: notification.receiverId,
@@ -131,17 +134,12 @@ export class NotificationService {
   }
 
   private async updatePushStatus(id: string, status: number): Promise<void> {
-    await this.notificationRepo.update(
-      { id },
-      {
-        pushStatus: status,
-        pushTime: status === 1 ? getTimeInt() : undefined,
-      },
-    );
+    await this.notificationRepository.updatePushStatus(id, status);
   }
 
   async markAsRead(id: string, userId: string): Promise<void> {
-    const notification = await this.notificationRepo.findOneBy({ id });
+    const notification =
+      await this.notificationRepository.findNotificationById(id);
     if (!notification) throw new Error('通知不存在');
     if (notification.receiverId !== userId) {
       throw new Error('无权操作');
@@ -149,38 +147,33 @@ export class NotificationService {
 
     notification.isRead = 'Y';
     notification.readTime = getTimeInt();
-    await this.notificationRepo.save(notification);
+    await this.notificationRepository.saveNotification(notification);
   }
 
   async markAllAsRead(userId: string): Promise<void> {
-    await this.notificationRepo
-      .createQueryBuilder()
-      .update(AuditNotification)
-      .set({ isRead: 'Y', readTime: getTimeInt() })
-      .where('receiver_id = :userId AND is_read = :isRead', {
-        userId,
-        isRead: 'N',
-      })
-      .execute();
+    await this.notificationRepository.markAllAsRead(userId);
   }
 
   async getUnreadCount(userId: string): Promise<number> {
-    return this.notificationRepo.count({
-      where: { receiverId: userId, isRead: 'N' },
-    });
+    return this.notificationRepository.countUnread(userId);
   }
 
   async getNotifications(
     userId: string,
     page: number = 1,
     pageSize: number = 20,
-  ): Promise<{ list: AuditNotification[]; total: number; page: number; pageSize: number }> {
-    const [list, total] = await this.notificationRepo.findAndCount({
-      where: { receiverId: userId },
-      order: { createTime: 'DESC' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    });
+  ): Promise<{
+    list: AuditNotification[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
+    const [list, total] =
+      await this.notificationRepository.findNotificationsByUser(
+        userId,
+        page,
+        pageSize,
+      );
 
     return { list, total, page, pageSize };
   }

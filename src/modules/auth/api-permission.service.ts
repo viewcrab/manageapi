@@ -1,14 +1,10 @@
 // src/modules/auth/api-permission.service.ts
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
-import { RoleApiPermission } from './entities/role-api-permission.entity';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { PermissionSyncService } from './permission-sync.service';
 import { PermissionCacheService } from './permission-cache.service';
-import { Resource } from '@app/modules/resource/entities/resource.entity';
-import { Role } from './entities/role.entity';
 import { CODE_NAMES, DOMAIN_NAMES } from './api-permission.constants';
 import { getTimeInt } from '@app/utils';
+import { ApiPermissionRepository } from './api-permission.repository';
 
 export interface ApiPermissionItemVo {
   code: string;
@@ -40,13 +36,8 @@ export interface ApiPermissionManageGroupVo {
 @Injectable()
 export class ApiPermissionService {
   constructor(
-    @InjectRepository(RoleApiPermission)
-    private readonly apiPermRepo: Repository<RoleApiPermission>,
-    @InjectRepository(Resource)
-    private readonly resourceRepo: Repository<Resource>,
-    @InjectRepository(Role)
-    private readonly roleRepo: Repository<Role>,
-    private readonly dataSource: DataSource,
+    // ✅ Repository 模式：数据访问下沉到 ApiPermissionRepository
+    private readonly apiPermissionRepository: ApiPermissionRepository,
     private readonly permissionSync: PermissionSyncService,
     private readonly permissionCache: PermissionCacheService,
   ) {}
@@ -55,17 +46,16 @@ export class ApiPermissionService {
   private async buildNameMap(codes: string[]): Promise<Map<string, string>> {
     const nameByCode = new Map<string, string>();
     if (codes.length === 0) return nameByCode;
-    const elements = await this.resourceRepo.find({
-      where: { type: 'ELEMENT' as const, resourceCode: In(codes) },
-      select: ['resourceCode', 'resourceName'],
-    });
+    const elements = await this.apiPermissionRepository.findElementNames(codes);
     elements.forEach((e) => {
       if (!e.resourceCode) return;
       const stored = e.resourceName;
       // 未改过的（仍等于码本身）用默认中文名，改过的以管理页编辑为准
       nameByCode.set(
         e.resourceCode,
-        stored && stored !== e.resourceCode ? stored : CODE_NAMES[e.resourceCode] ?? stored,
+        stored && stored !== e.resourceCode
+          ? stored
+          : (CODE_NAMES[e.resourceCode] ?? stored),
       );
     });
     return nameByCode;
@@ -79,7 +69,9 @@ export class ApiPermissionService {
     codes.forEach((code) => {
       const domain = code.split(':')[0] || 'other';
       if (!groupMap.has(domain)) groupMap.set(domain, []);
-      groupMap.get(domain)!.push({ code, name: nameByCode.get(code) ?? CODE_NAMES[code] ?? code });
+      groupMap
+        .get(domain)!
+        .push({ code, name: nameByCode.get(code) ?? CODE_NAMES[code] ?? code });
     });
     return [...groupMap.entries()].map(([domain, permissions]) => ({
       domain,
@@ -94,16 +86,19 @@ export class ApiPermissionService {
     const nameByCode = await this.buildNameMap(codes);
 
     // 角色接口权限绑定 → code → 角色列表
-    const binds = await this.apiPermRepo.find();
+    const binds = await this.apiPermissionRepository.findAllApiPerms();
     const roleIds = [...new Set(binds.map((b) => b.roleId))];
     let roleMap = new Map<string, { id: string; roleName: string }>();
     if (roleIds.length > 0) {
-      const roles = await this.roleRepo.find({ where: { id: In(roleIds) }, select: ['id', 'roleName'] });
-      roleMap = new Map(roles.map((r) => [r.id, { id: r.id, roleName: r.roleName }]));
+      const roles = await this.apiPermissionRepository.findRolesByIds(roleIds);
+      roleMap = new Map(
+        roles.map((r) => [r.id, { id: r.id, roleName: r.roleName }]),
+      );
     }
     const rolesByCode = new Map<string, { id: string; roleName: string }[]>();
     binds.forEach((b) => {
-      if (!rolesByCode.has(b.permissionCode)) rolesByCode.set(b.permissionCode, []);
+      if (!rolesByCode.has(b.permissionCode))
+        rolesByCode.set(b.permissionCode, []);
       const role = roleMap.get(b.roleId);
       if (role) rolesByCode.get(b.permissionCode)!.push(role);
     });
@@ -111,12 +106,11 @@ export class ApiPermissionService {
     // 描述存于 ELEMENT 资源的 extend.description
     const descByCode = new Map<string, string>();
     if (codes.length > 0) {
-      const elements = await this.resourceRepo.find({
-        where: { type: 'ELEMENT' as const, resourceCode: In(codes) },
-        select: ['resourceCode', 'extend'],
-      });
+      const elements =
+        await this.apiPermissionRepository.findElementExtends(codes);
       elements.forEach((e) => {
-        if (e.resourceCode && e.extend?.description) descByCode.set(e.resourceCode, String(e.extend.description));
+        if (e.resourceCode && e.extend?.description)
+          descByCode.set(e.resourceCode, String(e.extend.description));
       });
     }
 
@@ -139,26 +133,31 @@ export class ApiPermissionService {
   }
 
   // 编辑权限码的中文名 / 描述（存到对应 ELEMENT 资源，供角色授权与管理页展示）
-  async updateCode(code: string, data: { name?: string; description?: string }, operatorId?: string): Promise<void> {
+  async updateCode(
+    code: string,
+    data: { name?: string; description?: string },
+    operatorId?: string,
+  ): Promise<void> {
     const validCodes = new Set(this.permissionSync.getAllPermissionCodes());
     if (!validCodes.has(code)) {
       throw new BadRequestException(`非法的接口权限码: ${code}`);
     }
 
-    let element = await this.resourceRepo.findOne({ where: { resourceCode: code, type: 'ELEMENT' } });
+    let element = await this.apiPermissionRepository.findElementByCode(code);
     if (!element) {
-      element = new Resource();
-      element.id = 'perm_' + code.replace(/[^a-zA-Z0-9_]/g, '_');
-      element.pid = null;
-      element.resourceCode = code;
-      element.resourceName = data.name ?? CODE_NAMES[code] ?? code;
-      element.resourcePath = undefined;
-      element.type = 'ELEMENT';
-      element.resourceType = ['PC'];
-      element.system = 'system';
-      element.icon = undefined;
-      element.sort = 2000;
-      element.enabled = 'Y';
+      element = this.apiPermissionRepository.createResource({
+        id: 'perm_' + code.replace(/[^a-zA-Z0-9_]/g, '_'),
+        pid: null,
+        resourceCode: code,
+        resourceName: data.name ?? CODE_NAMES[code] ?? code,
+        resourcePath: undefined,
+        type: 'ELEMENT',
+        resourceType: ['PC'],
+        system: 'system',
+        icon: undefined,
+        sort: 2000,
+        enabled: 'Y',
+      });
     }
 
     if (data.name !== undefined) {
@@ -167,16 +166,20 @@ export class ApiPermissionService {
       element.resourceName = trimmed;
     }
     if (data.description !== undefined) {
-      element.extend = { ...(element.extend || {}), description: data.description.trim() || undefined };
+      element.extend = {
+        ...(element.extend || {}),
+        description: data.description.trim() || undefined,
+      };
     }
     element.updateTime = getTimeInt();
-    await this.resourceRepo.save(element);
+    await this.apiPermissionRepository.saveResource(element);
     void operatorId;
   }
 
   // 角色已绑定的接口权限码
   async getRoleCodes(roleId: string): Promise<string[]> {
-    const rows = await this.apiPermRepo.find({ where: { roleId } });
+    const rows =
+      await this.apiPermissionRepository.findApiPermsByRoleId(roleId);
     return rows.map((r) => r.permissionCode);
   }
 
@@ -195,21 +198,12 @@ export class ApiPermissionService {
       throw new BadRequestException(`非法的接口权限码: ${invalid.join(', ')}`);
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager.delete(RoleApiPermission, { roleId });
-      if (uniqueCodes.length > 0) {
-        await manager.save(
-          uniqueCodes.map((code) =>
-            manager.create(RoleApiPermission, {
-              roleId,
-              permissionCode: code,
-              createUser: operatorId,
-              createTime: getTimeInt(),
-            }),
-          ),
-        );
-      }
-    });
+    // 全量覆盖（事务），由仓储层执行
+    await this.apiPermissionRepository.saveRoleCodesTx(
+      roleId,
+      uniqueCodes,
+      operatorId,
+    );
 
     // 授权变更，清除该角色下所有用户的权限缓存
     await this.permissionCache.clearPermissionsByRoleId(roleId);

@@ -7,10 +7,8 @@
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { User } from '@app/entities/user.entity';
 import { ChatDto } from './ai.dto';
+import { AiRepository } from './ai.repository';
 
 /** JWT 鉴权后注入到 req.user 的形状（见 jwt.strategy.ts） */
 interface ForwardedUser {
@@ -26,7 +24,8 @@ export class AiService {
 
   constructor(
     private readonly config: ConfigService,
-    @InjectRepository(User) private readonly userRepo: Repository<User>,
+    // ✅ Repository 模式：数据访问下沉到 AiRepository
+    private readonly aiRepository: AiRepository,
   ) {}
 
   /**
@@ -44,10 +43,7 @@ export class AiService {
     let enabled = 'N';
     if (user.id) {
       try {
-        const found = await this.userRepo.findOne({
-          where: { id: user.id },
-          select: ['enabled'],
-        });
+        const found = await this.aiRepository.findEnabledById(user.id);
         if (found) enabled = found.enabled === 'Y' ? 'Y' : 'N';
       } catch (err: any) {
         this.logger.warn('query user enabled failed: %s', err?.message);

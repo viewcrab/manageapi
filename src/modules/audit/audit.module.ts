@@ -12,6 +12,7 @@ import { AuditNodeApprover } from './entities/audit-node-approver.entity';
 import { AuditWithdrawHistory } from './entities/audit-withdraw-history.entity';
 import { AuditNotification } from './entities/audit-notification.entity';
 import { NotificationService } from './services/notification.service';
+import { NotificationRepository } from './services/notification.repository';
 import { JPushService } from './services/jpush.service';
 import { WebSocketModule } from '../websocket/websocket.module';
 import { RedisModule } from '../redis/redis.module';
@@ -31,7 +32,12 @@ import { RedisModule } from '../redis/redis.module';
     RedisModule,
   ],
   controllers: [AuditController, NotificationController],
-  providers: [AuditService, NotificationService, JPushService],
+  providers: [
+    AuditService,
+    NotificationService,
+    NotificationRepository,
+    JPushService,
+  ],
   exports: [AuditService],
 })
 export class AuditModule implements OnModuleInit {

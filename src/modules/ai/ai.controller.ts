@@ -28,7 +28,10 @@ export class AiController {
   @Post('/chat')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'AI 流式对话（SSE 文本流）' })
-  @ApiBody({ type: ChatDto, description: 'AI 对话消息列表（兼容 v4 parts / v3 content 格式）' })
+  @ApiBody({
+    type: ChatDto,
+    description: 'AI 对话消息列表（兼容 v4 parts / v3 content 格式）',
+  })
   @Header('Content-Type', 'text/plain; charset=utf-8')
   @Header('Cache-Control', 'no-cache, no-transform')
   async chat(
@@ -51,7 +54,11 @@ export class AiController {
     };
 
     res.flushHeaders?.();
-    await this.aiService.streamChatAuto(messages, (token) => res.write(token), user);
+    await this.aiService.streamChatAuto(
+      messages,
+      (token) => res.write(token),
+      user,
+    );
     res.end();
   }
 }
