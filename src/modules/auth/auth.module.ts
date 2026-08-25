@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { RoleService } from './role.service';
+import { RoleRepository } from './role.repository';
 import { RoleController } from './role.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard } from '@app/common/guards/jwt-auth.guard';
@@ -36,6 +37,7 @@ import { RedisModule } from '../redis/redis.module';
   controllers: [RoleController, ApiPermissionController],
   providers: [
     RoleService,
+    RoleRepository,
     PermissionCacheService,
     // 启动时自动扫描 @RequirePermission 并补齐 ELEMENT 权限资源（缺什么补什么）
     PermissionSyncService,
