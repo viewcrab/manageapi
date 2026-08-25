@@ -122,12 +122,18 @@ describe('UserService', () => {
   });
 
   describe('findOne', () => {
-    it('应该返回用户详情', async () => {
+    it('应该返回用户详情（VO 剔除 pwd 等内部字段）', async () => {
       mockUserRepository.findById.mockResolvedValue(mockUser);
 
       const result = await service.findOne('user_123');
 
-      expect(result).toEqual(mockUser);
+      // VO：对外字段完整保留，内部敏感字段（pwd / appRefreshToken）被剥离
+      expect(result.id).toBe('user_123');
+      expect(result.userCode).toBe('admin');
+      expect(result.mobile).toBe('13800138000');
+      expect(result.enabled).toBe('Y');
+      expect(result).not.toHaveProperty('pwd');
+      expect(result).not.toHaveProperty('appRefreshToken');
     });
 
     it('用户不存在时应该抛出异常', async () => {

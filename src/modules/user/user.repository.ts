@@ -12,7 +12,7 @@ import { getTimeInt } from '@app/utils';
  * ⚠️ 模板方法集——作为后续 Family/Billing/Blog/Resource 等模块迁移 Repository 模式的参照：
  * - 单实体查询：findById / findByIds / findByUserCode / findByMobile
  * - 登录：findByUserCodeAndPwd（pwd 为 md5 密文，单向不可逆）
- * - 列表：findList（分页 + 关键字；pwd 列 select:false，需显式 addSelect 后脱敏）
+ * - 列表：findList（分页 + 关键字；pwd/appRefreshToken 列 select:false，随查询排除，对外下发在 service 层 toUserVo 剥离）
  * - 写操作：create / save / update / softDelete
  * - 存在性：existsByUserCode / existsByMobile
  *
@@ -67,7 +67,6 @@ export class UserRepository {
 
     const qb = this.repo
       .createQueryBuilder('user')
-      .addSelect('user.pwd') // select:false 的 pwd 需显式选择
       .where('user.enabled = :enabled', { enabled: 'Y' });
 
     // 排除指定用户（传值则排除，不传则不排除）
@@ -106,10 +105,8 @@ export class UserRepository {
       .take(pageSize)
       .getManyAndCount();
 
-    // pwd 已改为 MD5 密文存储（单向不可逆），不再下发，置空即可
-    const list = items.map((user) => ({ ...user, pwd: '' }));
-
-    return { list, total, page, pageSize };
+    // pwd / appRefreshToken 均为 select:false，不会随查询返回；对外下发由 service 层 toUserVo 剥离兜底
+    return { list: items, total, page, pageSize };
   }
 
   /** 构造一个未持久化的 User 实例 */

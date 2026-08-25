@@ -60,8 +60,8 @@ export class UserController {
   @ApiBody({ type: CreateUserDto })
   @ApiResponse({ status: 201, description: '用户创建成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async create(@Body() dto: CreateUserDto, @CurrentUserId() userId: string) {
-    return this.userService.create(dto, userId);
+  async create(@Body() dto: CreateUserDto) {
+    return this.userService.create(dto);
   }
 
   @RequirePermission('user:manage')
@@ -70,8 +70,8 @@ export class UserController {
   @ApiBody({ type: UpdateUserDto })
   @ApiResponse({ status: 200, description: '用户更新成功' })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async update(@Body() dto: UpdateUserDto, @CurrentUserId() userId: string) {
-    return this.userService.update(dto, userId);
+  async update(@Body() dto: UpdateUserDto) {
+    return this.userService.update(dto);
   }
 
   @RequirePermission('user:manage')
@@ -79,8 +79,8 @@ export class UserController {
   @ApiOperation({ summary: '删除用户' })
   @ApiParam({ name: 'id', type: String, description: '用户ID' })
   @ApiResponse({ status: 200, description: '用户删除成功' })
-  async remove(@Param('id') id: string, @CurrentUserId() userId: string) {
-    return this.userService.remove(id, userId);
+  async remove(@Param('id') id: string) {
+    return this.userService.remove(id);
   }
 
   @Get('/query')
@@ -361,12 +361,12 @@ export class UserController {
     type: String,
     description: '搜索关键词（userCode/name/nickname）',
   })
-  async getOnlineUsers(
+  getOnlineUsers(
     @Query('page') page: number = 1,
     @Query('pageSize') pageSize: number = 20,
     @Query('keyword') keyword?: string,
   ) {
-    return await this.userService.getOnlineUsers(page, pageSize, keyword);
+    return this.userService.getOnlineUsers(page, pageSize, keyword);
   }
 
   // ============================================================

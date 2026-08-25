@@ -13,6 +13,7 @@ import { decryptWithPrivateKey } from '@app/utils/rsa.utils';
 import { privateKey } from '@app/config/rsaKey';
 import { WebSocketGatewayService } from '../websocket/websocket.gateway';
 import { UserRepository } from './user.repository';
+import { toUserVo, UserVo } from './vo/user.vo';
 
 @Injectable()
 export class UserService {
@@ -24,7 +25,7 @@ export class UserService {
   ) {}
 
   // 创建用户
-  async create(dto: CreateUserDto, operatorId?: string): Promise<User> {
+  async create(dto: CreateUserDto): Promise<User> {
     // 检查用户账号是否已存在
     if (await this.userRepository.existsByUserCode(dto.userCode)) {
       throw new BadRequestException('用户账号已存在');
@@ -40,7 +41,7 @@ export class UserService {
     if (dto.pwd) {
       try {
         decryptedPwd = decryptWithPrivateKey(dto.pwd, privateKey);
-      } catch (error) {
+      } catch {
         throw new BadRequestException('密码解密失败');
       }
     }
@@ -57,7 +58,7 @@ export class UserService {
   }
 
   // 更新用户
-  async update(dto: UpdateUserDto, operatorId?: string): Promise<User> {
+  async update(dto: UpdateUserDto): Promise<User> {
     const user = await this.userRepository.findById(dto.id);
     if (!user) {
       throw new NotFoundException('用户不存在');
@@ -76,7 +77,7 @@ export class UserService {
     if (dto.pwd) {
       try {
         decryptedPwd = decryptWithPrivateKey(dto.pwd, privateKey);
-      } catch (error) {
+      } catch {
         throw new BadRequestException('密码解密失败');
       }
     }
@@ -92,7 +93,7 @@ export class UserService {
   }
 
   // 删除用户（软删除）
-  async remove(id: string, operatorId?: string): Promise<void> {
+  async remove(id: string): Promise<void> {
     const user = await this.userRepository.findById(id);
     if (!user) {
       throw new NotFoundException('用户不存在');
@@ -103,16 +104,17 @@ export class UserService {
 
   // 获取用户列表（支持分页和搜索）
   async findAll(query: QueryUserDto) {
-    return this.userRepository.findList(query);
+    const res = await this.userRepository.findList(query);
+    return { ...res, list: res.list.map(toUserVo) };
   }
 
   // 获取用户详情
-  async findOne(id: string): Promise<User> {
+  async findOne(id: string): Promise<UserVo> {
     const user = await this.userRepository.findById(id);
     if (!user || user.enabled !== 'Y') {
       throw new NotFoundException('用户不存在');
     }
-    return user;
+    return toUserVo(user);
   }
 
   // 帐号登录
@@ -243,11 +245,7 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async getOnlineUsers(
-    page: number = 1,
-    pageSize: number = 20,
-    keyword?: string,
-  ) {
+  getOnlineUsers(page: number = 1, pageSize: number = 20, keyword?: string) {
     const onlineUsers = this.webSocketGateway.getOnlineUsers();
 
     let filtered = onlineUsers;

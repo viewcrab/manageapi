@@ -58,6 +58,12 @@ export class User {
   billings: Billing[];
 
   // mht 刷新token（通常 > 512 字节，改 TEXT off-page，避免行大小超限 ER_TOO_BIG_ROWSIZE）
-  @Column({ name: 'app_refresh_token', type: 'text', nullable: true })
+  // select:false —— 刷新令牌仅写入/清除，绝不随默认查询下发；需要时显式 addSelect
+  @Column({
+    name: 'app_refresh_token',
+    type: 'text',
+    nullable: true,
+    select: false,
+  })
   appRefreshToken: string;
 }
