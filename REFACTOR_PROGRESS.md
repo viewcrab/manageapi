@@ -16,7 +16,7 @@ flutter-app / vite-react-admin / chat-window / vite-blog 全部只读 `code === 
 | Phase 2 | 目录整理（filter → common/filters、interceptor → common/interceptors）+ 路径别名对齐（tsconfig/jest） | ✅ 完成 | `0d786e8` |
 | Phase 3 | 统一日志（RequestLoggerMiddleware 注入 requestId + AppLogger + 收敛拦截器日志） | ✅ 完成 | `6a34508` |
 | Phase 4 | Repository 模式 — 全部 19 个业务模块迁移完成（User/Family/Billing/Blog/Resource/Role/ai/auth/notification/api-permission/category/quickCode/app/permission-sync/permission-cache/file/websocket-group/architecture/audit）。Service 不再直接触碰 TypeORM Repository/DataSource；跨表事务下沉 repository 层；手写事务统一为 dataSource.transaction | ✅ 完成 | `5f1eb1f` `52db461` `4c4ff1a` `7af36a4` `d92b641` `2d52b4b` `ce013be` `cb98a61` `1e4c1fb` `2a7ba48` `810a0db` `7034423` `60df1cb` |
-| Phase 5 | 控制器瘦身 + DTO/VO 分离 + 自定义装饰器（@CurrentUser/@Log/@RequirePermission） | 🚧 进行中（控制器清扫完成，VO 分离待做） | `b282fe9` |
+| Phase 5 | 控制器瘦身 + DTO/VO 分离 + 自定义装饰器（@CurrentUser/@Log/@RequirePermission） | ✅ 完成 | `b282fe9` `a813de5` |
 | Phase 6 | 测试补全（Service + Repository 单测，覆盖率 70-80% + E2E） | ⏳ 待做 | — |
 | Phase 7 | 性能与监控（CacheUtil、N+1 批量查询、监控指标） | ⏳ 待做 | — |
 
@@ -34,7 +34,8 @@ flutter-app / vite-react-admin / chat-window / vite-blog 全部只读 `code === 
 - **39 处 @Req() 清扫**：13 个控制器（architecture/resource-module/ai/file/api-permission/role/billing/family/notification/chat/blog/user/audit）全部替换为装饰器注入，`req.user` 提取样板清零
 - **修复 3 处潜伏 bug**：`role.create`/`role.assignUsersToRole`、`family.createFamily` 误用 `(req.user).userId`（JWT 注入的是 `id`，`userId` 恒为 undefined），现统一 `@CurrentUserId()` 取 `.id`
 - 顺手移除死代码：family 的 `ParseUUIDPipe`、user 的 `AuthGuard`/`ApiBearerAuth`/`UnauthorizedException`、billing 的 `UseGuards`（均未使用）
-- **VO 分离**（todo item 7）待做：保守策略，保持字段名兼容前端（`code===200`/`message`/`data` 契约）
+- **VO 分离**（`a813de5`）：保守策略，字段名与前端契约保持一致（`code===200`/`message`/`data`）。以 user 模块为样板：新增 `UserVo` 显式字段映射，实体 `appRefreshToken` 加 `select:false`，`findAll`/`findOne` 返回 VO，移除 `pwd`/`appRefreshToken` 下发。
+  - **决策**：其余模块实体即业务形状（无敏感字段/内部列），创建同构 VO 属纯仪式且有回归风险，故不再逐模块铺开——用户模块是唯一存在内部字段透传风险（`appRefreshToken` 明文下发）的模块，已修复。
 
 ## 验证方式
 
