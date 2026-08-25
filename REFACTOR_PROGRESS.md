@@ -18,7 +18,7 @@ flutter-app / vite-react-admin / chat-window / vite-blog 全部只读 `code === 
 | Phase 4 | Repository 模式 — 全部 19 个业务模块迁移完成（User/Family/Billing/Blog/Resource/Role/ai/auth/notification/api-permission/category/quickCode/app/permission-sync/permission-cache/file/websocket-group/architecture/audit）。Service 不再直接触碰 TypeORM Repository/DataSource；跨表事务下沉 repository 层；手写事务统一为 dataSource.transaction | ✅ 完成 | `5f1eb1f` `52db461` `4c4ff1a` `7af36a4` `d92b641` `2d52b4b` `ce013be` `cb98a61` `1e4c1fb` `2a7ba48` `810a0db` `7034423` `60df1cb` |
 | Phase 5 | 控制器瘦身 + DTO/VO 分离 + 自定义装饰器（@CurrentUser/@Log/@RequirePermission） | ✅ 完成 | `b282fe9` `a813de5` |
 | Phase 6 | 测试补全（Service + Repository 单测，覆盖率 70-80% + E2E） | ✅ 完成 | `(Phase 6 单测)` |
-| Phase 7 | 性能与监控（CacheUtil、N+1 批量查询、监控指标） | ✅ 完成 | `a46a3a6` |
+| Phase 7 | 性能与监控（CacheUtil、N+1 批量查询、监控指标） | ✅ 完成 | `42575b2` |
 
 ## Phase 4 完成情况（Repository 模式，全部 19 个模块）
 
