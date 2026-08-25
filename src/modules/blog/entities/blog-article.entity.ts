@@ -31,7 +31,12 @@ export class BlogArticle {
   @Column({ type: 'mediumtext' })
   content: string;
 
-  @Column({ name: 'cover_file_id', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'cover_file_id',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   coverFileId: string | null = null;
 
   @Column({ length: 10, default: 'draft' })

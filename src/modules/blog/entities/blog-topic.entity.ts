@@ -25,7 +25,12 @@ export class BlogTopic {
   @Column({ type: 'varchar', length: 500, nullable: true })
   description: string | null = null;
 
-  @Column({ name: 'cover_file_id', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'cover_file_id',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   coverFileId: string | null = null;
 
   @Column({ type: 'int', default: 0 })

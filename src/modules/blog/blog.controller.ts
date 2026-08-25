@@ -49,7 +49,9 @@ export class BlogController {
 
   @Public()
   @Get('/article/recommend')
-  @ApiOperation({ summary: '首页热门推荐（热度算法：view + like*3 + comment*5）' })
+  @ApiOperation({
+    summary: '首页热门推荐（热度算法：view + like*3 + comment*5）',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'pageSize', required: false, type: Number })
   recommend(@Query() query: QueryArticleDto) {
@@ -58,7 +60,9 @@ export class BlogController {
 
   @Public()
   @Get('/article/list')
-  @ApiOperation({ summary: '文章列表（仅已发布；可按专题/作者/关键词，latest|hot）' })
+  @ApiOperation({
+    summary: '文章列表（仅已发布；可按专题/作者/关键词，latest|hot）',
+  })
   listArticles(@Query() query: QueryArticleDto) {
     return this.blogService.listArticles(query);
   }

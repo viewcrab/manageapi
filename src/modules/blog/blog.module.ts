@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BlogController } from './blog.controller';
 import { BlogAdminController } from './blog.admin.controller';
 import { BlogService } from './blog.service';
+import { BlogRepository } from './blog.repository';
 import { BlogTopic } from './entities/blog-topic.entity';
 import { BlogArticle } from './entities/blog-article.entity';
 import { BlogComment } from './entities/blog-comment.entity';
@@ -27,7 +28,7 @@ import { Role } from '@app/modules/auth/entities/role.entity';
     ]),
   ],
   controllers: [BlogController, BlogAdminController],
-  providers: [BlogService, AdminGuard],
+  providers: [BlogService, BlogRepository, AdminGuard],
   exports: [BlogService],
 })
 export class BlogModule implements OnModuleInit {

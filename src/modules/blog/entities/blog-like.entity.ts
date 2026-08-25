@@ -4,7 +4,9 @@ import { getTimeInt } from '@app/utils';
 
 /** 点赞记录：target_type = article | comment。唯一(user_id,target_type,target_id)。 */
 @Entity('blog_like')
-@Index('uq_like_user_target', ['userId', 'targetType', 'targetId'], { unique: true })
+@Index('uq_like_user_target', ['userId', 'targetType', 'targetId'], {
+  unique: true,
+})
 export class BlogLike {
   @PrimaryColumn()
   id: string = nanoid(16);
