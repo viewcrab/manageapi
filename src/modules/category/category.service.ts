@@ -3,27 +3,24 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, Not } from 'typeorm';
 import { Category } from 'src/entities/category.entity';
 import { getTimeInt } from '../../utils/index';
+import { CategoryRepository } from './category.repository';
 
 @Injectable()
 export class CategoryService {
   constructor(
-    @InjectRepository(Category)
-    private categoryRepository: Repository<Category>,
+    // ✅ Repository 模式：数据访问全部下沉到 CategoryRepository
+    private readonly categoryRepository: CategoryRepository,
   ) {}
 
   // 查找所有 按钮id排序
   async findAll(): Promise<Category[]> {
-    return this.categoryRepository.find({
-      order: { id: 'ASC' }, // 按 ID 排序
-    });
+    return this.categoryRepository.findAll();
   }
   // 查询单个
   async findOne(id: number): Promise<Category> {
-    const category = await this.categoryRepository.findOneBy({ id });
+    const category = await this.categoryRepository.findById(id);
     if (!category) {
       throw new NotFoundException(`分类 ID ${id} 不存在`);
     }
@@ -32,16 +29,14 @@ export class CategoryService {
 
   async create(dto: Category): Promise<Category> {
     // 1. 检查 value 唯一性
-    const exists = await this.categoryRepository.findOneBy({
-      value: dto.value,
-    });
+    const exists = await this.categoryRepository.findByValue(dto.value);
     if (exists) {
       throw new BadRequestException('分类已存在');
     }
 
     let parentPath = '';
     if (dto.pid) {
-      const parent = await this.categoryRepository.findOneBy({ id: dto.pid });
+      const parent = await this.categoryRepository.findById(dto.pid);
       if (!parent) {
         throw new BadRequestException('父级分类不存在');
       }
@@ -50,7 +45,6 @@ export class CategoryService {
 
     // 2. 构建 path：根节点 /1，子节点 /1/3，孙节点 /1/3/7
     const path = dto.pid ? `${parentPath}/${dto.value}` : `${dto.value}`;
-    // 注意：此时还不知道新 id，先用占位符
 
     // 3. 先保存获取 id
     const category = this.categoryRepository.create({
@@ -60,8 +54,6 @@ export class CategoryService {
       createTime: getTimeInt(),
       updateTime: getTimeInt(),
     });
-
-    console.log(category);
     const saved = await this.categoryRepository.save(category);
 
     // 4. 用真实 id 更新 path
@@ -72,9 +64,7 @@ export class CategoryService {
   }
 
   async findTree(): Promise<CategoryTreeItem[]> {
-    const allCategories = await this.categoryRepository.find({
-      order: { id: 'ASC' },
-    });
+    const allCategories = await this.categoryRepository.findAll();
 
     // 转为 Map 提升查找效率
     const categoryMap = new Map<number, CategoryTreeItem>();
@@ -122,30 +112,25 @@ export class CategoryService {
 
   // 搜索路径开头的数据
   async findPathCategories(path: string) {
-    return this.categoryRepository.find({
-      where: {
-        path: Like(`${path}%`), // ✅ 匹配以 "company" 开头的 path
-      },
-    });
+    return this.categoryRepository.findByPathPrefix(path);
   }
+
   /**
    * 更新分类（支持修改 value、pid、label 等）
    */
   async update(id: number, updateDto: Partial<Category>): Promise<Category> {
     // 1. 获取原分类
-    const existing = await this.categoryRepository.findOneBy({ id });
+    const existing = await this.categoryRepository.findById(id);
     if (!existing) {
       throw new NotFoundException(`分类 ID ${id} 不存在`);
     }
 
     // 2. 如果 value 被修改，检查唯一性（排除自己）
     if (updateDto.value !== undefined && updateDto.value !== existing.value) {
-      const duplicate = await this.categoryRepository.findOne({
-        where: {
-          value: updateDto.value,
-          id: Not(id),
-        },
-      });
+      const duplicate = await this.categoryRepository.findByValueExcluding(
+        updateDto.value,
+        id,
+      );
       if (duplicate) {
         throw new BadRequestException(`分类值 "${updateDto.value}" 已存在`);
       }
@@ -157,9 +142,7 @@ export class CategoryService {
       if (updateDto.pid === null || updateDto.pid === 0) {
         newPid = null;
       } else {
-        const parent = await this.categoryRepository.findOneBy({
-          id: updateDto.pid,
-        });
+        const parent = await this.categoryRepository.findById(updateDto.pid);
         if (!parent) {
           throw new BadRequestException('指定的父级分类不存在');
         }
@@ -190,9 +173,7 @@ export class CategoryService {
     // Step 1: 重新计算当前节点的 path
     let newPath = '';
     if (category.pid) {
-      const parent = await this.categoryRepository.findOneBy({
-        id: category.pid,
-      });
+      const parent = await this.categoryRepository.findById(category.pid);
       if (parent) {
         newPath = `${parent.path}/${category.value}`;
       } else {
@@ -206,9 +187,7 @@ export class CategoryService {
     await this.categoryRepository.update(category.id, { path: newPath });
 
     // Step 3: 递归更新所有子节点
-    const children = await this.categoryRepository.find({
-      where: { pid: category.id },
-    });
+    const children = await this.categoryRepository.findByPid(category.id);
 
     for (const child of children) {
       // 临时更新 child 的 path（基于新父 path）
@@ -224,18 +203,18 @@ export class CategoryService {
    */
   async remove(id: number): Promise<void> {
     // 1. 检查分类是否存在
-    const category = await this.categoryRepository.findOneBy({ id });
+    const category = await this.categoryRepository.findById(id);
     if (!category) {
       throw new NotFoundException(`分类 ID ${id} 不存在`);
     }
 
     // 2. 检查是否有子分类
-    const hasChildren = await this.categoryRepository.count({
-      where: { pid: id },
-    });
+    const hasChildren = await this.categoryRepository.countByPid(id);
 
     if (hasChildren > 0) {
-      throw new BadRequestException(`分类 "${category.label}" 下存在子分类，无法删除`);
+      throw new BadRequestException(
+        `分类 "${category.label}" 下存在子分类，无法删除`,
+      );
     }
 
     // 3. 执行删除
@@ -244,18 +223,18 @@ export class CategoryService {
 
   // 或者使用软删除（推荐）
   async softRemove(id: number): Promise<void> {
-    const category = await this.categoryRepository.findOneBy({ id });
+    const category = await this.categoryRepository.findById(id);
     if (!category) {
       throw new NotFoundException(`分类 ID ${id} 不存在`);
     }
 
     // 检查是否有子分类
-    const hasChildren = await this.categoryRepository.count({
-      where: { pid: id },
-    });
+    const hasChildren = await this.categoryRepository.countByPid(id);
 
     if (hasChildren > 0) {
-      throw new BadRequestException(`分类 "${category.label}" 下存在子分类，无法删除`);
+      throw new BadRequestException(
+        `分类 "${category.label}" 下存在子分类，无法删除`,
+      );
     }
 
     // 软删除：可以添加一个 deleted_at 字段，或直接物理删除

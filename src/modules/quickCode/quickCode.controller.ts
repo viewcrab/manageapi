@@ -51,10 +51,32 @@ export class QuickCodeController {
 
   @Get('/group/query')
   @ApiOperation({ summary: '分页查询快码组列表' })
-  @ApiQuery({ name: 'groupLabel', required: false, type: String, description: '快码组名称（模糊搜索）' })
-  @ApiQuery({ name: 'groupValue', required: false, type: String, description: '快码组编码' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页数量', example: 10 })
+  @ApiQuery({
+    name: 'groupLabel',
+    required: false,
+    type: String,
+    description: '快码组名称（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'groupValue',
+    required: false,
+    type: String,
+    description: '快码组编码',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页数量',
+    example: 10,
+  })
   async getGroupList(@Query() query: QueryQuickCodeGroupDto) {
     return this.quickCodeService.findGroupList(query);
   }
@@ -64,7 +86,9 @@ export class QuickCodeController {
   @ApiOperation({ summary: '创建快码组' })
   @ApiBody({ type: CreateQuickCodeGroupDto })
   async groupCreate(@Body() data: CreateQuickCodeGroupDto) {
-    const result = await this.quickCodeService.createGroup(data as QuickCodeGroup);
+    const result = await this.quickCodeService.createGroup(
+      data as QuickCodeGroup,
+    );
     if (data.groupValue) {
       await this.quickCodeCacheService.clearCache(data.groupValue);
     }
@@ -113,7 +137,12 @@ export class QuickCodeController {
 
   @Get('/query')
   @ApiOperation({ summary: '根据快码组编码查询快码列表' })
-  @ApiQuery({ name: 'groupValue', required: true, type: String, description: '快码组编码' })
+  @ApiQuery({
+    name: 'groupValue',
+    required: true,
+    type: String,
+    description: '快码组编码',
+  })
   async getQuickCodeList(@Query('groupValue') groupValue: string) {
     return await this.quickCodeCacheService.findByGroupValue(groupValue);
   }

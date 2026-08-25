@@ -64,11 +64,38 @@ export class AppController {
 
   @Get('/query')
   @ApiOperation({ summary: '分页查询应用列表（公开，供 App 端拉取）' })
-  @ApiQuery({ name: 'appName', required: false, type: String, description: '应用名称（模糊匹配）' })
-  @ApiQuery({ name: 'appCode', required: false, type: String, description: '应用编码' })
-  @ApiQuery({ name: 'appType', required: false, type: String, description: '应用类型（快码 value）' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数', example: 10 })
+  @ApiQuery({
+    name: 'appName',
+    required: false,
+    type: String,
+    description: '应用名称（模糊匹配）',
+  })
+  @ApiQuery({
+    name: 'appCode',
+    required: false,
+    type: String,
+    description: '应用编码',
+  })
+  @ApiQuery({
+    name: 'appType',
+    required: false,
+    type: String,
+    description: '应用类型（快码 value）',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页条数',
+    example: 10,
+  })
   async findAll(@Query() query: QueryAppDto) {
     return this.appService.findAll(query);
   }
@@ -110,9 +137,26 @@ export class AppController {
 
   @Get('/version/query')
   @ApiOperation({ summary: '分页查询某应用版本列表' })
-  @ApiQuery({ name: 'appId', required: true, type: String, description: '应用ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: '页码', example: 1 })
-  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数', example: 10 })
+  @ApiQuery({
+    name: 'appId',
+    required: true,
+    type: String,
+    description: '应用ID',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '页码',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: Number,
+    description: '每页条数',
+    example: 10,
+  })
   async findVersions(@Query() query: QueryAppVersionDto) {
     return this.appService.findVersions(query);
   }

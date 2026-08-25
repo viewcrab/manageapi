@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AppRepository } from './app.repository';
 import { App } from './entities/app.entity';
 import { AppVersion } from './entities/app-version.entity';
 
@@ -14,6 +15,6 @@ import { AppVersion } from './entities/app-version.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([App, AppVersion])],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, AppRepository],
 })
 export class AppMgmtModule {}

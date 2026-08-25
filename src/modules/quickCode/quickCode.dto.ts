@@ -111,12 +111,20 @@ export class QueryQuickCodeGroupDto {
   @IsString()
   groupValue?: string;
 
-  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
+  @ApiPropertyOptional({
+    description: '页码（默认 1）',
+    example: 1,
+    default: 1,
+  })
   @IsOptional()
   @IsInt()
   page?: number = 1;
 
-  @ApiPropertyOptional({ description: '每页条数（默认 10）', example: 10, default: 10 })
+  @ApiPropertyOptional({
+    description: '每页条数（默认 10）',
+    example: 10,
+    default: 10,
+  })
   @IsOptional()
   @IsInt()
   pageSize?: number = 10;

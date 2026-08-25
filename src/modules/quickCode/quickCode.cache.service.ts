@@ -53,20 +53,22 @@ export class QuickCodeCacheService {
   /**
    * 批量获取多个快码组
    */
-  async findByGroupValues(groupValues: string[]): Promise<Map<string, QuickCode[]>> {
+  async findByGroupValues(
+    groupValues: string[],
+  ): Promise<Map<string, QuickCode[]>> {
     const result = new Map<string, QuickCode[]>();
     const cacheKeys = groupValues.map((gv) => `${this.CACHE_PREFIX}${gv}`);
 
     // 批量从 Redis 获取
     try {
       const cachedValues = await this.redis.mget(...cacheKeys);
-      
+
       const uncachedGroups: string[] = [];
-      
+
       for (let i = 0; i < groupValues.length; i++) {
         const groupValue = groupValues[i];
         const cached = cachedValues[i];
-        
+
         if (cached) {
           result.set(groupValue, JSON.parse(cached));
         } else {
@@ -77,7 +79,9 @@ export class QuickCodeCacheService {
       // 查询未命中的快码组
       if (uncachedGroups.length > 0) {
         const dbResults = await Promise.all(
-          uncachedGroups.map((gv) => this.quickCodeService.findByGroupValue(gv)),
+          uncachedGroups.map((gv) =>
+            this.quickCodeService.findByGroupValue(gv),
+          ),
         );
 
         for (let i = 0; i < uncachedGroups.length; i++) {
@@ -88,9 +92,15 @@ export class QuickCodeCacheService {
           // 写入缓存
           const cacheKey = `${this.CACHE_PREFIX}${groupValue}`;
           try {
-            await this.redis.setex(cacheKey, this.CACHE_TTL, JSON.stringify(data));
+            await this.redis.setex(
+              cacheKey,
+              this.CACHE_TTL,
+              JSON.stringify(data),
+            );
           } catch (error) {
-            this.logger.warn(`[QuickCodeCache] 批量写入缓存失败: ${groupValue}`);
+            this.logger.warn(
+              `[QuickCodeCache] 批量写入缓存失败: ${groupValue}`,
+            );
           }
         }
       }

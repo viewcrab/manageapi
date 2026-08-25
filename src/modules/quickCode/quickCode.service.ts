@@ -3,76 +3,44 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, Not } from 'typeorm';
-import {
-  QuickCodeGroup,
-  QuickCode,
-} from '@app/modules/quickCode/quickCode.entity';
+import { QuickCodeGroup, QuickCode } from './quickCode.entity';
 import { getTimeInt } from '../../utils/index';
 import { QueryQuickCodeGroupDto } from './quickCode.dto';
+import { QuickCodeRepository } from './quickCode.repository';
 
 @Injectable()
 export class QuickCodeService {
   constructor(
-    @InjectRepository(QuickCodeGroup)
-    private quickCodeGroupRepository: Repository<QuickCodeGroup>,
-    @InjectRepository(QuickCode)
-    private quickCodeRepository: Repository<QuickCode>,
-  ) { }
+    // ✅ Repository 模式：数据访问全部下沉到 QuickCodeRepository
+    private readonly quickCodeRepository: QuickCodeRepository,
+  ) {}
 
   async createGroup(dto: QuickCodeGroup) {
-    const exists = await this.quickCodeGroupRepository.findOneBy({
-      groupValue: dto.groupValue,
-    });
+    const exists = await this.quickCodeRepository.findGroupByValue(
+      dto.groupValue,
+    );
     if (exists) {
       throw new BadRequestException('快码组已经存在');
     }
 
-    const QuickCode = this.quickCodeGroupRepository.create({
+    const group = this.quickCodeRepository.createGroup({
       ...dto,
       createTime: getTimeInt(),
       updateTime: getTimeInt(),
     });
-    return await this.quickCodeGroupRepository.save(QuickCode);
+    return await this.quickCodeRepository.saveGroup(group);
   }
 
   // 分页查询快码组列表
   async findGroupList(query: QueryQuickCodeGroupDto) {
-    const { groupLabel, groupValue, page = 1, pageSize = 10 } = query;
-
-    const qb = this.quickCodeGroupRepository
-      .createQueryBuilder('group')
-      .orderBy('group.createTime', 'DESC');
-
-    if (groupLabel) {
-      qb.andWhere('group.groupLabel LIKE :groupLabel', {
-        groupLabel: `%${groupLabel}%`,
-      });
-    }
-
-    if (groupValue) {
-      qb.andWhere('group.groupValue LIKE :groupValue', {
-        groupValue: `%${groupValue}%`,
-      });
-    }
-
-    const [items, total] = await qb
-      .skip((page - 1) * pageSize)
-      .take(pageSize)
-      .getManyAndCount();
-
-    return {
-      list: items,
-      total,
-      page,
-      pageSize,
-    };
+    const { page = 1, pageSize = 10 } = query;
+    const { list, total } = await this.quickCodeRepository.findGroupList(query);
+    return { list, total, page, pageSize };
   }
 
   // 更新快码组
   async updateGroup(id: number, dto: Partial<QuickCodeGroup>) {
-    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    const group = await this.quickCodeRepository.findGroupById(id);
     if (!group) {
       throw new NotFoundException('快码组不存在');
     }
@@ -82,20 +50,20 @@ export class QuickCodeService {
       updateTime: getTimeInt(),
     });
 
-    return await this.quickCodeGroupRepository.save(group);
+    return await this.quickCodeRepository.saveGroup(group);
   }
 
   // 删除快码组
   async deleteGroup(id: number) {
-    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    const group = await this.quickCodeRepository.findGroupById(id);
     if (!group) {
       throw new NotFoundException('快码组不存在');
     }
 
     // 检查快码组下是否有快码
-    const quickCodeCount = await this.quickCodeRepository.count({
-      where: { groupCode: group.groupValue },
-    });
+    const quickCodeCount = await this.quickCodeRepository.countByGroupCode(
+      group.groupValue,
+    );
 
     if (quickCodeCount > 0) {
       throw new BadRequestException(
@@ -103,20 +71,17 @@ export class QuickCodeService {
       );
     }
 
-    await this.quickCodeGroupRepository.delete(id);
+    await this.quickCodeRepository.deleteGroup(id);
   }
 
   // 根据 groupValue 查询快码列表
   async findByGroupValue(groupValue: string) {
-    return this.quickCodeRepository.find({
-      where: { groupCode: groupValue },
-      order: { id: 'ASC' },
-    });
+    return this.quickCodeRepository.findByGroupValue(groupValue);
   }
 
   // 删除快码
   async deleteQuickCode(id: number) {
-    const quickCode = await this.quickCodeRepository.findOneBy({ id });
+    const quickCode = await this.quickCodeRepository.findById(id);
     if (!quickCode) {
       throw new NotFoundException('快码不存在');
     }
@@ -126,32 +91,27 @@ export class QuickCodeService {
 
   // 查找所有 按钮id排序
   async findAll(): Promise<QuickCode[]> {
-    return this.quickCodeRepository.find({
-      order: { id: 'ASC' }, // 按 ID 排序
-    });
+    return this.quickCodeRepository.findAll();
   }
   // 查询单个
   async findOne(id: number): Promise<QuickCode> {
-    const QuickCode = await this.quickCodeRepository.findOneBy({ id });
-    if (!QuickCode) {
+    const quickCode = await this.quickCodeRepository.findById(id);
+    if (!quickCode) {
       throw new NotFoundException(`分类 ID ${id} 不存在`);
     }
-    return QuickCode;
+    return quickCode;
   }
-
 
   async create(dto: QuickCode): Promise<QuickCode> {
     // 1. 检查 value 唯一性
-    const exists = await this.quickCodeRepository.findOneBy({
-      value: dto.value,
-    });
+    const exists = await this.quickCodeRepository.findByValue(dto.value);
     if (exists) {
       throw new BadRequestException('分类已存在');
     }
 
     let parentPath = '';
     if (dto.pid) {
-      const parent = await this.quickCodeRepository.findOneBy({ id: dto.pid });
+      const parent = await this.quickCodeRepository.findById(dto.pid);
       if (!parent) {
         throw new BadRequestException('父级分类不存在');
       }
@@ -160,10 +120,9 @@ export class QuickCodeService {
 
     // 2. 构建 path：根节点 /1，子节点 /1/3，孙节点 /1/3/7
     const path = dto.pid ? `${parentPath}/${dto.value}` : `${dto.value}`;
-    // 注意：此时还不知道新 id，先用占位符
 
     // 3. 先保存获取 id
-    const QuickCode = this.quickCodeRepository.create({
+    const code = this.quickCodeRepository.create({
       ...dto,
       pid: dto.pid || null,
       path: '', // 临时空
@@ -171,7 +130,7 @@ export class QuickCodeService {
       updateTime: getTimeInt(),
     });
 
-    const saved = await this.quickCodeRepository.save(QuickCode);
+    const saved = await this.quickCodeRepository.save(code);
     // 4. 用真实 id 更新 path
     const finalPath = path.replace(/\$\{id\}/g, saved.id.toString());
     saved.path = finalPath;
@@ -180,9 +139,7 @@ export class QuickCodeService {
   }
 
   async findTree(): Promise<QuickCodeTreeItem[]> {
-    const allQuickCode = await this.quickCodeRepository.find({
-      order: { id: 'ASC' },
-    });
+    const allQuickCode = await this.quickCodeRepository.findAll();
 
     // 转为 Map 提升查找效率
     const QuickCodeMap = new Map<number, QuickCodeTreeItem>();
@@ -230,22 +187,18 @@ export class QuickCodeService {
 
   // 搜索路径开头的数据
   async findPathCategories(path: string) {
-    return this.quickCodeRepository.find({
-      where: {
-        path: Like(`${path}%`), // ✅ 匹配以 "company" 开头的 path
-      },
-    });
+    return this.quickCodeRepository.findByPathPrefix(path);
   }
+
   /**
    * 更新分类（支持修改 value、pid、label 等）
    */
   async update(updateDto: Partial<QuickCode>): Promise<QuickCode> {
     // 1. 获取原分类
-    const existing = await this.quickCodeRepository.findOneBy({ id: updateDto.id });
+    const existing = await this.quickCodeRepository.findById(updateDto.id);
     if (!existing) {
       throw new NotFoundException(`分类 ID ${updateDto.id} 不存在`);
     }
-    console.log(updateDto, existing);
     if (updateDto.value !== existing.value) {
       throw new BadRequestException('不能修改快码值');
     }
@@ -256,9 +209,7 @@ export class QuickCodeService {
       if (updateDto.pid === null || updateDto.pid === 0) {
         newPid = null;
       } else {
-        const parent = await this.quickCodeRepository.findOneBy({
-          id: updateDto.pid,
-        });
+        const parent = await this.quickCodeRepository.findById(updateDto.pid);
         if (!parent) {
           throw new BadRequestException('指定的父级分类不存在');
         }
@@ -285,29 +236,25 @@ export class QuickCodeService {
     return saved;
   }
 
-  private async rebuildPathAndChildren(QuickCode: QuickCode): Promise<void> {
+  private async rebuildPathAndChildren(code: QuickCode): Promise<void> {
     // Step 1: 重新计算当前节点的 path
     let newPath = '';
-    if (QuickCode.pid) {
-      const parent = await this.quickCodeRepository.findOneBy({
-        id: QuickCode.pid,
-      });
+    if (code.pid) {
+      const parent = await this.quickCodeRepository.findById(code.pid);
       if (parent) {
-        newPath = `${parent.path}/${QuickCode.value}`;
+        newPath = `${parent.path}/${code.value}`;
       } else {
-        newPath = `/${QuickCode.value}`; // 父级被删？降级为根
+        newPath = `/${code.value}`; // 父级被删？降级为根
       }
     } else {
-      newPath = `/${QuickCode.value}`;
+      newPath = `/${code.value}`;
     }
 
     // Step 2: 更新当前节点 path
-    await this.quickCodeRepository.update(QuickCode.id, { path: newPath });
+    await this.quickCodeRepository.update(code.id, { path: newPath });
 
     // Step 3: 递归更新所有子节点
-    const children = await this.quickCodeRepository.find({
-      where: { pid: QuickCode.id },
-    });
+    const children = await this.quickCodeRepository.findByPid(code.id);
 
     for (const child of children) {
       // 临时更新 child 的 path（基于新父 path）
@@ -319,15 +266,13 @@ export class QuickCodeService {
   }
 
   /**
- * 根据 ID 查询快码组（用于缓存清除前获取 groupValue）
- */
+   * 根据 ID 查询快码组（用于缓存清除前获取 groupValue）
+   */
   async findGroupById(id: number): Promise<QuickCodeGroup> {
-    const group = await this.quickCodeGroupRepository.findOneBy({ id });
+    const group = await this.quickCodeRepository.findGroupById(id);
     if (!group) {
       throw new NotFoundException(`快码组 ID ${id} 不存在`);
     }
     return group;
   }
-
-  
 }

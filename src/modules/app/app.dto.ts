@@ -43,41 +43,53 @@ export class UpdateAppDto {
   @ApiProperty({ description: '应用ID' })
   id: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用名称', example: '我的App' })
   appName?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用编码', example: 'my_app' })
   appCode?: string;
 
-  @IsOptional() @IsString()
-  @ApiPropertyOptional({ description: '应用类型（快码 value）', example: 'app' })
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({
+    description: '应用类型（快码 value）',
+    example: 'app',
+  })
   appType?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用描述' })
   description?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '图标文件 id（file_record.id）' })
   iconFileId?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '是否启用：Y / N', example: 'Y' })
   enabled?: 'Y' | 'N';
 }
 
 export class QueryAppDto {
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用名称（模糊搜索）' })
   appName?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用编码（模糊搜索）' })
   appCode?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '应用类型（快码 value，精确匹配）' })
   appType?: string;
 
@@ -131,23 +143,28 @@ export class UpdateAppVersionDto {
   @ApiProperty({ description: '版本ID' })
   id: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '版本号', example: '1.0.0' })
   version?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '更新内容 / changelog' })
   updateContent?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '包文件 id（file_record.id）' })
   packageFileId?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '访问 URL（h5 等）' })
   accessUrl?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   @ApiPropertyOptional({ description: '是否启用：Y / N', example: 'Y' })
   enabled?: 'Y' | 'N';
 }
