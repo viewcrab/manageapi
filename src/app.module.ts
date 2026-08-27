@@ -83,6 +83,7 @@ import { MetricsModule } from '@app/common/metrics/metrics.module';
     AuthModule,
     ScheduleModule.forRoot(),
     FileModule,
+    AppMgmtModule,
     AiModule,
     ArchitectureModule,
     AuditModule,
