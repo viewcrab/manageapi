@@ -1,8 +1,4 @@
 import { Module, MiddlewareConsumer } from '@nestjs/common';
-import { AppController } from './controller/app.controller';
-import { AppService } from './service/app.service';
-import { AboutController } from './controller/about.controller';
-import { AboutService } from './service/about.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UserModule } from '@modules/user/user.module';
@@ -94,8 +90,8 @@ import { MetricsModule } from '@app/common/metrics/metrics.module';
     BlogModule,
     MetricsModule,
   ],
-  controllers: [AppController, AboutController],
-  providers: [AppService, AboutService, JwtStrategy],
+  controllers: [],
+  providers: [JwtStrategy],
 })
 export class AppModule {
   /** 全局请求日志中间件：注入 requestId + 记录请求耗时 */
