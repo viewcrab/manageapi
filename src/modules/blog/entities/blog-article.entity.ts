@@ -1,6 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm';
 import { nanoid } from 'nanoid';
-import { getTimeInt } from '@app/utils';
 
 /**
  * 博客文章：content 存 Markdown 源文本（SSR 端渲染，杜绝 XSS）。
@@ -38,6 +37,15 @@ export class BlogArticle {
     nullable: true,
   })
   coverFileId: string | null = null;
+
+  /** 封面永久免登录地址（perm-anon，生成后直接存储，展示时优先使用） */
+  @Column({
+    name: 'cover_url',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  coverUrl: string | null = null;
 
   @Column({ length: 10, default: 'draft' })
   status: string;

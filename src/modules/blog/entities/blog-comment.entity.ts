@@ -1,6 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm';
 import { nanoid } from 'nanoid';
-import { getTimeInt } from '@app/utils';
 
 /** 博客评论（单层）：status: normal / deleted（软删）。 */
 @Entity('blog_comment')

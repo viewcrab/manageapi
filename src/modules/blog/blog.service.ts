@@ -160,9 +160,10 @@ export class BlogService {
   }
 
   async listTopics(query: QueryTopicDto) {
-    const { userId, page = 1, pageSize = 10 } = query;
+    const { userId, keyword, page = 1, pageSize = 10 } = query;
     const [list, total] = await this.blogRepository.listTopics(
       userId,
+      keyword,
       page,
       pageSize,
     );
@@ -231,6 +232,7 @@ export class BlogService {
       summary: dto.summary ?? null,
       content: dto.content,
       coverFileId: dto.coverFileId || null,
+      coverUrl: dto.coverUrl || null,
       status,
       viewCount: 0,
       likeCount: 0,
@@ -257,6 +259,7 @@ export class BlogService {
     if (dto.topicId !== undefined) article.topicId = dto.topicId || null;
     if (dto.coverFileId !== undefined)
       article.coverFileId = dto.coverFileId || null;
+    if (dto.coverUrl !== undefined) article.coverUrl = dto.coverUrl || null;
     if (dto.status) {
       article.status = dto.status;
       if (dto.status === 'published' && !article.publishTime) {

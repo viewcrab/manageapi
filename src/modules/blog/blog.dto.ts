@@ -38,6 +38,13 @@ export class CreateArticleDto {
   @IsString()
   coverFileId?: string;
 
+  @ApiPropertyOptional({
+    description: '封面永久免登录地址（perm-anon，生成后存储）',
+  })
+  @IsOptional()
+  @IsString()
+  coverUrl?: string;
+
   @ApiPropertyOptional({ example: 'draft', enum: ['draft', 'published'] })
   @IsOptional()
   @IsIn(['draft', 'published'])
@@ -71,6 +78,11 @@ export class UpdateArticleDto {
   @IsOptional()
   @IsString()
   coverFileId?: string;
+
+  @ApiPropertyOptional({ description: '封面永久免登录地址（perm-anon）' })
+  @IsOptional()
+  @IsString()
+  coverUrl?: string;
 
   @ApiPropertyOptional({ example: 'published', enum: ['draft', 'published'] })
   @IsOptional()
@@ -190,6 +202,11 @@ export class QueryTopicDto {
   @IsOptional()
   @IsString()
   userId?: string;
+
+  @ApiPropertyOptional({ description: '关键词（name 模糊搜索）' })
+  @IsOptional()
+  @IsString()
+  keyword?: string;
 
   @ApiPropertyOptional({ example: 1 })
   @IsOptional()

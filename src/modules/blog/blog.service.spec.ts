@@ -456,7 +456,7 @@ describe('BlogService', () => {
       expect(result.list[0].author).toEqual(
         expect.objectContaining({ id: 'user_1' }),
       );
-      expect(repo.listTopics).toHaveBeenCalledWith(undefined, 1, 10);
+      expect(repo.listTopics).toHaveBeenCalledWith(undefined, undefined, 1, 10);
     });
   });
 

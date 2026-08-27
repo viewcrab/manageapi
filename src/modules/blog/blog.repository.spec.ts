@@ -137,9 +137,23 @@ describe('BlogRepository', () => {
   });
 
   describe('ensureTables', () => {
-    it('执行 5 条 DDL', async () => {
+    it('执行 5 条 DDL + 幂等补齐 cover_url', async () => {
+      // 列已存在：仅多 1 次列检查，不执行 ALTER
+      dataSource.query.mockResolvedValue([{ c: '1' }]);
       await repository.ensureTables();
-      expect(dataSource.query).toHaveBeenCalledTimes(5);
+      expect(dataSource.query).toHaveBeenCalledTimes(6);
+      expect(dataSource.query).not.toHaveBeenCalledWith(
+        expect.stringContaining('ADD COLUMN `cover_url`'),
+      );
+
+      // 列缺失：追加 ALTER 补齐
+      dataSource.query.mockReset();
+      dataSource.query.mockResolvedValue([{ c: '0' }]);
+      await repository.ensureTables();
+      expect(dataSource.query).toHaveBeenCalledTimes(7);
+      expect(dataSource.query).toHaveBeenLastCalledWith(
+        expect.stringContaining('ADD COLUMN `cover_url` VARCHAR(255)'),
+      );
     });
   });
 
@@ -171,14 +185,19 @@ describe('BlogRepository', () => {
       expect(repository.saveTopic({} as BlogTopic)).resolves.toBeDefined();
     });
 
-    it('listTopics 支持按用户过滤', async () => {
+    it('listTopics 支持按用户/关键词过滤', async () => {
       qbs.topic.getManyAndCount.mockResolvedValue([[], 0]);
-      await repository.listTopics(undefined, 1, 10);
+      await repository.listTopics(undefined, undefined, 1, 10);
       expect(qbs.topic.andWhere).not.toHaveBeenCalled();
-      await repository.listTopics('user_1', 1, 10);
+      await repository.listTopics('user_1', undefined, 1, 10);
       expect(qbs.topic.andWhere).toHaveBeenCalledWith(
         'topic.userId = :userId',
         { userId: 'user_1' },
+      );
+      await repository.listTopics(undefined, 'AI', 1, 10);
+      expect(qbs.topic.andWhere).toHaveBeenLastCalledWith(
+        'topic.name LIKE :kw',
+        { kw: '%AI%' },
       );
     });
 

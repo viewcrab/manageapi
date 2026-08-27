@@ -1,6 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm';
 import { nanoid } from 'nanoid';
-import { getTimeInt } from '@app/utils';
 
 /**
  * 博客专题（系列）：每个用户可创建多个专题，专题聚合多篇文章组成系列。

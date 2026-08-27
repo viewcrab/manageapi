@@ -1,6 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm';
 import { nanoid } from 'nanoid';
-import { getTimeInt } from '@app/utils';
 
 /** 点赞记录：target_type = article | comment。唯一(user_id,target_type,target_id)。 */
 @Entity('blog_like')

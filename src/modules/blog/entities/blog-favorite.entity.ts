@@ -1,6 +1,5 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm';
 import { nanoid } from 'nanoid';
-import { getTimeInt } from '@app/utils';
 
 /** 收藏记录：唯一(user_id, article_id)。 */
 @Entity('blog_favorite')

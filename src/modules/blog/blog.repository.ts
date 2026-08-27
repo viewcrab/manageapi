@@ -140,6 +140,24 @@ export class BlogRepository {
         UNIQUE KEY \`uq_fav_user_article\` (\`user_id\`,\`article_id\`)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
     `);
+
+    await this.ensureBlogColumns();
+  }
+
+  /** 幂等：blog_article 补齐 cover_url（封面永久免登录地址，perm-anon） */
+  private async ensureBlogColumns() {
+    const rows: any[] = await this.dataSource.query(
+      `SELECT COUNT(*) AS c FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'blog_article'
+         AND column_name = 'cover_url'`,
+    );
+    if (parseInt(rows[0]?.c || '0', 10) === 0) {
+      await this.dataSource.query(
+        `ALTER TABLE \`blog_article\`
+          ADD COLUMN \`cover_url\` VARCHAR(255) NULL DEFAULT NULL
+            COMMENT '封面永久免登录地址（perm-anon）' AFTER \`cover_file_id\``,
+      );
+    }
   }
 
   // ============================================================
@@ -180,11 +198,17 @@ export class BlogRepository {
   }
 
   /** 分页专题（仅已发布） */
-  async listTopics(userId: string | undefined, page: number, pageSize: number) {
+  async listTopics(
+    userId: string | undefined,
+    keyword: string | undefined,
+    page: number,
+    pageSize: number,
+  ) {
     const qb = this.topicRepo
       .createQueryBuilder('topic')
       .where("topic.status = 'published'");
     if (userId) qb.andWhere('topic.userId = :userId', { userId });
+    if (keyword) qb.andWhere('topic.name LIKE :kw', { kw: `%${keyword}%` });
     qb.orderBy('topic.sort', 'ASC')
       .addOrderBy('topic.createTime', 'DESC')
       .skip((page - 1) * pageSize)
