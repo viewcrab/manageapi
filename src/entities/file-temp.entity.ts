@@ -34,6 +34,10 @@ export class FileTemp {
   @Column({ type: 'int', unsigned: true })
   size: number;
 
+  /** 访问次数（默认 0，每次被实际访问 +1） */
+  @Column({ name: 'access_count', type: 'int', unsigned: true, default: 0 })
+  accessCount: number;
+
   /** 上传意图标识：'Y' 想要永久 / 'N' 仅临时。仅作记录，不影响手动转永久 */
   @Column({ name: 'permanent_intent', type: 'char', length: 1 })
   permanentIntent: string;

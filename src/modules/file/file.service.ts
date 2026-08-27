@@ -16,11 +16,16 @@ import {
   QueryFileDto,
   QueryTempFileDto,
   BatchAccessDto,
+  CreateAddressDto,
 } from './file.dto';
 import { FileRepository } from './file.repository';
 
 /** 临时文件有效期（秒）：2 小时 */
 const TEMP_EXPIRE_SECONDS = 2 * 60 * 60;
+/** 临时图片有效期（秒）：1 小时 */
+const TEMP_IMAGE_EXPIRE_SECONDS = 60 * 60;
+/** 地址体系：临时地址时效（秒）：1 小时 */
+const ADDR_TEMP_EXPIRE_SECONDS = 60 * 60;
 /** 500MB 上传大小限制 */
 export const MAX_FILE_SIZE = 500 * 1024 * 1024;
 
@@ -69,7 +74,50 @@ export class FileService {
     if (!file) {
       throw new BadRequestException('文件不能为空');
     }
+    return this.saveTempFile(
+      file,
+      TEMP_EXPIRE_SECONDS,
+      permanentIntent === 'Y' ? 'Y' : 'N',
+    );
+  }
 
+  /**
+   * 上传临时图片：入临时区 + 临时库，但时效只有 1 小时
+   * 返回免登录临时地址 /api/file/temp-access/:tempId（@Public，过期返回 410）
+   * @param file multer File 对象（controller 已用 fileFilter 限定 image/*）
+   */
+  async uploadTempImage(file: Express.Multer.File): Promise<{
+    tempId: string;
+    tempUrl: string;
+    expireAt: number;
+    permanentIntent: string;
+    originalName: string;
+    size: number;
+    mimeType: string;
+  }> {
+    if (!file) {
+      throw new BadRequestException('文件不能为空');
+    }
+    return this.saveTempFile(file, TEMP_IMAGE_EXPIRE_SECONDS, 'N');
+  }
+
+  /**
+   * 落临时区公共逻辑：保存物理文件路径到 file_temp 并返回临时访问信息
+   * @param expireSeconds 有效期秒数（普通文件 2h，临时图片 1h）
+   */
+  private async saveTempFile(
+    file: Express.Multer.File,
+    expireSeconds: number,
+    permanentIntent: string,
+  ): Promise<{
+    tempId: string;
+    tempUrl: string;
+    expireAt: number;
+    permanentIntent: string;
+    originalName: string;
+    size: number;
+    mimeType: string;
+  }> {
     const now = getTimeInt();
     // multer(busboy) 默认用 latin1 解码 multipart 文件名，浏览器实际发送的是 UTF-8 字节，
     // 直接用 file.originalname 会导致中文文件名乱码，需将 latin1 串转回 UTF-8 还原
@@ -87,8 +135,8 @@ export class FileService {
       storagePath: relPath,
       mimeType: file.mimetype,
       size: file.size,
-      permanentIntent: permanentIntent === 'Y' ? 'Y' : 'N',
-      expireAt: now + TEMP_EXPIRE_SECONDS,
+      permanentIntent,
+      expireAt: now + expireSeconds,
       createTime: now,
       updateTime: now,
     });
@@ -96,7 +144,7 @@ export class FileService {
 
     return {
       tempId: saved.id,
-      // 临时访问走接口，由后端校验过期，2 小时后返回 410
+      // 临时访问走接口，由后端校验过期，过期后返回 410
       tempUrl: `/api/file/temp-access/${saved.id}`,
       expireAt: saved.expireAt,
       permanentIntent: saved.permanentIntent,
@@ -173,9 +221,10 @@ export class FileService {
   // ============================ 生成访问地址（永久文件）============================
 
   /**
-   * 生成「2 小时有效的临时访问地址」：accessCount +1，updateTime 刷新
+   * 生成「2 小时有效的临时访问地址」：仅创建令牌，不计访问数
    * 不返回 /static/ 真实路径，而是创建一条 FileAccessToken 令牌，
    * 返回 /api/file/temp-stream/:tokenId，由公开流接口校验过期后回源。
+   * 访问计数在「文件真正被访问」时 +1（见 incrementAccess）。
    */
   async access(id: string): Promise<{
     url: string;
@@ -197,11 +246,6 @@ export class FileService {
     });
     await this.fileRepository.saveToken(token);
 
-    // 访问计数 +1，刷新最后访问时间
-    record.accessCount += 1;
-    record.updateTime = now;
-    await this.fileRepository.saveRecord(record);
-
     return {
       url: `/api/file/temp-stream/${token.id}`,
       accessCount: record.accessCount,
@@ -210,9 +254,10 @@ export class FileService {
   }
 
   /**
-   * 生成「永久访问地址」（无时限）：accessCount +1，updateTime 刷新
+   * 生成「永久访问地址」（无时限）：仅返回稳定接口，不计访问数
    * 同样不返回 /static/ 真实路径，而是返回 /api/file/perm-stream/:id 稳定接口，
    * 该接口按 fileId 查询后流式返回，不暴露物理存储结构。
+   * 访问计数在「文件真正被访问」时 +1（见 incrementAccess）。
    */
   async accessPermanent(id: string): Promise<{
     url: string;
@@ -222,14 +267,26 @@ export class FileService {
     if (!record) {
       throw new NotFoundException('文件不存在');
     }
-    const now = getTimeInt();
-    record.accessCount += 1;
-    record.updateTime = now;
-    await this.fileRepository.saveRecord(record);
     return {
       url: `/api/file/perm-stream/${record.id}`,
       accessCount: record.accessCount,
     };
+  }
+
+  /**
+   * 文件被实际访问时计数：accessCount +1，updateTime 刷新为当前时间
+   * 由流接口（temp-stream / perm-stream）在校验通过、即将发送文件前调用
+   */
+  async incrementAccess(id: string): Promise<void> {
+    await this.fileRepository.incrementRecordAccess(id, getTimeInt());
+  }
+
+  /**
+   * 临时文件被实际访问时计数：accessCount +1，updateTime 刷新为当前时间
+   * 由流接口（temp-access）在校验通过、即将发送文件前调用
+   */
+  async incrementTempAccess(id: string): Promise<void> {
+    await this.fileRepository.incrementTempAccess(id, getTimeInt());
   }
 
   /**
@@ -293,16 +350,105 @@ export class FileService {
     return { type, total: ids.length, success, failed, results };
   }
 
+  // ============================ 生成地址（4 种类型）============================
+
+  /**
+   * 生成地址（登录后调用）：为储存区文件创建一条 token 型地址
+   * perm-anon 免登录永久 / perm-auth 登录永久 / temp-auth 1h登录 / temp-anon 1h免登
+   * perm 类无时限（expireAt=0），temp 类 1 小时；auth 类访问需携带 JWT（?token= 或 Header）
+   * 关键：访问接口只认登记过的 token，不认 file id —— 未生成的地址无法访问
+   */
+  async createAddress(dto: CreateAddressDto): Promise<{
+    type: string;
+    tokenId: string;
+    url: string;
+    expireAt: number;
+  }> {
+    const record = await this.fileRepository.findRecordById(dto.id);
+    if (!record) {
+      throw new NotFoundException('文件不存在');
+    }
+    const now = getTimeInt();
+    const isPerm = dto.type === 'perm-anon' || dto.type === 'perm-auth';
+    const isAuth = dto.type === 'perm-auth' || dto.type === 'temp-auth';
+    const expireAt = isPerm ? 0 : now + ADDR_TEMP_EXPIRE_SECONDS;
+
+    const token = this.fileRepository.createToken({
+      fileId: record.id,
+      type: dto.type,
+      expireAt,
+      createTime: now,
+    });
+    const saved = await this.fileRepository.saveToken(token);
+
+    return {
+      type: saved.type as string,
+      tokenId: saved.id,
+      // 登录地址访问时需携带 JWT（?token= 或 Authorization 头）
+      url: isAuth
+        ? `/api/file/addr/auth/${saved.id}`
+        : `/api/file/addr/public/${saved.id}`,
+      expireAt: saved.expireAt,
+    };
+  }
+
+  /**
+   * 地址流访问：按 token 解析文件（未登记的 token / 类型不匹配 → 无效）
+   * @param expectedAuth true=仅接受登录型地址；false=仅接受免登型地址
+   */
+  async getAddressFileForStream(
+    tokenId: string,
+    expectedAuth: boolean,
+  ): Promise<{
+    absPath: string;
+    originalName: string;
+    mimeType: string;
+    expired: boolean;
+    fileId: string;
+  }> {
+    const token = await this.fileRepository.findTokenById(tokenId);
+    if (!token || !token.type) {
+      throw new NotFoundException('地址不存在或无效');
+    }
+    const validTypes = ['perm-anon', 'perm-auth', 'temp-auth', 'temp-anon'];
+    if (!validTypes.includes(token.type)) {
+      throw new NotFoundException('地址不存在或无效');
+    }
+    const isAuth = token.type === 'perm-auth' || token.type === 'temp-auth';
+    if (isAuth !== expectedAuth) {
+      throw new NotFoundException('地址不存在或无效');
+    }
+    const record = await this.fileRepository.findRecordById(token.fileId);
+    if (!record) {
+      throw new NotFoundException('文件不存在');
+    }
+    const expired = token.expireAt !== 0 && token.expireAt <= getTimeInt();
+    const absPath = path.join(this.uploadsRoot, record.storagePath);
+    return {
+      absPath,
+      originalName: record.originalName,
+      mimeType: this._resolveMimeType(
+        record.originalName,
+        record.storageName,
+        record.mimeType,
+      ),
+      expired,
+      fileId: record.id,
+    };
+  }
+
   /**
    * 临时令牌流访问：校验 token 是否过期，返回永久文件流所需信息
    * 过期 → expired=true（由 controller 抛 410 Gone）
    * 不存在 → 抛 NotFoundException
+   * fileId 供流接口在发送文件前调用 incrementAccess 计数
    */
   async getAccessTokenFile(tokenId: string): Promise<{
     absPath: string;
     originalName: string;
     mimeType: string;
     expired: boolean;
+    fileId: string;
   }> {
     const token = await this.fileRepository.findTokenById(tokenId);
     if (!token) {
@@ -319,6 +465,7 @@ export class FileService {
       originalName: record.originalName,
       mimeType: record.mimeType,
       expired,
+      fileId: record.id,
     };
   }
 
@@ -402,11 +549,15 @@ export class FileService {
     return { list, total, page, pageSize };
   }
 
-  /** 临时文件分页列表：默认只返回未过期 */
+  /** 临时文件分页列表：默认只返回未过期，每条附带免登录临时地址 tempUrl */
   async findTempList(query: QueryTempFileDto) {
     const { page = 1, pageSize = 10 } = query;
     const { list, total } = await this.fileRepository.findTempList(query);
-    return { list, total, page, pageSize };
+    const items = list.map((t) => ({
+      ...t,
+      tempUrl: `/api/file/temp-access/${t.id}`,
+    }));
+    return { list: items, total, page, pageSize };
   }
 
   // ============================ 详情 ============================

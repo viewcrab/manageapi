@@ -26,7 +26,21 @@ export class FileAccessToken {
   @Column({ name: 'file_id', length: 16 })
   fileId: string;
 
-  /** 过期时间（秒级时间戳），now + 2*3600 */
+  /** 地址类型：
+   * perm-anon 免登录永久 / perm-auth 登录永久
+   * temp-auth 1 小时登录 / temp-anon 1 小时免登
+   * NULL = 旧版 2 小时免登临时地址（历史数据）
+   */
+  @Column({
+    name: 'type',
+    type: 'char',
+    length: 12,
+    nullable: true,
+    default: null,
+  })
+  type: string | null;
+
+  /** 过期时间（秒级时间戳）：0=永久（无时限）；临时地址 now + 3600 */
   @Column({ name: 'expire_at', type: 'int', unsigned: true })
   expireAt: number;
 

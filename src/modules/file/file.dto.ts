@@ -7,7 +7,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -22,6 +21,31 @@ export class ConfirmDto {
   @IsString()
   @IsNotEmpty({ message: 'tempId 不能为空' })
   tempId: string;
+}
+
+/** 地址类型：
+ * perm-anon 免登录永久 / perm-auth 登录永久
+ * temp-auth 1 小时登录 / temp-anon 1 小时免登
+ */
+export type AddressType = 'perm-anon' | 'perm-auth' | 'temp-auth' | 'temp-anon';
+
+/** 生成地址 DTO：为储存区文件创建一条 token 型地址（未生成无法访问） */
+export class CreateAddressDto {
+  @ApiProperty({ description: '储存区文件ID' })
+  @IsString()
+  @IsNotEmpty({ message: 'id 不能为空' })
+  id: string;
+
+  @ApiProperty({
+    description:
+      '地址类型：perm-anon 免登录永久 / perm-auth 登录永久(?token=) / temp-auth 1小时登录 / temp-anon 1小时免登',
+    enum: ['perm-anon', 'perm-auth', 'temp-auth', 'temp-anon'],
+    example: 'perm-anon',
+  })
+  @IsIn(['perm-anon', 'perm-auth', 'temp-auth', 'temp-anon'], {
+    message: 'type 必须是 perm-anon/perm-auth/temp-auth/temp-anon',
+  })
+  type: AddressType;
 }
 
 /**

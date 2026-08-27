@@ -1,7 +1,7 @@
 // file.repository.ts
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, DeepPartial } from 'typeorm';
+import { Repository, LessThan, And, Not, DeepPartial } from 'typeorm';
 import { FileTemp } from '@app/entities/file-temp.entity';
 import { FileRecord } from './entities/file-record.entity';
 import { FileAccessToken } from './entities/file-access-token.entity';
@@ -78,6 +78,12 @@ export class FileRepository {
       .getMany();
   }
 
+  /** 临时文件实际访问：accessCount 原子 +1（SQL 自增防并发丢失），并刷新最后访问时间 */
+  async incrementTempAccess(id: string, now: number) {
+    await this.tempRepo.increment({ id }, 'accessCount', 1);
+    await this.tempRepo.update({ id }, { updateTime: now });
+  }
+
   // ============================ 永久文件 ============================
 
   createRecord(partial: DeepPartial<FileRecord>): FileRecord {
@@ -94,6 +100,12 @@ export class FileRepository {
 
   deleteRecord(id: string) {
     return this.recordRepo.delete({ id });
+  }
+
+  /** 永久文件实际访问：accessCount 原子 +1（SQL 自增防并发丢失），并刷新最后访问时间 */
+  async incrementRecordAccess(id: string, now: number) {
+    await this.recordRepo.increment({ id }, 'accessCount', 1);
+    await this.recordRepo.update({ id }, { updateTime: now });
   }
 
   /** 永久文件分页 */
@@ -130,8 +142,10 @@ export class FileRepository {
     return this.tokenRepo.findOneBy({ id });
   }
 
-  /** 删除过期访问令牌（仅删记录，令牌无物理文件） */
+  /** 删除过期访问令牌（仅删记录，令牌无物理文件；永久令牌 expireAt=0 不删） */
   deleteExpiredTokens(now: number) {
-    return this.tokenRepo.delete({ expireAt: LessThan(now) });
+    return this.tokenRepo.delete({
+      expireAt: And(Not(0), LessThan(now)),
+    });
   }
 }

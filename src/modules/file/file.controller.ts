@@ -28,11 +28,13 @@ import * as path from 'path';
 import { nanoid } from 'nanoid';
 import type { Response } from 'express';
 import { FileService, MAX_FILE_SIZE } from './file.service';
+import { Public } from '@app/common/decorators/public.decorator';
 import {
   ConfirmDto,
   QueryFileDto,
   QueryTempFileDto,
   BatchAccessDto,
+  CreateAddressDto,
 } from './file.dto';
 
 /** uploads 根目录绝对路径 */
@@ -107,6 +109,42 @@ export class FileController {
     return this.fileService.upload(file, permanentIntent);
   }
 
+  /**
+   * 上传临时图片（需登录）
+   * 入临时区但时效只有 1 小时，返回免登录临时地址 /api/file/temp-access/:tempId
+   * 仅接受 image/* 类型文件（fileFilter 拦截）
+   */
+  @Post('/temp-image')
+  @ApiOperation({ summary: '上传临时图片（1 小时有效，免登录访问）' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary', description: '图片文件' },
+      },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: tempStorage,
+      limits: { fileSize: MAX_FILE_SIZE },
+      fileFilter: (_req, file, cb) => {
+        if (!file.mimetype.startsWith('image/')) {
+          return cb(new BadRequestException('仅支持上传图片文件'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadTempImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('文件不能为空');
+    }
+    return this.fileService.uploadTempImage(file);
+  }
+
   /** 转永久（确认入库 / 手动变永久）*/
   @Post('/confirm')
   @ApiOperation({ summary: '手动转永久（确认入库）' })
@@ -151,9 +189,70 @@ export class FileController {
   }
 
   /**
-   * 临时令牌流访问（不校验 JWT，临时 URL 可被前端 <img> 直接访问）
+   * 生成地址（登录）：为储存区文件创建 token 型地址，四种类型可选
+   * 关键：访问接口只认登记过的 token —— 未生成的地址无法访问
+   */
+  @Post('/address')
+  @ApiOperation({ summary: '生成地址（免登录永久/登录永久/1h登录/1h免登）' })
+  @ApiBody({ type: CreateAddressDto, description: '生成地址请求体' })
+  async createAddress(@Body() dto: CreateAddressDto) {
+    return this.fileService.createAddress(dto);
+  }
+
+  /**
+   * 免登录地址流访问（@Public）：只认登记过的 token（perm-anon/temp-anon）
+   * 未生成或类型不匹配 → 404；临时地址过期（1h）→ 410；实际访问计数 +1
+   */
+  @Public()
+  @Get('/addr/public/:tokenId')
+  @ApiOperation({ summary: '免登录地址流访问（perm-anon/temp-anon）' })
+  @ApiParam({ name: 'tokenId', type: String, description: '地址令牌ID' })
+  async addrPublic(@Param('tokenId') tokenId: string, @Res() res: Response) {
+    const info = await this.fileService.getAddressFileForStream(tokenId, false);
+    if (info.expired) {
+      throw new GoneException('临时地址已过期');
+    }
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('文件不存在');
+    }
+    await this.fileService.incrementAccess(info.fileId);
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    return res.sendFile(info.absPath);
+  }
+
+  /**
+   * 登录地址流访问（需登录，token 可放 ?token= 或 Header）：只认登记过的 token（perm-auth/temp-auth）
+   * 未生成或类型不匹配 → 404；临时地址过期（1h）→ 410；实际访问计数 +1
+   */
+  @Get('/addr/auth/:tokenId')
+  @ApiOperation({ summary: '登录地址流访问（perm-auth/temp-auth，需 JWT）' })
+  @ApiParam({ name: 'tokenId', type: String, description: '地址令牌ID' })
+  async addrAuth(@Param('tokenId') tokenId: string, @Res() res: Response) {
+    const info = await this.fileService.getAddressFileForStream(tokenId, true);
+    if (info.expired) {
+      throw new GoneException('临时地址已过期');
+    }
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('文件不存在');
+    }
+    await this.fileService.incrementAccess(info.fileId);
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    return res.sendFile(info.absPath);
+  }
+
+  /**
+   * 临时令牌流访问（免登录，临时 URL 可被前端 <img> 直接访问）
    * 校验 token 未过期后流式返回文件，过期返回 410 Gone
    */
+  @Public()
   @Get('/temp-stream/:tokenId')
   @ApiOperation({ summary: '临时地址流访问（2 小时过期校验）' })
   @ApiParam({ name: 'tokenId', type: String, description: '临时访问令牌ID' })
@@ -165,6 +264,8 @@ export class FileController {
     if (!fs.existsSync(info.absPath)) {
       throw new GoneException('文件不存在');
     }
+    // 实际访问计数 +1（文件被真实读取才计）
+    await this.fileService.incrementAccess(info.fileId);
     res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
@@ -174,9 +275,10 @@ export class FileController {
   }
 
   /**
-   * 永久地址流访问（不校验 JWT，稳定 URL 可被前端 <img> 直接访问）
-   * 按 fileId 流式返回，无时限，不暴露 /static/ 真实路径
+   * 永久地址流访问（免登录，稳定 URL 可被前端 <img> / 外部分享直接访问）
+   * 按 fileId 流式返回，无时限，不暴露 /static/ 真实路径；实际访问计数 +1
    */
+  @Public()
   @Get('/perm-stream/:id')
   @ApiOperation({ summary: '永久地址流访问（无时限）' })
   @ApiParam({ name: 'id', type: String, description: '文件ID' })
@@ -185,6 +287,8 @@ export class FileController {
     if (!fs.existsSync(info.absPath)) {
       throw new GoneException('文件不存在');
     }
+    // 实际访问计数 +1（文件被真实读取才计）
+    await this.fileService.incrementAccess(id);
     const stat = fs.statSync(info.absPath);
     res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
     res.setHeader(
@@ -310,9 +414,10 @@ export class FileController {
   }
 
   /**
-   * 临时文件流访问（不校验 JWT，临时 URL 可被前端 <img> 直接访问）
+   * 临时文件流访问（免登录，临时 URL 可被前端 <img> 直接访问）
    * 校验未过期后返回文件流，过期返回 410 Gone
    */
+  @Public()
   @Get('/temp-access/:tempId')
   @ApiOperation({ summary: '临时文件流访问（2 小时过期校验）' })
   @ApiParam({ name: 'tempId', type: String, description: '临时文件ID' })
@@ -324,6 +429,8 @@ export class FileController {
     if (!fs.existsSync(info.absPath)) {
       throw new GoneException('临时文件不存在');
     }
+    // 实际访问计数 +1（文件被真实读取才计）
+    await this.fileService.incrementTempAccess(tempId);
     res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
