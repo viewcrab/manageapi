@@ -151,3 +151,6 @@ http://localhost:3000/api-docs
 - 集成更多第三方服务
 - 添加 WebSocket 功能
 - 实现更复杂的业务逻辑
+
+
+pm2 start dist/main.js   --name "api"   --env production   --instances 1   --exec-mode fork
