@@ -1,6 +1,6 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
-  "rootDir": ".",
+  "rootDir": "..",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
@@ -11,6 +11,7 @@
     "^@modules/(.*)$": "<rootDir>/src/modules/$1",
     "^@common/(.*)$": "<rootDir>/src/common/$1",
     "^@utils/(.*)$": "<rootDir>/src/utils/$1",
-    "^@config/(.*)$": "<rootDir>/src/config/$1"
+    "^@config/(.*)$": "<rootDir>/src/config/$1",
+    "^src/(.*)$": "<rootDir>/src/$1"
   }
 }

@@ -19,6 +19,7 @@ import { AiModule } from '@modules/ai/ai.module';
 import { RedisModule } from '@modules/redis/redis.module';
 import { ArchitectureModule } from '@modules/architecture/architecture.module';
 import { AuditModule } from '@modules/audit/audit.module';
+import { EmployeeModule } from '@modules/employee/employee.module';
 import { BlogModule } from '@modules/blog/blog.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 import { MetricsModule } from '@app/common/metrics/metrics.module';
@@ -88,6 +89,7 @@ import { MetricsModule } from '@app/common/metrics/metrics.module';
     ArchitectureModule,
     AuditModule,
     BlogModule,
+    EmployeeModule,
     MetricsModule,
   ],
   controllers: [],

@@ -19,5 +19,6 @@ import { FileAccessToken } from './entities/file-access-token.entity';
   imports: [TypeOrmModule.forFeature([FileTemp, FileRecord, FileAccessToken])],
   controllers: [FileController],
   providers: [FileService, FileRepository],
+  exports: [FileService, FileRepository],
 })
 export class FileModule {}

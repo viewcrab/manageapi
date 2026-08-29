@@ -12,7 +12,7 @@ export class Architecture {
   @Column({ length: 100 })
   name: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   parentId: string | null;
 
   @ManyToOne(() => Architecture, (architecture) => architecture.children, {
@@ -20,7 +20,7 @@ export class Architecture {
   })
   parent: Architecture;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   ownerId: string | null;
 
   @ManyToOne(() => User, (user) => user.id, { nullable: true })

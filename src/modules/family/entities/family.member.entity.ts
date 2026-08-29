@@ -30,7 +30,7 @@ export class FamilyMember {
   @ManyToOne(() => User, (user) => user.id)
   user: UserInfo;
 
-  @Column({ default: MemberStatus.PENDING })
+  @Column({ type: 'int', default: MemberStatus.PENDING })
   status: MemberStatus;
 
   @Column({ default: 'member' })

@@ -23,7 +23,7 @@ export class AuditNodeTemplate {
   @Column({ name: 'node_order', type: 'int' })
   nodeOrder: number;
 
-  @Column({ name: 'node_type', length: 20, default: NodeType.APPROVE })
+  @Column({ name: 'node_type', type: 'varchar', length: 20, default: NodeType.APPROVE })
   nodeType: NodeType;
 
   @Column({ type: 'char', length: 1, default: NodeStrategy.ANY })

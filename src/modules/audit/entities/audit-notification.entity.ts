@@ -18,7 +18,7 @@ export class AuditNotification {
   @Column({ name: 'receiver_id', length: 255 })
   receiverId: string;
 
-  @Column({ name: 'type', length: 20 })
+  @Column({ name: 'type', type: 'varchar', length: 20 })
   type: NotificationType;
 
   @Column({ length: 255 })

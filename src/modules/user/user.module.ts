@@ -34,6 +34,6 @@ import { UserRepository } from './user.repository';
     JwtStrategy,
     QrLoginService,
   ],
-  exports: [UserService],
+  exports: [UserService, UserRepository],
 })
 export class UserModule {}

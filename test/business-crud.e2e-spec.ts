@@ -5,7 +5,7 @@
 // - 严格断言：未携带 token 的受保护路由必须返回 401（无需 DB 即可验证）
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule } from './../src/app.module';
 
 describe('业务模块 CRUD (e2e)', () => {

@@ -45,6 +45,11 @@ export const CODE_NAMES: Record<string, string> = {
   'category:manage': '分类管理',
   // 快捷码模块
   'quickCode:manage': '快捷码管理',
+  // 员工管理模块
+  'employee:create': '创建员工',
+  'employee:update': '更新员工信息',
+  'employee:delete': '删除员工',
+  'employee:manage': '员工管理',
 };
 
 /**
@@ -62,4 +67,5 @@ export const DOMAIN_NAMES: Record<string, string> = {
   blog: '博客模块',
   category: '分类模块',
   quickCode: '快捷码模块',
+  employee: '员工管理模块',
 };

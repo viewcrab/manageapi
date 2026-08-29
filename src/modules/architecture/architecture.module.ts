@@ -14,6 +14,7 @@ import { UserModule } from '../user/user.module';
   ],
   controllers: [ArchitectureController],
   providers: [ArchitectureService, ArchitectureRepository],
+  exports: [ArchitectureService, ArchitectureRepository],
 })
 export class ArchitectureModule implements OnModuleInit {
   constructor(private readonly architectureService: ArchitectureService) {}

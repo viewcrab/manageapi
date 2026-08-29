@@ -26,7 +26,7 @@ export class AuditNodeInstance {
   @Column({ name: 'node_order', type: 'int' })
   nodeOrder: number;
 
-  @Column({ name: 'node_type', length: 20 })
+  @Column({ name: 'node_type', type: 'varchar', length: 20 })
   nodeType: NodeType;
 
   @Column({ type: 'char', length: 1 })
