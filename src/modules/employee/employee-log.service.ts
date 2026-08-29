@@ -42,7 +42,11 @@ export class EmployeeLogService {
 
   /** 操作人记录 */
   async findByOperator(operatorId: string, page: number, pageSize: number) {
-    const res = await this.logRepository.findByOperator(operatorId, page, pageSize);
+    const res = await this.logRepository.findByOperator(
+      operatorId,
+      page,
+      pageSize,
+    );
     return { ...res, list: res.list.map((l) => this.toVo(l)) };
   }
 

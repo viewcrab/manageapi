@@ -21,10 +21,7 @@ import {
   EmployeeLogVo,
   CheckUserVo,
 } from './vo/employee.vo';
-import {
-  EMPLOYEE_STATUS,
-  EMPLOYEE_ACTION,
-} from './employee.constants';
+import { EMPLOYEE_STATUS, EMPLOYEE_ACTION } from './employee.constants';
 import {
   generateEmployeeNo,
   encryptBankCard,
@@ -59,7 +56,10 @@ export class EmployeeService {
   // ============================================================
   // 创建员工
   // ============================================================
-  async create(dto: CreateEmployeeDto, operatorId: string): Promise<EmployeeVo> {
+  async create(
+    dto: CreateEmployeeDto,
+    operatorId: string,
+  ): Promise<EmployeeVo> {
     // 1. 校验用户存在且启用
     const user = await this.userRepository.findById(dto.userId);
     if (!user || user.enabled !== 'Y') {
@@ -67,8 +67,9 @@ export class EmployeeService {
     }
 
     // 2. 校验该用户是否已是员工
-    const existing =
-      await this.employeeRepository.findByUserIdIncludeDeleted(dto.userId);
+    const existing = await this.employeeRepository.findByUserIdIncludeDeleted(
+      dto.userId,
+    );
     if (existing) {
       throw new ConflictException('该用户已是员工');
     }
@@ -154,7 +155,9 @@ export class EmployeeService {
 
     // 工号唯一性（变更时）
     if (dto.employeeNo && dto.employeeNo !== emp.employeeNo) {
-      if (await this.employeeRepository.existsByEmployeeNo(dto.employeeNo, userId)) {
+      if (
+        await this.employeeRepository.existsByEmployeeNo(dto.employeeNo, userId)
+      ) {
         throw new ConflictException('工号已存在');
       }
     }
@@ -162,10 +165,15 @@ export class EmployeeService {
     // 架构变更
     let architectureChanged = false;
     let toArchitectureId = emp.architectureId;
-    if (dto.architectureId !== undefined && dto.architectureId !== emp.architectureId) {
+    if (
+      dto.architectureId !== undefined &&
+      dto.architectureId !== emp.architectureId
+    ) {
       architectureChanged = true;
       if (dto.architectureId) {
-        const arch = await this.architectureRepository.findById(dto.architectureId);
+        const arch = await this.architectureRepository.findById(
+          dto.architectureId,
+        );
         if (!arch) {
           throw new NotFoundException('架构不存在');
         }
@@ -174,7 +182,10 @@ export class EmployeeService {
     }
 
     // 上级变更
-    if (dto.supervisorId !== undefined && dto.supervisorId !== emp.supervisorId) {
+    if (
+      dto.supervisorId !== undefined &&
+      dto.supervisorId !== emp.supervisorId
+    ) {
       if (dto.supervisorId) {
         await this.validateSupervisor(userId, dto.supervisorId);
       }
@@ -199,9 +210,12 @@ export class EmployeeService {
       entryDate: dto.entryDate ?? emp.entryDate,
       status: dto.status ?? emp.status,
       resignDate,
-      positionCode: dto.positionCode !== undefined ? dto.positionCode : emp.positionCode,
+      positionCode:
+        dto.positionCode !== undefined ? dto.positionCode : emp.positionCode,
       positionLevelCode:
-        dto.positionLevelCode !== undefined ? dto.positionLevelCode : emp.positionLevelCode,
+        dto.positionLevelCode !== undefined
+          ? dto.positionLevelCode
+          : emp.positionLevelCode,
       architectureId: toArchitectureId,
       supervisorId:
         dto.supervisorId !== undefined
@@ -212,10 +226,14 @@ export class EmployeeService {
       bankCardNo:
         bankCardEncrypted !== undefined ? bankCardEncrypted : emp.bankCardNo,
       bankName: dto.bankName !== undefined ? dto.bankName : emp.bankName,
-      bankBranch: dto.bankBranch !== undefined ? dto.bankBranch : emp.bankBranch,
+      bankBranch:
+        dto.bankBranch !== undefined ? dto.bankBranch : emp.bankBranch,
       bankAccountName:
-        dto.bankAccountName !== undefined ? dto.bankAccountName : emp.bankAccountName,
-      bankProvince: dto.bankProvince !== undefined ? dto.bankProvince : emp.bankProvince,
+        dto.bankAccountName !== undefined
+          ? dto.bankAccountName
+          : emp.bankAccountName,
+      bankProvince:
+        dto.bankProvince !== undefined ? dto.bankProvince : emp.bankProvince,
       bankCity: dto.bankCity !== undefined ? dto.bankCity : emp.bankCity,
     };
 
@@ -302,7 +320,8 @@ export class EmployeeService {
   }
 
   async restore(userId: string, operatorId: string): Promise<EmployeeDetailVo> {
-    const emp = await this.employeeRepository.findByUserIdIncludeDeleted(userId);
+    const emp =
+      await this.employeeRepository.findByUserIdIncludeDeleted(userId);
     if (!emp) {
       throw new NotFoundException('员工不存在');
     }
@@ -346,7 +365,8 @@ export class EmployeeService {
     const levelLabels = await this.buildLevelLabels([emp.positionLevelCode]);
     const base = this.toVo(emp, positionLabels);
 
-    const attachments = await this.employeeAttachmentRepository.findByUserId(userId);
+    const attachments =
+      await this.employeeAttachmentRepository.findByUserId(userId);
     const subordinates = await this.employeeRepository.findSubordinates(userId);
     const subordinateVos = await this.buildSubordinateVos(subordinates);
 
@@ -386,7 +406,8 @@ export class EmployeeService {
         message: '用户不存在或已禁用',
       };
     }
-    const emp = await this.employeeRepository.findByUserIdIncludeDeleted(userId);
+    const emp =
+      await this.employeeRepository.findByUserIdIncludeDeleted(userId);
     if (emp) {
       return {
         available: false,
@@ -457,9 +478,7 @@ export class EmployeeService {
     groupValue: string,
     codes: (string | null)[],
   ): Promise<Map<string, string>> {
-    const values = Array.from(
-      new Set(codes.filter((c): c is string => !!c)),
-    );
+    const values = Array.from(new Set(codes.filter((c): c is string => !!c)));
     const map = new Map<string, string>();
     if (values.length === 0) return map;
     const list = await this.quickCodeCacheService.findByGroupValue(groupValue);
@@ -506,9 +525,7 @@ export class EmployeeService {
   }
 
   /** 下级列表组装（批量取岗位标签，防 N+1） */
-  private async buildSubordinateVos(
-    list: Employee[],
-  ): Promise<EmployeeVo[]> {
+  private async buildSubordinateVos(list: Employee[]): Promise<EmployeeVo[]> {
     const positionLabels = await this.buildPositionLabels(
       list.map((e) => e.positionCode),
     );

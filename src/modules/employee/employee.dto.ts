@@ -19,12 +19,18 @@ const ATTACHMENT_CATEGORY_VALUES = Object.values(ATTACHMENT_CATEGORY);
 
 /** 创建员工 DTO */
 export class CreateEmployeeDto {
-  @ApiProperty({ description: '用户ID（关联 user.id）', example: 'nanoid_16_chars' })
+  @ApiProperty({
+    description: '用户ID（关联 user.id）',
+    example: 'nanoid_16_chars',
+  })
   @IsNotEmpty({ message: 'userId 不能为空' })
   @IsString({ message: 'userId 必须是字符串' })
   userId: string;
 
-  @ApiPropertyOptional({ description: '工号（不传则自动生成）', example: 'EMP26000001' })
+  @ApiPropertyOptional({
+    description: '工号（不传则自动生成）',
+    example: 'EMP26000001',
+  })
   @IsOptional()
   @IsString({ message: 'employeeNo 必须是字符串' })
   @MaxLength(32, { message: 'employeeNo 不能超过32个字符' })
@@ -35,13 +41,19 @@ export class CreateEmployeeDto {
   @IsDateString({}, { message: 'entryDate 必须是日期字符串 YYYY-MM-DD' })
   entryDate: string;
 
-  @ApiPropertyOptional({ description: '岗位编码（POSITION 快码 value）', example: 'BACKEND' })
+  @ApiPropertyOptional({
+    description: '岗位编码（POSITION 快码 value）',
+    example: 'BACKEND',
+  })
   @IsOptional()
   @IsString({ message: 'positionCode 必须是字符串' })
   @MaxLength(50, { message: 'positionCode 不能超过50个字符' })
   positionCode?: string;
 
-  @ApiPropertyOptional({ description: '职级编码（POSITION_LEVEL 快码 value）', example: 'P6' })
+  @ApiPropertyOptional({
+    description: '职级编码（POSITION_LEVEL 快码 value）',
+    example: 'P6',
+  })
   @IsOptional()
   @IsString({ message: 'positionLevelCode 必须是字符串' })
   @MaxLength(50, { message: 'positionLevelCode 不能超过50个字符' })
@@ -52,7 +64,10 @@ export class CreateEmployeeDto {
   @IsString({ message: 'architectureId 必须是字符串' })
   architectureId?: string;
 
-  @ApiPropertyOptional({ description: '直属上级用户ID', example: 'nanoid_16_chars' })
+  @ApiPropertyOptional({
+    description: '直属上级用户ID',
+    example: 'nanoid_16_chars',
+  })
   @IsOptional()
   @IsString({ message: 'supervisorId 必须是字符串' })
   supervisorId?: string;
@@ -69,7 +84,10 @@ export class CreateEmployeeDto {
   @MaxLength(100, { message: 'workEmail 不能超过100个字符' })
   workEmail?: string;
 
-  @ApiPropertyOptional({ description: '银行卡号（将 AES-256-GCM 加密存储）', example: '6222021234567890' })
+  @ApiPropertyOptional({
+    description: '银行卡号（将 AES-256-GCM 加密存储）',
+    example: '6222021234567890',
+  })
   @IsOptional()
   @IsString({ message: 'bankCardNo 必须是字符串' })
   bankCardNo?: string;
@@ -141,7 +159,10 @@ export class UpdateEmployeeDto {
   @IsDateString({}, { message: 'entryDate 必须是日期字符串 YYYY-MM-DD' })
   entryDate?: string;
 
-  @ApiPropertyOptional({ description: '状态', enum: ['probation', 'active', 'resigned'] })
+  @ApiPropertyOptional({
+    description: '状态',
+    enum: ['probation', 'active', 'resigned'],
+  })
   @IsOptional()
   @IsIn(['probation', 'active', 'resigned'], { message: 'status 不合法' })
   status?: string;
@@ -151,13 +172,19 @@ export class UpdateEmployeeDto {
   @IsDateString({}, { message: 'resignDate 必须是日期字符串 YYYY-MM-DD' })
   resignDate?: string;
 
-  @ApiPropertyOptional({ description: '岗位编码（POSITION 快码 value）', example: 'BACKEND' })
+  @ApiPropertyOptional({
+    description: '岗位编码（POSITION 快码 value）',
+    example: 'BACKEND',
+  })
   @IsOptional()
   @IsString({ message: 'positionCode 必须是字符串' })
   @MaxLength(50, { message: 'positionCode 不能超过50个字符' })
   positionCode?: string;
 
-  @ApiPropertyOptional({ description: '职级编码（POSITION_LEVEL 快码 value）', example: 'P6' })
+  @ApiPropertyOptional({
+    description: '职级编码（POSITION_LEVEL 快码 value）',
+    example: 'P6',
+  })
   @IsOptional()
   @IsString({ message: 'positionLevelCode 必须是字符串' })
   @MaxLength(50, { message: 'positionLevelCode 不能超过50个字符' })
@@ -168,7 +195,10 @@ export class UpdateEmployeeDto {
   @IsString({ message: 'architectureId 必须是字符串' })
   architectureId?: string;
 
-  @ApiPropertyOptional({ description: '直属上级用户ID', example: 'nanoid_16_chars' })
+  @ApiPropertyOptional({
+    description: '直属上级用户ID',
+    example: 'nanoid_16_chars',
+  })
   @IsOptional()
   @IsString({ message: 'supervisorId 必须是字符串' })
   supervisorId?: string;
@@ -185,7 +215,10 @@ export class UpdateEmployeeDto {
   @MaxLength(100, { message: 'workEmail 不能超过100个字符' })
   workEmail?: string;
 
-  @ApiPropertyOptional({ description: '银行卡号（将 AES-256-GCM 加密存储）', example: '6222021234567890' })
+  @ApiPropertyOptional({
+    description: '银行卡号（将 AES-256-GCM 加密存储）',
+    example: '6222021234567890',
+  })
   @IsOptional()
   @IsString({ message: 'bankCardNo 必须是字符串' })
   bankCardNo?: string;
@@ -250,7 +283,10 @@ export class ResignEmployeeDto {
 
 /** 列表查询 DTO */
 export class QueryEmployeeDto {
-  @ApiPropertyOptional({ description: '通用关键字（OR 匹配工号/姓名/账号）', example: '张' })
+  @ApiPropertyOptional({
+    description: '通用关键字（OR 匹配工号/姓名/账号）',
+    example: '张',
+  })
   @IsOptional()
   @IsString({ message: 'keyword 必须是字符串' })
   keyword?: string;
@@ -260,7 +296,10 @@ export class QueryEmployeeDto {
   @IsString({ message: 'architectureId 必须是字符串' })
   architectureId?: string;
 
-  @ApiPropertyOptional({ description: '状态', enum: ['probation', 'active', 'resigned'] })
+  @ApiPropertyOptional({
+    description: '状态',
+    enum: ['probation', 'active', 'resigned'],
+  })
   @IsOptional()
   @IsIn(['probation', 'active', 'resigned'], { message: 'status 不合法' })
   status?: string;
@@ -270,24 +309,38 @@ export class QueryEmployeeDto {
   @IsString({ message: 'positionCode 必须是字符串' })
   positionCode?: string;
 
-  @ApiPropertyOptional({ description: '入职日期起（含）', example: '2026-01-01' })
+  @ApiPropertyOptional({
+    description: '入职日期起（含）',
+    example: '2026-01-01',
+  })
   @IsOptional()
   @IsDateString({}, { message: 'entryDateStart 必须是日期字符串' })
   entryDateStart?: string;
 
-  @ApiPropertyOptional({ description: '入职日期止（含）', example: '2026-12-31' })
+  @ApiPropertyOptional({
+    description: '入职日期止（含）',
+    example: '2026-12-31',
+  })
   @IsOptional()
   @IsDateString({}, { message: 'entryDateEnd 必须是日期字符串' })
   entryDateEnd?: string;
 
-  @ApiPropertyOptional({ description: '页码（默认 1）', example: 1, default: 1 })
+  @ApiPropertyOptional({
+    description: '页码（默认 1）',
+    example: 1,
+    default: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ description: '每页数量（默认 10，最大 100）', example: 10, default: 10 })
+  @ApiPropertyOptional({
+    description: '每页数量（默认 10，最大 100）',
+    example: 10,
+    default: 10,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -295,12 +348,21 @@ export class QueryEmployeeDto {
   @Max(100)
   pageSize?: number;
 
-  @ApiPropertyOptional({ description: '排序字段', enum: ['entryDate', 'gmtModified', 'employeeNo'] })
+  @ApiPropertyOptional({
+    description: '排序字段',
+    enum: ['entryDate', 'gmtModified', 'employeeNo'],
+  })
   @IsOptional()
-  @IsIn(['entryDate', 'gmtModified', 'employeeNo'], { message: 'sortBy 不合法' })
+  @IsIn(['entryDate', 'gmtModified', 'employeeNo'], {
+    message: 'sortBy 不合法',
+  })
   sortBy?: string;
 
-  @ApiPropertyOptional({ description: '排序方向', enum: ['asc', 'desc'], default: 'desc' })
+  @ApiPropertyOptional({
+    description: '排序方向',
+    enum: ['asc', 'desc'],
+    default: 'desc',
+  })
   @IsOptional()
   @IsIn(['asc', 'desc'], { message: 'sortOrder 不合法' })
   sortOrder?: 'asc' | 'desc';
@@ -313,7 +375,10 @@ export class UploadAttachmentDto {
   @IsString({ message: 'userId 必须是字符串' })
   userId: string;
 
-  @ApiProperty({ description: '文件ID（file_record.id）', example: 'nanoid_16_chars' })
+  @ApiProperty({
+    description: '文件ID（file_record.id）',
+    example: 'nanoid_16_chars',
+  })
   @IsNotEmpty({ message: 'fileId 不能为空' })
   @IsString({ message: 'fileId 必须是字符串' })
   fileId: string;
@@ -333,7 +398,11 @@ export class UploadAttachmentDto {
   @MaxLength(500, { message: 'description 不能超过500个字符' })
   description?: string;
 
-  @ApiPropertyOptional({ description: '是否必填', example: true, default: false })
+  @ApiPropertyOptional({
+    description: '是否必填',
+    example: true,
+    default: false,
+  })
   @IsOptional()
   isRequired?: boolean;
 }

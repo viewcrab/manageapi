@@ -102,7 +102,10 @@ export class EmployeeAttachmentService {
     userId: string,
     category: string,
   ): Promise<EmployeeAttachmentVo[]> {
-    const list = await this.attachmentRepository.findByCategory(userId, category);
+    const list = await this.attachmentRepository.findByCategory(
+      userId,
+      category,
+    );
     return list.map((a) => this.toVo(a));
   }
 

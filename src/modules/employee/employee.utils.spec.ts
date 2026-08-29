@@ -75,9 +75,11 @@ describe('checkCycle', () => {
 
   it('should detect indirect cycle', async () => {
     const repo = {
-      findByUserId: jest.fn(async (id: string) => {
-        if (id === 'user_2') return { userId: 'user_2', supervisorId: 'user_3' };
-        if (id === 'user_3') return { userId: 'user_3', supervisorId: 'user_1' };
+      findByUserId: jest.fn((id: string) => {
+        if (id === 'user_2')
+          return { userId: 'user_2', supervisorId: 'user_3' };
+        if (id === 'user_3')
+          return { userId: 'user_3', supervisorId: 'user_1' };
         return null;
       }),
     } as any;
@@ -86,8 +88,9 @@ describe('checkCycle', () => {
 
   it('should return false for acyclic chain', async () => {
     const repo = {
-      findByUserId: jest.fn(async (id: string) => {
-        if (id === 'user_2') return { userId: 'user_2', supervisorId: 'user_3' };
+      findByUserId: jest.fn((id: string) => {
+        if (id === 'user_2')
+          return { userId: 'user_2', supervisorId: 'user_3' };
         if (id === 'user_3') return { userId: 'user_3', supervisorId: null };
         return null;
       }),

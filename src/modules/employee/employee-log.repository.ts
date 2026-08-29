@@ -28,7 +28,12 @@ export class EmployeeLogRepository {
     userId: string,
     page: number,
     pageSize: number,
-  ): Promise<{ list: EmployeeLog[]; total: number; page: number; pageSize: number }> {
+  ): Promise<{
+    list: EmployeeLog[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
     const [list, total] = await this.repo.findAndCount({
       where: { userId, isDeleted: 0 },
       order: { gmtCreate: 'DESC' },
@@ -43,7 +48,12 @@ export class EmployeeLogRepository {
     operatorId: string,
     page: number,
     pageSize: number,
-  ): Promise<{ list: EmployeeLog[]; total: number; page: number; pageSize: number }> {
+  ): Promise<{
+    list: EmployeeLog[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
     const [list, total] = await this.repo.findAndCount({
       where: { operatorId, isDeleted: 0 },
       order: { gmtCreate: 'DESC' },

@@ -115,9 +115,12 @@ export class EmployeeRepository {
   }
 
   /** 分页列表：LEFT JOIN user / architecture / supervisor */
-  async findList(
-    query: QueryEmployeeDto,
-  ): Promise<{ list: Employee[]; total: number; page: number; pageSize: number }> {
+  async findList(query: QueryEmployeeDto): Promise<{
+    list: Employee[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
     const {
       keyword,
       architectureId,
@@ -260,10 +263,7 @@ export class EmployeeRepository {
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
-      const employee = queryRunner.manager.create(
-        Employee,
-        input.employeeData,
-      );
+      const employee = queryRunner.manager.create(Employee, input.employeeData);
       const saved = await queryRunner.manager.save(employee);
 
       if (input.architectureId) {

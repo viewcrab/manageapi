@@ -29,13 +29,14 @@ import { UploadAttachmentDto } from './employee.dto';
 @Controller('/api/employee/attachment')
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class EmployeeAttachmentController {
-  constructor(
-    private readonly attachmentService: EmployeeAttachmentService,
-  ) {}
+  constructor(private readonly attachmentService: EmployeeAttachmentService) {}
 
   @RequirePermission('employee:update')
   @Post('/upload')
-  @ApiOperation({ summary: '上传附件', description: 'fileId 为 file_record.id，文件名/大小从文件记录读取' })
+  @ApiOperation({
+    summary: '上传附件',
+    description: 'fileId 为 file_record.id，文件名/大小从文件记录读取',
+  })
   @ApiBody({ type: UploadAttachmentDto })
   @ApiResponse({ status: 201, description: '上传成功' })
   upload(
@@ -49,10 +50,7 @@ export class EmployeeAttachmentController {
   @Delete('/:id')
   @ApiOperation({ summary: '删除附件', description: '逻辑删除' })
   @ApiParam({ name: 'id', type: 'string', description: '附件ID' })
-  remove(
-    @Param('id') id: string,
-    @CurrentUserId() operatorId: string,
-  ) {
+  remove(@Param('id') id: string, @CurrentUserId() operatorId: string) {
     return this.attachmentService.delete(id, operatorId);
   }
 
@@ -69,7 +67,10 @@ export class EmployeeAttachmentController {
   @ApiOperation({ summary: '按分类查询附件' })
   @ApiParam({ name: 'userId', type: 'string', description: '用户ID' })
   @ApiQuery({ name: 'category', required: true, description: '附件分类' })
-  byCategory(@Param('userId') userId: string, @Query('category') category: string) {
+  byCategory(
+    @Param('userId') userId: string,
+    @Query('category') category: string,
+  ) {
     return this.attachmentService.findByCategory(userId, category);
   }
 }

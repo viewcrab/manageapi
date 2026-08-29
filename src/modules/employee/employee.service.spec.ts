@@ -119,8 +119,11 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserIdIncludeDeleted.mockResolvedValue(null);
       employeeRepo.existsByEmployeeNo.mockResolvedValue(false);
       employeeRepo.findLastEmployeeNoByPrefix.mockResolvedValue(null);
-      employeeRepo.createEmployeeTx.mockImplementation(async ({ employeeData }) =>
-        makeEmployee({ userId: employeeData.userId, employeeNo: employeeData.employeeNo }),
+      employeeRepo.createEmployeeTx.mockImplementation(({ employeeData }) =>
+        makeEmployee({
+          userId: employeeData.userId,
+          employeeNo: employeeData.employeeNo,
+        }),
       );
 
       const result = await service.create(
@@ -161,7 +164,7 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserIdIncludeDeleted.mockResolvedValue(null);
       employeeRepo.findLastEmployeeNoByPrefix.mockResolvedValue('EMP26000001');
       employeeRepo.existsByEmployeeNo.mockResolvedValue(false);
-      employeeRepo.createEmployeeTx.mockImplementation(async ({ employeeData }) =>
+      employeeRepo.createEmployeeTx.mockImplementation(({ employeeData }) =>
         makeEmployee({ employeeNo: employeeData.employeeNo }),
       );
 
@@ -170,7 +173,9 @@ describe('EmployeeService', () => {
         'op',
       );
       expect(result.employeeNo).toBe('EMP26000002');
-      expect(employeeRepo.existsByEmployeeNo).toHaveBeenCalledWith('EMP26000002');
+      expect(employeeRepo.existsByEmployeeNo).toHaveBeenCalledWith(
+        'EMP26000002',
+      );
     });
 
     it('should throw error when employee_no exists', async () => {
@@ -183,7 +188,11 @@ describe('EmployeeService', () => {
       employeeRepo.existsByEmployeeNo.mockResolvedValue(true);
       await expect(
         service.create(
-          { userId: 'user_100', entryDate: '2026-01-01', employeeNo: 'EMP26000001' },
+          {
+            userId: 'user_100',
+            entryDate: '2026-01-01',
+            employeeNo: 'EMP26000001',
+          },
           'op',
         ),
       ).rejects.toThrow(ConflictException);
@@ -199,7 +208,11 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserId.mockResolvedValue(null); // 上级不存在
       await expect(
         service.create(
-          { userId: 'user_100', entryDate: '2026-01-01', supervisorId: 'user_999' },
+          {
+            userId: 'user_100',
+            entryDate: '2026-01-01',
+            supervisorId: 'user_999',
+          },
           'op',
         ),
       ).rejects.toThrow(NotFoundException);
@@ -213,7 +226,7 @@ describe('EmployeeService', () => {
       });
       employeeRepo.findByUserIdIncludeDeleted.mockResolvedValue(null);
       // 上级 user_200 的上级链最终指向 user_100（自己）
-      employeeRepo.findByUserId.mockImplementation(async (id: string) => {
+      employeeRepo.findByUserId.mockImplementation((id: string) => {
         if (id === 'user_200') {
           return makeEmployee({ userId: 'user_200', supervisorId: 'user_100' });
         }
@@ -224,7 +237,11 @@ describe('EmployeeService', () => {
       });
       await expect(
         service.create(
-          { userId: 'user_100', entryDate: '2026-01-01', supervisorId: 'user_200' },
+          {
+            userId: 'user_100',
+            entryDate: '2026-01-01',
+            supervisorId: 'user_200',
+          },
           'op',
         ),
       ).rejects.toThrow(BadRequestException);
@@ -240,13 +257,17 @@ describe('EmployeeService', () => {
       employeeRepo.existsByEmployeeNo.mockResolvedValue(false);
       employeeRepo.findLastEmployeeNoByPrefix.mockResolvedValue(null);
       let passedData: any;
-      employeeRepo.createEmployeeTx.mockImplementation(async (input) => {
+      employeeRepo.createEmployeeTx.mockImplementation((input) => {
         passedData = input.employeeData;
         return makeEmployee({ bankCardNo: input.employeeData.bankCardNo });
       });
 
       await service.create(
-        { userId: 'user_100', entryDate: '2026-01-01', bankCardNo: '6222021234567890' },
+        {
+          userId: 'user_100',
+          entryDate: '2026-01-01',
+          bankCardNo: '6222021234567890',
+        },
         'op',
       );
       expect(passedData.bankCardNo).not.toBe('6222021234567890');
@@ -277,7 +298,9 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserId.mockResolvedValue(emp);
       archRepo.findById.mockResolvedValue({ id: 'arch_2', name: '新架构' });
       employeeRepo.updateEmployeeTx.mockResolvedValue(undefined);
-      employeeRepo.findDetail.mockResolvedValue(makeEmployee({ architectureId: 'arch_2' }));
+      employeeRepo.findDetail.mockResolvedValue(
+        makeEmployee({ architectureId: 'arch_2' }),
+      );
       attachmentRepo.findByUserId.mockResolvedValue([]);
       employeeRepo.findSubordinates.mockResolvedValue([]);
 
@@ -294,9 +317,15 @@ describe('EmployeeService', () => {
 
     it('should throw conflict when version mismatch', async () => {
       employeeRepo.findByUserId.mockResolvedValue(makeEmployee({ version: 1 }));
-      employeeRepo.updateEmployeeTx.mockRejectedValue(new ConflictException('数据已被其他操作修改'));
+      employeeRepo.updateEmployeeTx.mockRejectedValue(
+        new ConflictException('数据已被其他操作修改'),
+      );
       await expect(
-        service.update('user_100', { userId: 'user_100', status: 'active' }, 'op'),
+        service.update(
+          'user_100',
+          { userId: 'user_100', status: 'active' },
+          'op',
+        ),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -306,12 +335,19 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserId.mockResolvedValue(makeEmployee());
       employeeRepo.resignTx.mockResolvedValue(undefined);
       employeeRepo.findDetail.mockResolvedValue(
-        makeEmployee({ status: EMPLOYEE_STATUS.RESIGNED, resignDate: '2026-06-30' }),
+        makeEmployee({
+          status: EMPLOYEE_STATUS.RESIGNED,
+          resignDate: '2026-06-30',
+        }),
       );
       attachmentRepo.findByUserId.mockResolvedValue([]);
       employeeRepo.findSubordinates.mockResolvedValue([]);
 
-      const result = await service.resign('user_100', { reason: '个人原因' }, 'op');
+      const result = await service.resign(
+        'user_100',
+        { reason: '个人原因' },
+        'op',
+      );
       expect(employeeRepo.resignTx).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 'user_100', remark: '个人原因' }),
       );
@@ -322,9 +358,9 @@ describe('EmployeeService', () => {
       employeeRepo.findByUserId.mockResolvedValue(
         makeEmployee({ status: EMPLOYEE_STATUS.RESIGNED }),
       );
-      await expect(
-        service.resign('user_100', {}, 'op'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.resign('user_100', {}, 'op')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -337,7 +373,9 @@ describe('EmployeeService', () => {
     });
 
     it('should handle restore correctly', async () => {
-      employeeRepo.findByUserIdIncludeDeleted.mockResolvedValue(makeEmployee({ isDeleted: 1 }));
+      employeeRepo.findByUserIdIncludeDeleted.mockResolvedValue(
+        makeEmployee({ isDeleted: 1 }),
+      );
       employeeRepo.restoreEmployeeTx.mockResolvedValue(undefined);
       employeeRepo.findDetail.mockResolvedValue(makeEmployee({ isDeleted: 0 }));
       attachmentRepo.findByUserId.mockResolvedValue([]);
@@ -391,7 +429,9 @@ describe('EmployeeService', () => {
 
       const result = await service.findDetail('user_100');
       expect(result.attachments.length).toBe(1);
-      expect(result.attachments[0].fileUrl).toBe('/api/file/perm-stream/file_1');
+      expect(result.attachments[0].fileUrl).toBe(
+        '/api/file/perm-stream/file_1',
+      );
       expect(result.subordinates).toEqual([]);
     });
 

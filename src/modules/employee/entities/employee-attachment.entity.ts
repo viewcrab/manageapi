@@ -33,7 +33,12 @@ export class EmployeeAttachment {
   category: string;
 
   /** 分类显示名 */
-  @Column({ type: 'varchar', name: 'category_label', length: 50, nullable: true })
+  @Column({
+    type: 'varchar',
+    name: 'category_label',
+    length: 50,
+    nullable: true,
+  })
   categoryLabel: string | null;
 
   /** 关联 file_record.id */

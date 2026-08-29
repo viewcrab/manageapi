@@ -1,10 +1,5 @@
 // src/modules/employee/entities/employee-log.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column, CreateDateColumn } from 'typeorm';
 import { nanoid } from 'nanoid';
 
 /**

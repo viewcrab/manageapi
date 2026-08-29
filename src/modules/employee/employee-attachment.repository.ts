@@ -29,7 +29,10 @@ export class EmployeeAttachmentRepository {
   }
 
   /** 按分类查询 */
-  findByCategory(userId: string, category: string): Promise<EmployeeAttachment[]> {
+  findByCategory(
+    userId: string,
+    category: string,
+  ): Promise<EmployeeAttachment[]> {
     return this.repo.find({
       where: { userId, category, isDeleted: 0 },
       order: { sortOrder: 'ASC', gmtCreate: 'ASC' },

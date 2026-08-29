@@ -22,9 +22,16 @@ const BANK_CARD_KEY = crypto
 export function encryptBankCard(cardNo: string): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', BANK_CARD_KEY, iv);
-  const encrypted = Buffer.concat([cipher.update(cardNo, 'utf8'), cipher.final()]);
+  const encrypted = Buffer.concat([
+    cipher.update(cardNo, 'utf8'),
+    cipher.final(),
+  ]);
   const authTag = cipher.getAuthTag();
-  return [iv.toString('base64'), authTag.toString('base64'), encrypted.toString('base64')].join(':');
+  return [
+    iv.toString('base64'),
+    authTag.toString('base64'),
+    encrypted.toString('base64'),
+  ].join(':');
 }
 
 /** AES-256-GCM 解密银行卡号 */
