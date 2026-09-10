@@ -140,6 +140,24 @@ export class UpdateUserDto {
   system?: string;
 }
 
+// 更新个人资料 DTO（App 端「我的」页自助修改，只放行昵称与头像）
+export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  @ApiPropertyOptional({ description: '昵称', example: '大螃蟹之家' })
+  nickname?: string;
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({
+    description:
+      '头像地址。传文件接口 /api/file/confirm 返回的 permanentUrl（/api/file/perm-stream/:id），传空串表示清空头像',
+    example: '/api/file/perm-stream/abc123',
+  })
+  avatar?: string;
+}
+
 // 查询用户列表 DTO
 export class QueryUserDto {
   @IsOptional()

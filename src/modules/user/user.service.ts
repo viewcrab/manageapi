@@ -8,7 +8,12 @@ import { User } from '@app/entities/user.entity';
 import { JwtService } from '@nestjs/jwt';
 import { getTimeInt } from '@app/utils';
 import { encryptPassword } from '@app/utils/md5';
-import { CreateUserDto, UpdateUserDto, QueryUserDto } from './user.dto';
+import {
+  CreateUserDto,
+  UpdateUserDto,
+  UpdateProfileDto,
+  QueryUserDto,
+} from './user.dto';
 import { decryptWithPrivateKey } from '@app/utils/rsa.utils';
 import { privateKey } from '@app/config/rsaKey';
 import { WebSocketGatewayService } from '../websocket/websocket.gateway';
@@ -90,6 +95,28 @@ export class UserService {
     });
 
     return this.userRepository.save(user);
+  }
+
+  /**
+   * 更新当前登录用户的个人资料（App「我的」页自助修改昵称/头像）。
+   *
+   * 只放行 nickname / avatar：账号、手机号、启用状态属于管理端字段，
+   * 走 /api/user/update（@RequirePermission('user:manage')），这里放开会越权。
+   * 用局部 update 而不是「加载实体 → save」：findById 不带 pwd（select:false），
+   * 整实体 save 有把密码列写成空的风险（同类问题见 update() 里显式回填 pwd 的注释）。
+   */
+  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserVo> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    const patch: Partial<User> = { updateTime: getTimeInt() };
+    if (dto.nickname !== undefined) patch.nickname = dto.nickname;
+    if (dto.avatar !== undefined) patch.avatar = dto.avatar;
+    await this.userRepository.update(userId, patch);
+
+    return this.findOne(userId);
   }
 
   // 删除用户（软删除）

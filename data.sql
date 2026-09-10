@@ -234,6 +234,7 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `user_id` varchar(255) NOT NULL,
   `billing_time` int(10) unsigned NOT NULL DEFAULT 1787150464,
   `billing_desc` varchar(500) DEFAULT NULL,
+  `member` varchar(50) DEFAULT NULL,
   `enabled` varchar(255) NOT NULL DEFAULT 'Y',
   `update_time` int(10) unsigned NOT NULL DEFAULT 1787150464,
   PRIMARY KEY (`id`)

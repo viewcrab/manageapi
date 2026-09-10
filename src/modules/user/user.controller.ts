@@ -29,6 +29,7 @@ import {
   LoginBackDto,
   CreateUserDto,
   UpdateUserDto,
+  UpdateProfileDto,
   QueryUserDto,
   UserIdDto,
   QrLoginDto,
@@ -72,6 +73,23 @@ export class UserController {
   @UsePipes(new ValidationPipe({ transform: true }))
   async update(@Body() dto: UpdateUserDto) {
     return this.userService.update(dto);
+  }
+
+  /**
+   * 更新个人资料（当前登录用户自助）。
+   * 不加 @RequirePermission —— 普通用户改自己的昵称/头像不该要 user:manage；
+   * userId 只从登录态取，请求体里不接受 id，杜绝改别人的资料。
+   */
+  @Post('/profile')
+  @ApiOperation({ summary: '更新个人资料（昵称/头像，当前登录用户自助）' })
+  @ApiBody({ type: UpdateProfileDto })
+  @ApiResponse({ status: 200, description: '返回更新后的用户信息' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async updateProfile(
+    @Body() dto: UpdateProfileDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.userService.updateProfile(userId, dto);
   }
 
   @RequirePermission('user:manage')

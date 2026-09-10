@@ -109,6 +109,15 @@ export class CreateBillingDto {
   @IsString()
   @MaxLength(500)
   billingDesc?: string;
+
+  @ApiPropertyOptional({
+    example: '本人',
+    description: '记账成员：本人、老婆、孩子等',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  member?: string;
 }
 
 export class CreateInputDto {

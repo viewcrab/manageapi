@@ -88,6 +88,9 @@ export class BillingRepository {
         'billing.userId',
         'billing.billingTime',
         'billing.billingDesc',
+        // 记账成员：必须显式列出，否则列表查不回来 —— 前端编辑时拿不到原值，
+        // 保存会把 member 覆盖成默认值
+        'billing.member',
         'billing.enabled',
         'billing.updateTime',
         'user.id',

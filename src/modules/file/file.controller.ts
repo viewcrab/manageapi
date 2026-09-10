@@ -300,6 +300,33 @@ export class FileController {
     return res.sendFile(info.absPath);
   }
 
+  /**
+   * 永久地址流访问（需登录，全局 JwtAuthGuard 把关）。
+   * 供微应用 zip 包下载等受保护场景使用：包文件不应被免登录公开下载。
+   * 与公开的 perm-stream 行为一致（流式、无时限、不暴露真实路径、访问计数 +1），
+   * 仅多了登录校验；Flutter 端 http.dio 拦截器会自动携带 x-access-token。
+   */
+  @Get('/perm-stream-auth/:id')
+  @ApiOperation({ summary: '永久地址流访问（需登录，供微应用包下载等受保护场景）' })
+  @ApiParam({ name: 'id', type: String, description: '文件ID' })
+  async permStreamAuth(@Param('id') id: string, @Res() res: Response) {
+    const info = await this.fileService.getPermanentFileForStream(id);
+    if (!fs.existsSync(info.absPath)) {
+      throw new GoneException('文件不存在');
+    }
+    // 实际访问计数 +1（文件被真实读取才计）
+    await this.fileService.incrementAccess(id);
+    const stat = fs.statSync(info.absPath);
+    res.setHeader('Content-Type', info.mimeType || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(info.originalName)}"`,
+    );
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Length', String(stat.size));
+    return res.sendFile(info.absPath);
+  }
+
   /** 永久文件分页列表 */
   @Get('/list')
   @ApiOperation({ summary: '永久文件列表' })

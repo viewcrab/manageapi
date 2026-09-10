@@ -70,6 +70,9 @@ export class Billing {
   @Column({ nullable: true, length: 500, name: 'billing_desc' })
   billingDesc?: string; // 账单说明
 
+  @Column({ nullable: true, length: 50 })
+  member?: string; // 记账成员：本人、老婆、孩子等（前端成员标签）
+
   @Column({ default: 'Y' })
   enabled: EnabledStatus; // 'Y' = 正常, 'N' = 软删除
 
