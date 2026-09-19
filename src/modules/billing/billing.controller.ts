@@ -66,8 +66,9 @@ export class BillingController {
   @ApiOperation({ summary: '更新账单' })
   @ApiBody({ type: UpdateBillingDto })
   update(@Body() dto: UpdateBillingDto, @CurrentUserId() userId: string) {
-    dto.platform = dto.platform || '';
-    dto.billingType = dto.billingType || '';
+    // ⚠️ 这里曾把 platform / billingType 强行置 ''，导致任何省略字段的客户端
+    // 一保存就把存储值抹掉（校验管道 whitelist: true 下，未传的字段本就不在 dto 里，
+    // Object.assign 会自然保留原值——那才是「不改就保留」的正确语义）
     return this.billingService.update(dto, userId);
   }
 
@@ -117,7 +118,8 @@ export class BillingController {
     name: 'type',
     required: true,
     type: String,
-    description: '汇总类型：platform / billingType',
+    description:
+      '汇总类型：platform / billingType（旧）/ billingCategoryId（新）',
     example: 'platform',
   })
   @ApiQuery({

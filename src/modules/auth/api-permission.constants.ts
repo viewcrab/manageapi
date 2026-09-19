@@ -35,6 +35,11 @@ export const CODE_NAMES: Record<string, string> = {
   'billing:create': '创建账单',
   'billing:update': '更新账单',
   'billing:delete': '删除账单',
+  // 账单分类（后台管理端）
+  'billing:category:manage': '账单分类管理',
+  'billing:category:create': '新增账单分类',
+  'billing:category:update': '编辑账单分类',
+  'billing:category:delete': '删除账单分类',
   // 审核模块
   'audit:manage': '审核管理',
   // 应用模块

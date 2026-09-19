@@ -7,6 +7,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from '@app/entities/user.entity';
+import { BillingCategory } from './entities/billing-category.entity';
 
 export type EnabledStatus = 'Y' | 'N';
 
@@ -35,8 +36,23 @@ export class Billing {
   @Column({ length: 50 })
   platform?: string; // 平台：京东、超市等
 
+  // ⚠️ 旧字段：存的是 quick_code BILLING_TYPE 的 value。已被 billingCategoryId 取代，
+  // 仅为存量数据迁移过渡与回滚兜底保留，新数据不再写入。
   @Column({ length: 50 })
-  billingType?: string; // 账单分类：教育、医疗等（对应 quick_code BILLING_TYPE）
+  billingType?: string; // 账单分类（旧）：教育、医疗等（对应 quick_code BILLING_TYPE）
+
+  /** 账单分类 billing_category.id（新）。关系存在只为让列表一次 JOIN 出分类名 */
+  @Column({
+    name: 'billing_category_id',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  billingCategoryId?: string | null;
+
+  @ManyToOne(() => BillingCategory, { createForeignKeyConstraints: false })
+  @JoinColumn({ name: 'billing_category_id', referencedColumnName: 'id' })
+  billingCategory?: BillingCategory;
 
   @Column({ length: 50 })
   type: string; // 收支类型：OUTPUT=支出（花出去的钱），INPUT=收入（收到的钱）

@@ -14,6 +14,7 @@ import {
 import { getTimeInt } from '@app/utils';
 import { QuickCodeCacheService } from '@app/modules/quickCode/quickCode.cache.service';
 import { BillingRepository } from './billing.repository';
+import { BillingCategoryService } from './billing-category.service';
 
 export interface PlatformSummary {
   name: string;
@@ -26,11 +27,19 @@ export class BillingService {
     // ✅ Repository 模式：只依赖仓储层，快码富化仍保留在 Service
     private readonly billingRepository: BillingRepository,
     private readonly quickCodeCacheService: QuickCodeCacheService,
+    private readonly billingCategoryService: BillingCategoryService,
   ) {}
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
     if (!userId) {
       throw new BadRequestException('用户信息缺失，请重新登录');
+    }
+    // 指向分类时校验可见性，避免把账单挂到别人的私有分类上
+    if (dto.billingCategoryId) {
+      await this.billingCategoryService.assertUsable(
+        dto.billingCategoryId,
+        userId,
+      );
     }
     const inOutType = (dto.type || 'OUTPUT').toUpperCase() as
       | 'OUTPUT'
@@ -40,6 +49,9 @@ export class BillingService {
       type: inOutType,
       userId,
       enabled: 'Y',
+      // platform / billingType 是 NOT NULL 无默认值，缺省会在 MySQL 严格模式下报错
+      platform: dto.platform ?? '',
+      billingType: dto.billingType ?? '',
     });
     return this.billingRepository.save(billing);
   }
@@ -49,6 +61,13 @@ export class BillingService {
     if (billing.enabled !== 'Y') {
       throw new BadRequestException('无法修改已删除的账单');
     }
+    if (dto.billingCategoryId) {
+      await this.billingCategoryService.assertUsable(
+        dto.billingCategoryId,
+        userId,
+      );
+    }
+    // 未传的字段不在 dto 里（whitelist: true），Object.assign 会保留原值
     Object.assign(billing, {
       ...dto,
       updateTime: getTimeInt(),
@@ -73,43 +92,66 @@ export class BillingService {
   async findAll(query: QueryBillingDto) {
     const { page = 1, pageSize = 10 } = query;
 
+    // 树形分类：筛父分类时连子分类的账单一起返回（用户预期行为）
+    if (query.billingCategoryId?.length) {
+      query.billingCategoryId =
+        await this.billingCategoryService.expandSubtreeIds(
+          query.billingCategoryId,
+        );
+    }
+
     const { items, total } = await this.billingRepository.findList(query);
 
     // ============================================================
-    // ✅ 优化：批量从缓存获取快码数据，减少数据库查询
+    // 平台名：仍走快码缓存
+    // 分类名：优先取 JOIN 出来的 billing_category.name，
+    //         仅当账单没有 billingCategoryId 时才回落到快码（过渡期兜底）
     // ============================================================
     const platformCodeMap =
       await this.quickCodeCacheService.findByGroupValue('PLATFORM');
-    const billingTypeCodeMap =
-      await this.quickCodeCacheService.findByGroupValue('BILLING_TYPE');
-
-    // 创建快码映射表
     const platformMap = new Map(
       platformCodeMap.map((code) => [code.value, code.label]),
     );
-    const billingTypeMap = new Map(
-      billingTypeCodeMap.map((code) => [code.value, code.label]),
-    );
+
+    const legacyFallback = process.env.BILLING_LEGACY_TYPE_FALLBACK !== 'false';
+    const needsLegacyMap =
+      legacyFallback && items.some((item) => !item.billingCategoryId);
+    const billingTypeMap = needsLegacyMap
+      ? new Map(
+          (
+            await this.quickCodeCacheService.findByGroupValue('BILLING_TYPE')
+          ).map((code) => [code.value, code.label]),
+        )
+      : new Map<string, string>();
 
     // 格式化返回数据
-    const formattedItems = items.map((item) => ({
-      ...item,
-      platformName: item.platform
-        ? platformMap.get(item.platform) || item.platform
-        : item.platform,
-      billingTypeName: item.billingType
-        ? billingTypeMap.get(item.billingType) || item.billingType
-        : item.billingType,
-      user: item.userId
-        ? {
-            id: item.userId,
-            userCode: item.user?.userCode,
-            name: item.user?.name,
-            nickname: item.user?.nickname,
-            avatar: item.user?.avatar,
-          }
-        : null,
-    }));
+    const formattedItems = items.map((item) => {
+      const legacyName =
+        legacyFallback && item.billingType
+          ? billingTypeMap.get(item.billingType) || item.billingType
+          : undefined;
+      const categoryName = item.billingCategory?.name ?? legacyName ?? null;
+
+      return {
+        ...item,
+        platformName: item.platform
+          ? platformMap.get(item.platform) || item.platform
+          : item.platform,
+        billingCategoryId: item.billingCategoryId ?? null,
+        billingCategoryName: categoryName,
+        // 前端兼容：老字段继续下发，值优先取新分类名
+        billingTypeName: categoryName,
+        user: item.userId
+          ? {
+              id: item.userId,
+              userCode: item.user?.userCode,
+              name: item.user?.name,
+              nickname: item.user?.nickname,
+              avatar: item.user?.avatar,
+            }
+          : null,
+      };
+    });
 
     return {
       list: formattedItems,
@@ -122,12 +164,11 @@ export class BillingService {
   async getSummaryByPlatform(
     query: BillingSummaryDto,
   ): Promise<PlatformSummary[]> {
-    const { type } = query;
-
     const rawResults = await this.billingRepository.getSummaryByPlatform(query);
 
+    // 分组表达式的别名统一为 name
     return rawResults.map((row) => ({
-      name: row[type],
+      name: row.name,
       totalValue: parseFloat(row.totalValue) || 0,
     }));
   }

@@ -4,11 +4,13 @@ import {
   IsOptional,
   MaxLength,
   IsArray,
+  IsIn,
   IsNotEmpty,
   Validate,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
+import { BILLING_SUMMARY_GROUP_KEYS } from './billing.constants';
 
 // 自定义验证器：验证值可以是数字或数字字符串
 class IsNumberOrNumericString {
@@ -58,14 +60,25 @@ export class CreateBillingDto {
   @MaxLength(50)
   platform?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: '日用品',
-    description: '消费分类，如：教育、医疗、食品、日用品等 支出时必填',
+    description:
+      '消费分类（旧，快码值），已由 billingCategoryId 取代，仅过渡期兼容',
+    deprecated: true,
   })
   @IsOptional()
   @IsString()
   @MaxLength(50)
   billingType?: string;
+
+  @ApiPropertyOptional({
+    example: 'bcX1y2Z3aB4cD5e6',
+    description: '账单分类ID（新，推荐）',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: '账单分类ID不能超过16个字符' })
+  billingCategoryId?: string;
 
   @ApiProperty({
     example: 'output',
@@ -182,13 +195,24 @@ export class QueryBillingDto {
 
   @ApiPropertyOptional({
     example: ['日用品', '食品'],
-    description: '分类列表，精确匹配（多个）',
+    description: '分类列表（旧，快码值），精确匹配（多个），仅过渡期兼容',
+    type: [String],
+    deprecated: true,
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  billingType?: string[]; // 多个分类精确匹配（旧）
+
+  @ApiPropertyOptional({
+    example: ['bcX1y2Z3aB4cD5e6'],
+    description: '账单分类ID列表，精确匹配（多个）；筛父分类会自动含其子分类',
     type: [String],
   })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  billingType?: string[]; // 多个分类精确匹配
+  billingCategoryId?: string[];
 
   @ApiPropertyOptional({
     example: '北京',
@@ -233,10 +257,14 @@ export class BillingSummaryDto {
 
   @ApiPropertyOptional({
     example: 'platform',
-    description: '汇总类型',
+    description:
+      '汇总类型：platform / billingType（旧）/ billingCategoryId（新）',
+    enum: BILLING_SUMMARY_GROUP_KEYS,
   })
-  @IsString()
-  type: 'billingType' | 'platform';
+  @IsIn(BILLING_SUMMARY_GROUP_KEYS, {
+    message: `汇总类型只能是 ${BILLING_SUMMARY_GROUP_KEYS.join(' / ')}`,
+  })
+  type: 'platform' | 'billingType' | 'billingCategoryId';
 
   @ApiPropertyOptional({
     example: 1768362335,

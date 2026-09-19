@@ -10,12 +10,14 @@ jest.mock('uuid', () => ({
 import { Test, TestingModule } from '@nestjs/testing';
 import { BillingService } from './billing.service';
 import { BillingRepository } from './billing.repository';
+import { BillingCategoryService } from './billing-category.service';
 import { QuickCodeCacheService } from '@app/modules/quickCode/quickCode.cache.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 describe('BillingService', () => {
   let service: BillingService;
   let mockBillingRepository: any;
+  let mockBillingCategoryService: any;
 
   const mockBilling = {
     id: 'billing_123',
@@ -39,12 +41,21 @@ describe('BillingService', () => {
       getSummaryByPlatform: jest.fn(),
     };
 
+    mockBillingCategoryService = {
+      assertUsable: jest.fn(),
+      expandSubtreeIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BillingService,
         {
           provide: BillingRepository,
           useValue: mockBillingRepository,
+        },
+        {
+          provide: BillingCategoryService,
+          useValue: mockBillingCategoryService,
         },
         {
           provide: QuickCodeCacheService,
@@ -156,40 +167,93 @@ describe('BillingService', () => {
   });
 
   describe('findAll', () => {
-    it('快码富化平台名与账单类型', async () => {
+    it('分类名优先取 JOIN 出的 billing_category.name，不再查 BILLING_TYPE 快码', async () => {
       mockBillingRepository.findList.mockResolvedValue({
         items: [
-          { ...mockBilling, user: { userCode: 'u1', name: '张三' } },
-          { ...mockBilling, platform: 'UNKNOWN_PLATFORM' },
+          {
+            ...mockBilling,
+            billingCategoryId: 'cat_food',
+            billingCategory: { id: 'cat_food', name: '餐饮' },
+            billingType: null,
+            user: { userCode: 'u1', name: '张三' },
+          },
+          {
+            ...mockBilling,
+            billingCategoryId: 'cat_car',
+            billingCategory: { id: 'cat_car', name: '交通' },
+            billingType: null,
+            platform: 'UNKNOWN_PLATFORM',
+          },
         ],
         total: 2,
       });
-      // 第一调用返回平台快码，第二次返回类型快码
       const qcService: any = (service as any).quickCodeCacheService;
-      qcService.findByGroupValue
-        .mockResolvedValueOnce([
-          { value: 'JD', label: '京东' },
-          { value: 'FOOD', label: '餐饮' },
-        ])
-        .mockResolvedValueOnce([
-          { value: 'FOOD', label: '餐饮' },
-          { value: 'LIFE', label: '生活' },
-        ]);
+      qcService.findByGroupValue.mockResolvedValue([
+        { value: 'JD', label: '京东' },
+      ]);
 
       const result = await service.findAll({ page: 1, pageSize: 10 });
 
-      expect(result.list[0].platformName).toBe('京东');
+      expect(result.list[0].billingCategoryName).toBe('餐饮');
       expect(result.list[0].billingTypeName).toBe('餐饮');
+      expect(result.list[0].billingCategoryId).toBe('cat_food');
+      expect(result.list[0].platformName).toBe('京东');
       expect(result.list[1].platformName).toBe('UNKNOWN_PLATFORM');
       expect(result.list[1].user).not.toBeNull();
+      // 每行都有 billingCategoryId → 不该再去查 BILLING_TYPE 快码
+      expect(qcService.findByGroupValue).toHaveBeenCalledTimes(1);
+      expect(qcService.findByGroupValue).toHaveBeenCalledWith('PLATFORM');
+    });
+
+    it('账单没有 billingCategoryId 时回落快码（过渡期兜底）', async () => {
+      mockBillingRepository.findList.mockResolvedValue({
+        items: [{ ...mockBilling, billingCategoryId: null }],
+        total: 1,
+      });
+      // 第一次返回平台快码，第二次返回类型快码
+      const qcService: any = (service as any).quickCodeCacheService;
+      qcService.findByGroupValue
+        .mockResolvedValueOnce([{ value: 'JD', label: '京东' }])
+        .mockResolvedValueOnce([{ value: 'FOOD', label: '餐饮' }]);
+
+      const result = await service.findAll({ page: 1, pageSize: 10 });
+
+      expect(result.list[0].billingCategoryName).toBe('餐饮');
+      expect(result.list[0].billingTypeName).toBe('餐饮');
+    });
+
+    it('筛父分类时会展开子树 id', async () => {
+      mockBillingRepository.findList.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      mockBillingCategoryService.expandSubtreeIds.mockResolvedValue([
+        'cat_food',
+        'cat_breakfast',
+      ]);
+
+      await service.findAll({
+        page: 1,
+        pageSize: 10,
+        billingCategoryId: ['cat_food'],
+      });
+
+      expect(mockBillingCategoryService.expandSubtreeIds).toHaveBeenCalledWith([
+        'cat_food',
+      ]);
+      expect(mockBillingRepository.findList).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billingCategoryId: ['cat_food', 'cat_breakfast'],
+        }),
+      );
     });
   });
 
   describe('getSummaryByPlatform', () => {
-    it('按类型字段聚合平台汇总', async () => {
+    it('按类型字段聚合平台汇总（别名统一为 name）', async () => {
       mockBillingRepository.getSummaryByPlatform.mockResolvedValue([
-        { platform: 'JD', totalValue: '100.5' },
-        { platform: 'TB', totalValue: '0' },
+        { name: 'JD', totalValue: '100.5' },
+        { name: 'TB', totalValue: '0' },
       ]);
       const result = await service.getSummaryByPlatform({
         type: 'platform',
@@ -198,6 +262,39 @@ describe('BillingService', () => {
         { name: 'JD', totalValue: 100.5 },
         { name: 'TB', totalValue: 0 },
       ]);
+    });
+  });
+
+  describe('分类可见性校验', () => {
+    it('创建账单时校验分类可用（公共或本人私有）', async () => {
+      mockBillingRepository.create.mockReturnValue(mockBilling);
+      mockBillingRepository.save.mockResolvedValue(mockBilling);
+
+      await service.create(
+        {
+          value: 100.5,
+          billingCategoryId: 'cat_food',
+          billingTime: 1234567890,
+        },
+        'user_123',
+      );
+
+      expect(mockBillingCategoryService.assertUsable).toHaveBeenCalledWith(
+        'cat_food',
+        'user_123',
+      );
+    });
+
+    it('未传分类时不校验', async () => {
+      mockBillingRepository.create.mockReturnValue(mockBilling);
+      mockBillingRepository.save.mockResolvedValue(mockBilling);
+
+      await service.create(
+        { value: 100.5, billingTime: 1234567890 },
+        'user_123',
+      );
+
+      expect(mockBillingCategoryService.assertUsable).not.toHaveBeenCalled();
     });
   });
 });
