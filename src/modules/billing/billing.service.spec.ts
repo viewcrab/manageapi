@@ -12,12 +12,18 @@ import { BillingService } from './billing.service';
 import { BillingRepository } from './billing.repository';
 import { BillingCategoryService } from './billing-category.service';
 import { QuickCodeCacheService } from '@app/modules/quickCode/quickCode.cache.service';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { FamilyService } from '@app/modules/family/family.service';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 
 describe('BillingService', () => {
   let service: BillingService;
   let mockBillingRepository: any;
   let mockBillingCategoryService: any;
+  let mockFamilyService: any;
 
   const mockBilling = {
     id: 'billing_123',
@@ -46,6 +52,10 @@ describe('BillingService', () => {
       expandSubtreeIds: jest.fn((ids: string[]) => Promise.resolve(ids)),
     };
 
+    mockFamilyService = {
+      listFamilyBillingUserIds: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BillingService,
@@ -62,6 +72,10 @@ describe('BillingService', () => {
           useValue: {
             findByGroupValue: jest.fn().mockResolvedValue([]),
           },
+        },
+        {
+          provide: FamilyService,
+          useValue: mockFamilyService,
         },
       ],
     }).compile();
@@ -192,7 +206,7 @@ describe('BillingService', () => {
         { value: 'JD', label: '京东' },
       ]);
 
-      const result = await service.findAll({ page: 1, pageSize: 10 });
+      const result = await service.findAll({ page: 1, pageSize: 10 }, 'me');
 
       expect(result.list[0].billingCategoryName).toBe('餐饮');
       expect(result.list[0].billingTypeName).toBe('餐饮');
@@ -216,7 +230,7 @@ describe('BillingService', () => {
         .mockResolvedValueOnce([{ value: 'JD', label: '京东' }])
         .mockResolvedValueOnce([{ value: 'FOOD', label: '餐饮' }]);
 
-      const result = await service.findAll({ page: 1, pageSize: 10 });
+      const result = await service.findAll({ page: 1, pageSize: 10 }, 'me');
 
       expect(result.list[0].billingCategoryName).toBe('餐饮');
       expect(result.list[0].billingTypeName).toBe('餐饮');
@@ -232,20 +246,68 @@ describe('BillingService', () => {
         'cat_breakfast',
       ]);
 
-      await service.findAll({
-        page: 1,
-        pageSize: 10,
-        billingCategoryId: ['cat_food'],
-      });
+      await service.findAll(
+        {
+          page: 1,
+          pageSize: 10,
+          billingCategoryId: ['cat_food'],
+        },
+        'me',
+      );
 
       expect(mockBillingCategoryService.expandSubtreeIds).toHaveBeenCalledWith([
         'cat_food',
       ]);
+      // 第二个参数是家庭口径的 userIds，个人口径下为 undefined
       expect(mockBillingRepository.findList).toHaveBeenCalledWith(
         expect.objectContaining({
           billingCategoryId: ['cat_food', 'cat_breakfast'],
         }),
+        undefined,
       );
+    });
+
+    it('个人口径：强制用登录态覆盖请求体里的 userId', async () => {
+      mockBillingRepository.findList.mockResolvedValue({ items: [], total: 0 });
+
+      await service.findAll({ page: 1, pageSize: 10, userId: '别人' }, 'me');
+
+      expect(mockBillingRepository.findList).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'me' }),
+        undefined,
+      );
+      expect(mockFamilyService.listFamilyBillingUserIds).not.toHaveBeenCalled();
+    });
+
+    it('家庭口径：走 FamilyService 解析成员 userIds 并交给仓储层', async () => {
+      mockBillingRepository.findList.mockResolvedValue({ items: [], total: 0 });
+      mockFamilyService.listFamilyBillingUserIds.mockResolvedValue([
+        'me',
+        'wife',
+      ]);
+
+      await service.findAll({ page: 1, pageSize: 10, familyId: 'fam_1' }, 'me');
+
+      expect(mockFamilyService.listFamilyBillingUserIds).toHaveBeenCalledWith(
+        'fam_1',
+        'me',
+      );
+      // userId 必须让位给 userIds，否则两个条件会叠加成「我 AND 全家」
+      expect(mockBillingRepository.findList).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: undefined }),
+        ['me', 'wife'],
+      );
+    });
+
+    it('家庭口径：非成员时 FamilyService 抛 403，不会走到仓储层', async () => {
+      mockFamilyService.listFamilyBillingUserIds.mockRejectedValue(
+        new ForbiddenException('你不是该家庭成员，无法查看家庭账本'),
+      );
+
+      await expect(
+        service.findAll({ page: 1, pageSize: 10, familyId: 'others' }, 'me'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockBillingRepository.findList).not.toHaveBeenCalled();
     });
   });
 

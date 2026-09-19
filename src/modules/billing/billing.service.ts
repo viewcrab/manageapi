@@ -15,6 +15,7 @@ import { getTimeInt } from '@app/utils';
 import { QuickCodeCacheService } from '@app/modules/quickCode/quickCode.cache.service';
 import { BillingRepository } from './billing.repository';
 import { BillingCategoryService } from './billing-category.service';
+import { FamilyService } from '@app/modules/family/family.service';
 
 export interface PlatformSummary {
   name: string;
@@ -28,6 +29,8 @@ export class BillingService {
     private readonly billingRepository: BillingRepository,
     private readonly quickCodeCacheService: QuickCodeCacheService,
     private readonly billingCategoryService: BillingCategoryService,
+    // 家庭账本口径的唯一鉴权入口（见 findAll）
+    private readonly familyService: FamilyService,
   ) {}
 
   async create(dto: CreateBillingDto, userId: string): Promise<Billing> {
@@ -89,8 +92,29 @@ export class BillingService {
     return billing;
   }
 
-  async findAll(query: QueryBillingDto) {
+  /**
+   * 分页查询账单。
+   *
+   * 两种口径二选一：
+   * - 传了 `familyId` → 家庭账本：该家庭全体已通过成员的账单（user_id IN (...)）
+   * - 没传 → 个人账本：只查 requesterId 自己的
+   *
+   * `requesterId` 由 controller 从登录态取，**不是** dto.userId —— 后者来自请求体，不可信。
+   * 家庭口径的鉴权（申请人是否属于该家庭）全部在 listFamilyBillingUserIds 里，
+   * 非成员会直接抛 403，不会走到仓储层。
+   */
+  async findAll(query: QueryBillingDto, requesterId: string) {
     const { page = 1, pageSize = 10 } = query;
+
+    let userIds: string[] | undefined;
+    if (query.familyId) {
+      userIds = await this.familyService.listFamilyBillingUserIds(
+        query.familyId,
+        requesterId,
+      );
+    }
+    // 单人口径强制用登录态；家庭口径下 userId 让位给 userIds
+    query.userId = userIds ? undefined : requesterId;
 
     // 树形分类：筛父分类时连子分类的账单一起返回（用户预期行为）
     if (query.billingCategoryId?.length) {
@@ -100,7 +124,10 @@ export class BillingService {
         );
     }
 
-    const { items, total } = await this.billingRepository.findList(query);
+    const { items, total } = await this.billingRepository.findList(
+      query,
+      userIds,
+    );
 
     // ============================================================
     // 平台名：仍走快码缓存

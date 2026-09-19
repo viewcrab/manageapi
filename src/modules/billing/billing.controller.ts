@@ -102,8 +102,10 @@ export class BillingController {
     },
   })
   findUser(@Body() dto: QueryBillingDto, @CurrentUserId() userId: string) {
-    dto.userId = userId;
-    return this.billingService.findAll(dto);
+    /* 把登录态作为**独立参数**传下去，而不是写进 dto.userId：
+       findAll 里要区分「请求体里带来的 userId」和「登录态」，前者不可信。
+       口径（个人 / 家庭）也在 service 里定，controller 不再替它做决定。 */
+    return this.billingService.findAll(dto, userId);
   }
 
   @Get('/summary/platform')

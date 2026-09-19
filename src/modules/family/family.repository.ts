@@ -138,4 +138,48 @@ export class FamilyRepository {
 
     return { list, total, page, pageSize };
   }
+
+  /**
+   * 「我加入的家庭」：我是 APPROVED 成员的家庭 ∪ 我是家主的家庭。
+   *
+   * ⚠️ 两个 JOIN 细节不能改：
+   * 1. `mine.userId = :userId AND mine.status = :approved` 必须写在 **ON 子句**里。
+   *    挪进 WHERE 会把 LEFT JOIN 悄悄退化成 INNER JOIN，「我是家主但成员行缺失/非 APPROVED」
+   *    的家庭会整个消失 —— 而 createWithOwner 之外产生的脏数据正是要兜的情况。
+   * 2. 家主的兜底不能省：正常数据下 createWithOwner 建了 owner 的 APPROVED 行，
+   *    但成员行被改坏时（历史上没有约束保证），家主仍必须能看到自己的家庭。
+   */
+  async findMineWithOwner(userId: string): Promise<Family[]> {
+    return this.repo
+      .createQueryBuilder('family')
+      .leftJoin(
+        'family.members',
+        'mine',
+        'mine.userId = :userId AND mine.status = :approved',
+        { userId, approved: MemberStatus.APPROVED },
+      )
+      .leftJoinAndSelect('family.owner', 'owner')
+      .select([
+        'family.id',
+        'family.familyName',
+        'family.desc',
+        'family.avatar',
+        'family.ownerId',
+        'family.createTime',
+        'owner.id',
+        'owner.name',
+        'owner.nickname',
+        'owner.userCode',
+        'owner.avatar',
+      ])
+      .where(
+        new Brackets((qb) => {
+          qb.where('family.ownerId = :userId').orWhere(
+            'mine.id IS NOT NULL',
+          );
+        }),
+      )
+      .orderBy('family.createTime', 'DESC')
+      .getMany();
+  }
 }

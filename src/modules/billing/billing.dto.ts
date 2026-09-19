@@ -7,12 +7,23 @@ import {
   IsIn,
   IsNotEmpty,
   Validate,
+  ValidatorConstraint,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PartialType } from '@nestjs/mapped-types';
 import { Type, Transform } from 'class-transformer';
 import { BILLING_SUMMARY_GROUP_KEYS } from './billing.constants';
 
-// 自定义验证器：验证值可以是数字或数字字符串
+/**
+ * 自定义验证器：值可以是数字或数字字符串。
+ *
+ * ⚠️ `@ValidatorConstraint()` 不能省 —— class-validator 执行 `@Validate(X)` 时是按
+ * 「已注册的约束类」查表的（ValidationExecutor 里 `getTargetValidatorConstraints`），
+ * 而这张表只有 `@ValidatorConstraint()` 会写入。少这个装饰器，`@Validate` 匹配到空数组，
+ * 校验函数**一次都不会被调用**且不报任何错：`value: 'abc'` 会被 @Transform 转成 NaN
+ * 直接落库，`value: {}` 之类更是原样透传。这是「装饰器写了就等于校验了」的假象。
+ */
+@ValidatorConstraint({ name: 'isNumberOrNumericString', async: false })
 class IsNumberOrNumericString {
   validate(value: any) {
     if (value === null || value === undefined || value === '') {
@@ -73,12 +84,21 @@ export class CreateBillingDto {
 
   @ApiPropertyOptional({
     example: 'bcX1y2Z3aB4cD5e6',
-    description: '账单分类ID（新，推荐）',
+    description: '账单分类ID（新，推荐）；传空串等于不传（即清空分类）',
   })
   @IsOptional()
+  /* 空串归一成 null。
+     不归一的话它会被原样存进 billing_category_id：service 里两处都是
+     `if (dto.billingCategoryId)`，空串是 falsy 所以绕过可见性校验，然后 `...dto`
+     把 '' 写进列里。于是「没有分类」在库里有了 NULL 和 '' 两种写法，
+     而 JOIN billing_category ON id = '' 永远匹配不上，读出来又是 null —— 三种状态来回漂。
+     归一到 null 后语义只剩一种：null = 无分类，有值 = 指向该分类。 */
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
   @IsString()
   @MaxLength(16, { message: '账单分类ID不能超过16个字符' })
-  billingCategoryId?: string;
+  billingCategoryId?: string | null;
 
   @ApiProperty({
     example: 'output',
@@ -156,12 +176,23 @@ export class CreateInputDto {
   billingTime: number;
 }
 
-export class UpdateBillingDto extends CreateBillingDto {
+/**
+ * 更新账单：全部字段可选，只改传入的。
+ *
+ * ⚠️ 必须用 PartialType 而不是 extends CreateBillingDto —— 否则 value / type /
+ * billingTime 会成为**必填**，`PUT /update` 退化成「整体替换」：想只改一个字段
+ * 也得把整条账单回传，少传一个就 400（实测 `{id, billingCategoryId}` 会被
+ * 「账单金额不能为空 / type must be a string / billingTime must be a number」拒掉）。
+ * 这与 controller 里声明的「未传的字段保留原值」直接矛盾，也让「只清空分类」
+ * 这种单字段操作没法用。
+ */
+export class UpdateBillingDto extends PartialType(CreateBillingDto) {
   @ApiProperty({
     example: 'uuid',
     description: '帐单id',
   })
-  @IsString()
+  @IsString({ message: '账单ID必须是字符串' })
+  @IsNotEmpty({ message: '账单ID不能为空' })
   id: string;
 }
 
@@ -237,6 +268,21 @@ export class QueryBillingDto {
   @IsString()
   @IsOptional()
   userId?: string; // 必须传用户 ID（前端从 token 获取）
+
+  @ApiPropertyOptional({
+    example: 'bcX1y2Z3aB4cD5e6',
+    description:
+      '家庭ID：传了则查该家庭全体已通过成员的账单（家庭账本），服务端会校验申请人是否属于该家庭，不是成员回 403',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64, { message: '家庭ID不能超过64个字符' })
+  familyId?: string;
+
+  /* ⚠️ 这里**刻意不提供** userIds / memberIds 这类「一组用户」的入参。
+     前端只能传 familyId，由服务端反查出成员 userIds 再交给仓储层
+     （见 FamilyService.listFamilyBillingUserIds）。直接接受 userIds 等于把
+     「读谁的账」交给客户端决定 —— 任何登录用户都能拉全站账单。 */
 
   @ApiPropertyOptional({ example: 1, default: 1, description: '页码' })
   @IsOptional()

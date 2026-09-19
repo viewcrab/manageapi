@@ -12,5 +12,7 @@ import { FamilyMemberRepository } from './family-member.repository';
   imports: [TypeOrmModule.forFeature([Family, FamilyMember]), UserModule],
   controllers: [FamilyController],
   providers: [FamilyService, FamilyRepository, FamilyMemberRepository],
+  // BillingModule 依赖它做「家庭账本」的成员校验 + userIds 解析（唯一鉴权入口）
+  exports: [FamilyService],
 })
 export class FamilyModule {}

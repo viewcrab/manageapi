@@ -211,9 +211,16 @@ export class BillingRepository {
     return this.repo.save(billing);
   }
 
-  /** 分页查询（带 user 关联）。逻辑从 billing.service.findAll 下沉，返回原始行 */
+  /**
+   * 分页查询（带 user 关联）。逻辑从 billing.service.findAll 下沉，返回原始行。
+   *
+   * `userIds` 是**家庭账本口径**（成员 > 1 人时的 IN 查询），由 service 从
+   * familyId 校验后解析出来传入 —— 它不是 query 上的字段，客户端无法伪造。
+   * 传了它就取代单人的 `query.userId` 条件。
+   */
   async findList(
     query: QueryBillingDto,
+    userIds?: string[],
   ): Promise<{ items: Billing[]; total: number }> {
     const {
       userId,
@@ -232,7 +239,15 @@ export class BillingRepository {
       .createQueryBuilder('billing')
       .where('billing.enabled = :enabled', { enabled: 'Y' });
 
-    if (userId) {
+    if (userIds) {
+      /* fail-closed：解析出来是空集合就返回空结果。
+         绝不能因为「没有条件」而落回下面的 else-if（那会变成查某个人的账），
+         更不能让条件整个消失（那就是全站账单）。也不能生成 `IN ()`，那是非法 SQL。 */
+      if (userIds.length === 0) {
+        return { items: [], total: 0 };
+      }
+      qb.andWhere('billing.userId IN (:...userIds)', { userIds });
+    } else if (userId) {
       qb.andWhere('billing.userId = :userId', { userId });
     }
     if (type) {

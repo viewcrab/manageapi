@@ -26,6 +26,7 @@ import {
   BatchInviteFamilyMemberDto,
   ApplyFamilyMemberDto,
   AuditMemberDto,
+  QuitFamilyDto,
 } from './dto/family.dto';
 import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 
@@ -46,6 +47,26 @@ export class FamilyController {
   ) {
     data.ownerId = ownerId;
     return await this.familyService.create(data);
+  }
+
+  @Get('/mine')
+  @ApiOperation({
+    summary: '我加入的家庭（含已通过成员，isMe / 操作权限由服务端判定）',
+  })
+  @ApiResponse({ status: 200, description: '返回我所在的家庭列表' })
+  async getMyFamilies(@CurrentUserId() userId: string) {
+    return await this.familyService.getMyFamilies(userId);
+  }
+
+  @ApiTags('退出家庭')
+  @Post('/quit')
+  @ApiOperation({ summary: '主动退出家庭（家主不能退出）' })
+  @ApiBody({ type: QuitFamilyDto, description: '退出家庭请求体' })
+  async quitFamily(
+    @Body() data: QuitFamilyDto,
+    @CurrentUserId() userId: string,
+  ) {
+    return await this.familyService.quitFamily(userId, data.familyId);
   }
 
   @Get('/query')
@@ -134,8 +155,13 @@ export class FamilyController {
   async getFamilyMembers(
     @Query('familyId') familyId: string,
     @Query('status', new ParseIntPipe({ optional: true })) status?: number,
+    @CurrentUserId() operatorId?: string,
   ) {
-    return await this.familyService.getFamilyMembers(familyId, status);
+    return await this.familyService.getFamilyMembers(
+      familyId,
+      status,
+      operatorId,
+    );
   }
 
   @ApiTags('审核家庭成员')

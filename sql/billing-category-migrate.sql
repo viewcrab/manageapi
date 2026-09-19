@@ -16,6 +16,8 @@
 -- 幂等：可重复执行。
 --   - 分类 id 由 MD5(名称) 派生，是名称的纯函数 → 重跑必得同一主键
 --   - 回填只填 billing_category_id IS NULL 的行，不覆盖人工修正
+--   - 已存在的分类行一整行都不动（含 name），后台改过的名字不会被重跑打回
+--     —— 靠 ON DUPLICATE KEY UPDATE 写成空操作实现，见步骤 1 的 ⚠️
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -45,6 +47,13 @@ PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
 --
 --    同名 label（两个快码 label 相同）靠唯一键 + ON DUPLICATE KEY UPDATE 收敛成一行，
 --    两个快码的账单最终落到同一分类 —— 这正是「同一归属下名称唯一」的预期行为。
+--
+--    ⚠️ ON DUPLICATE KEY UPDATE 必须是**空操作**（`id` = `id`），不能写成 name = VALUES(name)。
+--       写 name 的话，这个「INSERT 用的是快码 label」的赋值会在重跑时**覆盖已存在的行**：
+--       管理员在后台把公共分类「面包」改名成「面包干」之后，任何人重跑一次本脚本，
+--       名字就被打回「面包」—— 而本文件头部承诺的是「可重复执行」。已实测复现过。
+--       空操作只是为了吃掉唯一键冲突（避免报 ER_DUP_ENTRY），不承担同步语义：
+--       这个脚本的职责是「把缺的补上」，不是「把快的对齐」。
 -- ------------------------------------------------------------
 INSERT INTO `billing_category`
   (`id`, `user_id`, `parent_id`, `name`, `path`, `icon`, `sort`, `enabled`, `create_time`, `update_time`)
@@ -63,8 +72,7 @@ WHERE qc.group_code = 'BILLING_TYPE'
   AND qc.label IS NOT NULL
   AND qc.label <> ''
 ON DUPLICATE KEY UPDATE
-  `name` = VALUES(`name`),
-  `update_time` = VALUES(`update_time`);
+  `id` = `id`;   -- 空操作，见上方 ⚠️：只吃冲突，不改任何列
 
 -- ------------------------------------------------------------
 -- 2. 兜底：库里存在、但快码里已被删掉的 billingType 值也各建一条公共分类。
@@ -88,7 +96,7 @@ FROM (SELECT DISTINCT `billingType` FROM `billing`
 LEFT JOIN `quick_code` qc
        ON qc.group_code = 'BILLING_TYPE' AND qc.value = b.billingType
 WHERE qc.id IS NULL
-ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+ON DUPLICATE KEY UPDATE `id` = `id`;   -- 空操作，同上
 
 -- ------------------------------------------------------------
 -- 3. 回填 billing.billing_category_id

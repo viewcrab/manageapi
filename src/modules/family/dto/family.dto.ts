@@ -105,6 +105,14 @@ export class ApplyFamilyMemberDto {
   @IsString({ message: '家庭ID必须是字符串' })
   familyId: string;
 }
+// 退出家庭
+export class QuitFamilyDto {
+  @ApiProperty({ description: '家庭ID' })
+  @IsNotEmpty({ message: '家庭ID不能为空' })
+  @IsString({ message: '家庭ID必须是字符串' })
+  familyId: string;
+}
+
 // 审核成员 DTO
 export class AuditMemberDto {
   @ApiProperty({ description: '成员记录ID' })

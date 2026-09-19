@@ -147,6 +147,35 @@ describe('BillingRepository', () => {
       expect(selected).toContain('billing.billingCategoryId');
       expect(selected).toContain('category.name');
     });
+
+    it('家庭口径：userIds 走 IN 查询，同时取代单人的 userId 条件', async () => {
+      qb.getManyAndCount.mockResolvedValue([[billing], 1]);
+
+      await repository.findList(
+        { userId: '不该生效', page: 1, pageSize: 10 },
+        ['me', 'wife'],
+      );
+
+      const andWhereCalls = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
+      expect(andWhereCalls).toContain('billing.userId IN (:...userIds)');
+      expect(andWhereCalls).not.toContain('billing.userId = :userId');
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'billing.userId IN (:...userIds)',
+        { userIds: ['me', 'wife'] },
+      );
+    });
+
+    it('家庭口径 fail-closed：userIds 为空数组时返回空结果，不查库也不退化成全站账单', async () => {
+      const result = await repository.findList({ page: 1, pageSize: 10 }, []);
+
+      expect(result).toEqual({ items: [], total: 0 });
+      // 一条 SQL 都不该发出去，更不该生成 `IN ()`（非法 SQL）
+      expect(qb.getManyAndCount).not.toHaveBeenCalled();
+      const andWhereCalls = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
+      expect(andWhereCalls).not.toContain('billing.userId IN (:...userIds)');
+      // 「不带 userId 条件」是本用例最危险的退化路径：那会变成全站账单
+      expect(andWhereCalls).not.toContain('billing.userId = :userId');
+    });
   });
 
   describe('getSummaryByPlatform', () => {

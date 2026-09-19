@@ -9,12 +9,16 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Billing } from './billing.entity';
 import { BillingCategory } from './entities/billing-category.entity';
 import { QuickCodeModule } from '@app/modules/quickCode/quickCode.module';
+import { FamilyModule } from '@app/modules/family/family.module';
 import { BillingRepository } from './billing.repository';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Billing, BillingCategory]),
     QuickCodeModule,
+    // 家庭账本口径：BillingService 借 FamilyService 做成员校验 + userIds 解析
+    // （FamilyModule 不依赖 BillingModule，无循环）
+    FamilyModule,
   ],
   controllers: [
     BillingController,
