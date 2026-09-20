@@ -48,6 +48,13 @@ describe('业务模块 CRUD (e2e)', () => {
     ])('GET %s 未携带 token 返回 401', (path) =>
       request(app.getHttpServer()).get(path).expect(401),
     );
+
+    // 「记一笔」的识别接口是按次计费的，必须先过登录态：
+    // 401 在 guard 阶段就返回，走不到 multer / 腾讯云，所以不带文件也能断言
+    it.each(['/api/billings/ai/parse-image', '/api/billings/ai/parse-voice'])(
+      'POST %s 未携带 token 返回 401',
+      (path) => request(app.getHttpServer()).post(path).expect(401),
+    );
   });
 
   describe('CRUD 冒烟（需要 token 与真实数据）', () => {
