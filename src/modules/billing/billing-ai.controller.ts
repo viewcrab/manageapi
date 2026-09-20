@@ -1,7 +1,8 @@
 /**
  * 记账识别接口 —— 钱多多「记一笔」的拍照识别 / 语音记账。
  *
- * 前端（weiapp 微应用）只调这两个口，腾讯云密钥不出服务端。
+ * 前端（weiapp 微应用）只调这两个口；真正的识别（腾讯云 OCR/ASR + 账单解析）
+ * 在 aiapi，本控制器只做「鉴权 + 上传限制 + 转发」，响应仍是原来的 BillAiParseVo。
  *
  * ⚠️ 故意不加 @RequirePermission：微应用用户是普通账号，加了会全员 403
  * （同 billing-category.controller 的约定）。鉴权靠全局 JwtAuthGuard，
@@ -35,7 +36,7 @@ import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import {
   ASR_AUDIO_MAX_BYTES,
   OCR_IMAGE_MAX_BYTES,
-} from '@modules/tencent/tencent.constants';
+} from './billing-ai.constants';
 import { BillingAiService } from './billing-ai.service';
 import { BillAiParseVo } from './billing-ai.vo';
 
@@ -109,7 +110,8 @@ export class BillingAiController {
     if (!file?.buffer?.length) {
       throw new BadRequestException('请上传图片文件');
     }
-    return this.billingAiService.parseImage(file.buffer, userId);
+    // 整个 file 往下传（service 要用 mimetype / originalname 组 multipart）
+    return this.billingAiService.parseImage(file, userId);
   }
 
   @Post('/parse-voice')
@@ -139,9 +141,6 @@ export class BillingAiController {
     if (!file?.buffer?.length) {
       throw new BadRequestException('请上传音频文件');
     }
-    return this.billingAiService.parseVoice(file.buffer, userId, {
-      mimetype: file.mimetype,
-      originalname: file.originalname,
-    });
+    return this.billingAiService.parseVoice(file, userId);
   }
 }

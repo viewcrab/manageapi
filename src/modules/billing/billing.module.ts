@@ -12,7 +12,6 @@ import { Billing } from './billing.entity';
 import { BillingCategory } from './entities/billing-category.entity';
 import { QuickCodeModule } from '@app/modules/quickCode/quickCode.module';
 import { FamilyModule } from '@app/modules/family/family.module';
-import { TencentModule } from '@app/modules/tencent/tencent.module';
 import { BillingRepository } from './billing.repository';
 
 @Module({
@@ -22,8 +21,7 @@ import { BillingRepository } from './billing.repository';
     // 家庭账本口径：BillingService 借 FamilyService 做成员校验 + userIds 解析
     // （FamilyModule 不依赖 BillingModule，无循环）
     FamilyModule,
-    // 拍照识别 / 语音记账：腾讯云 OCR、ASR 的封装（密钥在那边读 .env）
-    TencentModule,
+    // 拍照识别 / 语音记账已搬到 aiapi（BillingAiService 只做 HTTP 代理，无需额外依赖）
   ],
   controllers: [
     BillingController,

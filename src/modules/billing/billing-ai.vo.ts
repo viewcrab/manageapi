@@ -19,7 +19,10 @@ export class BillAiParseVo {
   })
   type: 'INPUT' | 'OUTPUT';
 
-  @ApiProperty({ description: '账单发生时间（秒级时间戳）', example: 1789000000 })
+  @ApiProperty({
+    description: '账单发生时间（秒级时间戳）',
+    example: 1789000000,
+  })
   billingTime: number;
 
   @ApiProperty({
@@ -28,7 +31,10 @@ export class BillAiParseVo {
   })
   categoryId: string | null;
 
-  @ApiProperty({ description: '匹配到的分类名（仅用于提示文案）', nullable: true })
+  @ApiProperty({
+    description: '匹配到的分类名（仅用于提示文案）',
+    nullable: true,
+  })
   categoryName: string | null;
 
   @ApiProperty({ description: '备注/商户，识别不到为空串' })
@@ -49,6 +55,8 @@ export class BillAiParseVo {
   })
   warnings: string[];
 
-  @ApiProperty({ description: '原始识别文本（OCR 整页 / 语音转写），供用户核对' })
+  @ApiProperty({
+    description: '原始识别文本（OCR 整页 / 语音转写），供用户核对',
+  })
   rawText: string;
 }
