@@ -1,9 +1,9 @@
 /**
  * 记账识别服务 —— 把「一张图 / 一段录音」变成「记一笔」表单字段。
  *
- * 【现在只做代理】识别（腾讯云 OCR / ASR）与「文字 → 账单字段」的解析都在 aiapi：
- *   图片 → POST aiapi /api/bill/parse-image
- *   录音 → POST aiapi /api/bill/parse-voice
+ * 【现在只做代理】识别与「文字 → 账单字段」的解析都在 aiapi：
+ *   图片 → POST aiapi /api/bill/parse-image（aiapi 侧走 DeepSeek 看图）
+ *   录音 → POST aiapi /api/bill/parse-voice（aiapi 侧走腾讯云 ASR + DeepSeek 抽字段）
  * 分类表由本服务查好随请求带过去 —— aiapi 不碰 MySQL 的分类表。
  *
  * 【为什么留着这一层代理】weiapp 的微应用是 zip 分发（由 Flutter 宿主解压到

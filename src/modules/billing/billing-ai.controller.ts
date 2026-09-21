@@ -1,14 +1,15 @@
 /**
  * 记账识别接口 —— 钱多多「记一笔」的拍照识别 / 语音记账。
  *
- * 前端（weiapp 微应用）只调这两个口；真正的识别（腾讯云 OCR/ASR + 账单解析）
- * 在 aiapi，本控制器只做「鉴权 + 上传限制 + 转发」，响应仍是原来的 BillAiParseVo。
+ * 前端（weiapp 微应用）只调这两个口；真正的识别在 aiapi
+ * （拍照 = DeepSeek 看图，语音 = 腾讯云 ASR + DeepSeek 抽字段），
+ * 本控制器只做「鉴权 + 上传限制 + 转发」，响应仍是原来的 BillAiParseVo。
  *
  * ⚠️ 故意不加 @RequirePermission：微应用用户是普通账号，加了会全员 403
  * （同 billing-category.controller 的约定）。鉴权靠全局 JwtAuthGuard，
  * 用户身份一律取 @CurrentUserId()，绝不信 body。
  *
- * 两个口都挂 AiRateLimitGuard：OCR / ASR 都是按次计费的调用，刷量要花钱。
+ * 两个口都挂 AiRateLimitGuard：看图 / 语音识别都是按次计费的调用，刷量要花钱。
  * 文件全程走内存（memoryStorage），不落盘也不进 uploads/ —— 识别完即丢。
  */
 import {
@@ -86,16 +87,17 @@ export class BillingAiController {
   @Post('/parse-image')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: '账单图片识别（OCR → 记一笔字段）',
+    summary: '账单图片识别（DeepSeek 看图 → 记一笔字段）',
     description:
       '上传票据/支付截图，返回 {金额, 收支, 时间, 分类, 备注} 供前端预填，用户确认后才落库',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody)
   @ApiResponse({ status: 200, description: '识别成功', type: BillAiParseVo })
-  @ApiResponse({ status: 400, description: '图片为空或不是图片' })
+  @ApiResponse({ status: 400, description: '图片为空、不是图片或格式不支持（仅 JPG/PNG/GIF/WebP）' })
   @ApiResponse({ status: 429, description: '请求过于频繁' })
-  @ApiResponse({ status: 503, description: '服务端未配置腾讯云密钥' })
+  @ApiResponse({ status: 502, description: '识别服务暂时不可用' })
+  @ApiResponse({ status: 503, description: '服务端未配置 DeepSeek 密钥（或已停用拍照识别）' })
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -126,6 +128,7 @@ export class BillingAiController {
   @ApiResponse({ status: 200, description: '识别成功', type: BillAiParseVo })
   @ApiResponse({ status: 400, description: '音频为空、格式不支持或没听清' })
   @ApiResponse({ status: 429, description: '请求过于频繁' })
+  @ApiResponse({ status: 502, description: '识别服务暂时不可用' })
   @ApiResponse({ status: 503, description: '服务端未配置腾讯云密钥' })
   @UseInterceptors(
     FileInterceptor('file', {

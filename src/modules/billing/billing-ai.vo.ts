@@ -56,7 +56,7 @@ export class BillAiParseVo {
   warnings: string[];
 
   @ApiProperty({
-    description: '原始识别文本（OCR 整页 / 语音转写），供用户核对',
+    description: '原始识别文本（图片：模型照抄的整页原文 / 语音：ASR 转写），供用户核对',
   })
   rawText: string;
 }
