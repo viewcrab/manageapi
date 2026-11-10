@@ -1,16 +1,20 @@
 # 运行时镜像只需要的路径，其余全部排除，保持构建上下文最小
-*
 node_modules
 dist
 .git
 .gitignore
+*.log
 .env
 .env.*
-!.env.example
-*.log
 coverage
 .vscode
 .idea
-test
-**/*.spec.ts
-**/*.e2e-spec.ts
+Dockerfile
+.dockerignore
+EOF
+ai-read
+.trae
+coverage
+say
+scripts
+sql
