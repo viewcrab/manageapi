@@ -2,7 +2,7 @@
 # 构建阶段：安装全部依赖并执行 nest build，产出 dist/
 # =============================================================================
 FROM node:24.12.0-slim AS builder
-WORKDIR /src
+WORKDIR ./
 
 RUN npm install -g pnpm@11.5.2
 
@@ -33,10 +33,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 
 # 构建产物
-COPY --from=builder /src/dist ./dist
+COPY --from=builder ./dist ./dist
 
 # pm2 配置（在项目根，从 builder 拷到 /api）
-COPY --from=builder /src/ecosystem.config.js ./ecosystem.config.js
+COPY --from=builder ./ecosystem.config.js ./ecosystem.config.js
 
 # uploads 统一落到 /var/www/uploads
 COPY uploads /var/www/uploads
