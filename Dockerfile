@@ -5,7 +5,7 @@ RUN npm install -g pnpm@11.5.2
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+RUN pnpm run build
 
 # ---- 运行时阶段 ----
 FROM node:24.12.0-slim
