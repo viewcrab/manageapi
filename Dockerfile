@@ -4,7 +4,6 @@ WORKDIR /src
 RUN npm install -g pnpm@11.5.2
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-RUN pnpm install -g pm2
 COPY . .
 RUN pnpm build
 
