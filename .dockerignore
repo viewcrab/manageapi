@@ -1,7 +1,16 @@
 # 运行时镜像只需要的路径，其余全部排除，保持构建上下文最小
 *
-!dist
-!package.json
-!pnpm-lock.yaml
-!pnpm-workspace.yaml
-!uploads
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+coverage
+.vscode
+.idea
+test
+**/*.spec.ts
+**/*.e2e-spec.ts
