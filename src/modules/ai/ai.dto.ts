@@ -2,9 +2,11 @@ import {
   IsArray,
   IsString,
   IsOptional,
+  IsObject,
   ValidateNested,
   MaxLength,
   ArrayMaxSize,
+  Allow,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -28,6 +30,21 @@ class UIMessagePartDto {
   @IsString()
   @MaxLength(MAX_MESSAGE_LENGTH, { message: '单条消息内容过长' })
   text?: string;
+
+  /**
+   * 以下为 AI SDK v6+ 的 UIMessagePart 内部字段，业务不用；
+   * 声明出来只为通过 forbidNonWhitelisted，避免客户端升级即 400。
+   */
+  @ApiPropertyOptional({ description: '片段状态（AI SDK，忽略）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20, { message: 'part.state 过长' })
+  state?: string;
+
+  @ApiPropertyOptional({ description: '提供方元数据（AI SDK，忽略）' })
+  @IsOptional()
+  @IsObject()
+  providerMetadata?: Record<string, unknown>;
 }
 
 /**
@@ -40,6 +57,11 @@ export class UIMessageDto {
   @IsString()
   @MaxLength(100, { message: '消息 id 过长' })
   id?: string;
+
+  /** AI SDK 消息元数据（形状任意，纯透传/忽略） */
+  @ApiPropertyOptional({ description: '消息元数据（AI SDK，忽略）' })
+  @Allow()
+  metadata?: unknown;
 
   @ApiProperty({
     description: '消息角色',
@@ -71,6 +93,32 @@ export class UIMessageDto {
 }
 
 export class ChatDto {
+  /**
+   * AI SDK v5+（ai@7）的 ChatTransport 默认会在请求体里额外带
+   * `{ id, trigger, messageId }`。全局 ValidationPipe 开了
+   * forbidNonWhitelisted，不声明这些字段客户端会直接 400。
+   * 这里显式白名单化，但对业务无意义，仅做兼容。
+   */
+  @ApiPropertyOptional({ description: 'AI SDK 会话 ID（客户端自动附带，忽略）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200, { message: 'id 过长' })
+  id?: string;
+
+  @ApiPropertyOptional({
+    description: 'AI SDK 提交类型（submit-message / regenerate-message，忽略）',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40, { message: 'trigger 过长' })
+  trigger?: string;
+
+  @ApiPropertyOptional({ description: 'AI SDK 重新生成的目标消息 ID（忽略）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200, { message: 'messageId 过长' })
+  messageId?: string;
+
   @ApiProperty({
     description: '对话消息列表（按时间正序），单次最多 50 条',
     type: () => [UIMessageDto],

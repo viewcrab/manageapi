@@ -2,6 +2,10 @@ import { Module, Global } from '@nestjs/common';
 import Redis from 'ioredis';
 import { CacheUtil } from '@app/common/utils/cache.util';
 
+setTimeout(() => {
+  console.log('===============================');
+  console.error(process.env.REDIS_HOST)
+},10000)
 @Global()
 @Module({
   providers: [

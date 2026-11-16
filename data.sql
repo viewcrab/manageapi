@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `value` decimal(10,2) NOT NULL,
   `platform` varchar(50) NOT NULL,
   `billingType` varchar(50) NOT NULL,
+  `billing_category_id` varchar(16) DEFAULT NULL COMMENT '账单分类 billing_category.id（新）',
   `type` varchar(50) NOT NULL,
   `address` varchar(255) DEFAULT NULL,
   `lng` double DEFAULT NULL,
@@ -234,11 +235,36 @@ CREATE TABLE IF NOT EXISTS `billing` (
   `user_id` varchar(255) NOT NULL,
   `billing_time` int(10) unsigned NOT NULL DEFAULT 1787150464,
   `billing_desc` varchar(500) DEFAULT NULL,
-  `member` varchar(50) DEFAULT NULL,
   `enabled` varchar(255) NOT NULL DEFAULT 'Y',
   `update_time` int(10) unsigned NOT NULL DEFAULT 1787150464,
-  PRIMARY KEY (`id`)
+  `member` varchar(50) DEFAULT NULL COMMENT '记账成员',
+  PRIMARY KEY (`id`),
+  KEY `idx_billing_category_id` (`billing_category_id`),
+  KEY `idx_billing_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- 数据导出被取消选择。
+
+-- 导出  表 itv_all.billing_category 结构
+CREATE TABLE IF NOT EXISTS `billing_category` (
+  `id` varchar(16) NOT NULL COMMENT 'nanoid(16)',
+  `user_id` varchar(255) DEFAULT NULL COMMENT '归属 user.id；NULL = 系统公共分类',
+  `parent_id` varchar(16) DEFAULT NULL COMMENT '父分类 id；NULL = 顶级',
+  `name` varchar(100) NOT NULL COMMENT '分类名称（同一归属下唯一）',
+  `path` varchar(255) NOT NULL DEFAULT '' COMMENT '祖先链 /id/id，子树前缀查询用',
+  `icon` varchar(50) DEFAULT NULL COMMENT '图标（emoji 或类名）',
+  `sort` int(11) NOT NULL DEFAULT 0 COMMENT '排序，越小越靠前',
+  `enabled` char(1) NOT NULL DEFAULT 'Y' COMMENT 'Y=正常 N=软删除',
+  `owner_key` varchar(255) GENERATED ALWAYS AS (if(`enabled` = 'Y',ifnull(`user_id`,'__SYSTEM__'),NULL)) STORED COMMENT '仅用于唯一键：把 NULL 归一为哨兵值；软删行取 NULL 让出名字',
+  `create_time` int(10) unsigned NOT NULL DEFAULT 0,
+  `update_time` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_billing_category_owner_name` (`owner_key`,`name`),
+  KEY `idx_billing_category_user` (`user_id`),
+  KEY `idx_billing_category_parent` (`parent_id`),
+  KEY `idx_billing_category_path` (`path`),
+  KEY `idx_billing_category_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci COMMENT='账单分类（系统公共 + 用户私有，树形）';
 
 -- 数据导出被取消选择。
 

@@ -7,12 +7,18 @@ module.exports = {
       exec_mode: 'fork',
       instances: 1,
       autorestart: true,
-      max_memory_restart: '512M',
       env_production: { NODE_ENV: 'production' },
-      out_file: '/dev/stdout',
-      error_file: '/dev/stderr',
       merge_logs: true,
-      kill_timeout: 5000,
+      kill_timeout: 5000,   // fork 或 cluster
+    
+      // 内存限制（超过后自动重启）
+      max_memory_restart: '1G',
+      
+      // 日志配置
+      error_file: '/blog/log/pm2/next-error.log',
+      out_file: '/blog/log/pm2/next-out.log',
+      log_file: '/blog/log/pm2/next-combined.log',
+      time: true,
     },
   ],
 };

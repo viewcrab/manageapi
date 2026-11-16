@@ -1,7 +1,7 @@
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 # 运行时镜像只需要的路径，其余全部排除，保持构建上下文最小
 node_modules
-dist
+#dist
 .git
 .gitignore
 *.log
