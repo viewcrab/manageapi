@@ -83,7 +83,21 @@ export class ResourceService {
     return this.resourceRepository.save(resource);
   }
 
-  async move(id: string, targetPid: string | null): Promise<Resource> {
+  /**
+   * 移动资源节点（拖拽排序）。
+   *
+   * @param targetPid   目标父节点；null = 移到根节点
+   * @param targetIndex 在新父节点下的位置（0 起，**不含被移动节点自身**）；不传 = 追加到末尾
+   *
+   * 树的兄弟顺序只由 `sort` 决定（`findBySystem` 按 sort 升序），所以移动后必须
+   * 把目标父节点下的子资源按新顺序重新编号 1..n —— 否则「拖到 B 和 C 中间」只会变成
+   * 「挂到 A 下面」而位置随机。只写真正变了的行，一次 save 落库。
+   */
+  async move(
+    id: string,
+    targetPid: string | null,
+    targetIndex?: number,
+  ): Promise<Resource> {
     const resource = await this.resourceRepository.findById(id);
     if (!resource) throw new NotFoundException(`资源 ${id} 不存在`);
 
@@ -109,8 +123,33 @@ export class ResourceService {
       }
     }
 
+    // 1. 取目标父节点现有的子节点（排序前的快照，用来判断哪些 sort 真的变了）
+    //    带上 system：pid=null 的「根节点」是各系统共用的边界，不能跨系统重编号
+    const siblings = (
+      await this.resourceRepository.findByPid(targetPid, resource.system)
+    ).filter((r) => r.id !== id);
+    const sortBefore = new Map(siblings.map((r) => [r.id, r.sort]));
+
+    // 2. 插到目标位置并整体重新编号
+    const index =
+      targetIndex === undefined || targetIndex === null
+        ? siblings.length
+        : Math.max(0, Math.min(targetIndex, siblings.length));
+    siblings.splice(index, 0, resource);
+    siblings.forEach((r, i) => {
+      r.sort = i + 1;
+    });
+
     resource.pid = targetPid;
-    return this.resourceRepository.save(resource);
+
+    // 3. 被移动节点必须落库（pid/sort 都可能变），其余只在 sort 变化时写
+    const changed = siblings.filter(
+      (r) => r.id === id || sortBefore.get(r.id) !== r.sort,
+    );
+    if (changed.length > 0) {
+      await this.resourceRepository.saveMany(changed);
+    }
+    return resource;
   }
 
   async remove(id: string): Promise<void> {

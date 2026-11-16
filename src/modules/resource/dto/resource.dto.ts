@@ -180,6 +180,17 @@ export class MoveResourceDto {
   @IsOptional()
   @IsString()
   targetPid: string | null;
+
+  @ApiPropertyOptional({
+    example: 2,
+    description:
+      '在新父节点下的位置（0 起，不含被移动节点自身）；不传则追加到末尾',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  targetIndex?: number;
 }
 
 export class ResourceTreeQueryDto {

@@ -69,8 +69,8 @@ export class ResourceController {
   @ApiOperation({ summary: '移动资源节点' })
   @ApiBody({ type: MoveResourceDto })
   @ApiResponse({ status: 200, description: '移动成功', type: Resource })
-  async move(@Body() { targetPid, id }: MoveResourceDto): Promise<Resource> {
-    return await this.resourceService.move(id, targetPid);
+  async move(@Body() { targetPid, id, targetIndex }: MoveResourceDto): Promise<Resource> {
+    return await this.resourceService.move(id, targetPid, targetIndex);
   }
 
   @RequirePermission('resource:delete')

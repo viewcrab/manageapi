@@ -1,7 +1,7 @@
 // resource.repository.ts
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DeepPartial } from 'typeorm';
+import { Repository, DeepPartial, IsNull } from 'typeorm';
 import { Resource, ResourceType } from './entities/resource.entity';
 
 /**
@@ -44,6 +44,11 @@ export class ResourceRepository {
     return this.repo.save(resource);
   }
 
+  /** 批量保存（同级重排序时一次落库，避免 N 次 UPDATE） */
+  saveMany(resources: Resource[]): Promise<Resource[]> {
+    return this.repo.save(resources);
+  }
+
   /** 物理删除资源 */
   delete(id: string) {
     return this.repo.delete(id);
@@ -62,6 +67,21 @@ export class ResourceRepository {
       qb.andWhere('r.type IN (:...types)', { types });
     }
     return qb.getMany();
+  }
+
+  /**
+   * 查询某父节点下的直接子资源（按 sort 升序），支持 pid=null（根节点）—— 拖拽移动后重排序用。
+   * **传 system**：根节点（pid=null）是所有系统共用的边界，不按系统过滤会把别的系统的
+   * 根资源也一起重编号。
+   */
+  findByPid(pid: string | null, system?: string): Promise<Resource[]> {
+    return this.repo.find({
+      where: {
+        pid: pid === null ? IsNull() : pid,
+        ...(system ? { system } : {}),
+      },
+      order: { sort: 'ASC' },
+    });
   }
 
   /** 查询某系统下指定父节点的直接子资源 */
