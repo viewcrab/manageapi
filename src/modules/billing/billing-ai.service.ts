@@ -98,7 +98,7 @@ export class BillingAiService {
 
     let resp: Response;
     try {
-      resp = await fetch(`${base}/api/bill/${route}`, {
+      resp = await fetch(`${base}/aiapi/bill/${route}`, {
         method: 'POST',
         headers: {
           // ⚠️ 绝不手写 Content-Type：undici 的 FormData 会自己带 boundary，
