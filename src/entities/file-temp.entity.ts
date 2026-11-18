@@ -42,6 +42,10 @@ export class FileTemp {
   @Column({ name: 'permanent_intent', type: 'char', length: 1 })
   permanentIntent: string;
 
+  /** 上传者 user.id（历史数据为 NULL，转永久时带到 file_record） */
+  @Column({ name: 'user_id', type: 'varchar', length: 255, nullable: true })
+  userId: string | null;
+
   /** 过期时间戳（秒）：createTime + 7200 */
   @Column({ name: 'expire_at', type: 'int', unsigned: true })
   expireAt: number;

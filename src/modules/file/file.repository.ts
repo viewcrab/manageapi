@@ -108,12 +108,19 @@ export class FileRepository {
     await this.recordRepo.update({ id }, { updateTime: now });
   }
 
-  /** 永久文件分页 */
+  /**
+   * 永久文件分页
+   * @param userId 传入时只返回该用户上传的文件（「我的文件」；NULL 历史数据不命中）
+   */
   async findList(
     query: QueryFileDto,
+    userId?: string,
   ): Promise<{ list: FileRecord[]; total: number }> {
     const { page = 1, pageSize = 10, originalName, mimeType } = query;
     const qb = this.recordRepo.createQueryBuilder('f');
+    if (userId) {
+      qb.andWhere('f.userId = :userId', { userId });
+    }
     if (originalName) {
       qb.andWhere('f.originalName LIKE :name', { name: `%${originalName}%` });
     }

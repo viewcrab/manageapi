@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -58,10 +59,12 @@ export class FileService {
    * multer 已将文件保存到 uploads/temp/{date}/xxx.ext
    * @param file multer File 对象
    * @param permanentIntent 上传意图 Y/N
+   * @param userId 上传者 user.id（「我的文件」列表按此归集）
    */
   async upload(
     file: Express.Multer.File,
     permanentIntent: string = 'N',
+    userId?: string,
   ): Promise<{
     tempId: string;
     tempUrl: string;
@@ -78,6 +81,7 @@ export class FileService {
       file,
       TEMP_EXPIRE_SECONDS,
       permanentIntent === 'Y' ? 'Y' : 'N',
+      userId,
     );
   }
 
@@ -85,8 +89,12 @@ export class FileService {
    * 上传临时图片：入临时区 + 临时库，但时效只有 1 小时
    * 返回免登录临时地址 /api/file/temp-access/:tempId（@Public，过期返回 410）
    * @param file multer File 对象（controller 已用 fileFilter 限定 image/*）
+   * @param userId 上传者 user.id
    */
-  async uploadTempImage(file: Express.Multer.File): Promise<{
+  async uploadTempImage(
+    file: Express.Multer.File,
+    userId?: string,
+  ): Promise<{
     tempId: string;
     tempUrl: string;
     expireAt: number;
@@ -98,17 +106,19 @@ export class FileService {
     if (!file) {
       throw new BadRequestException('文件不能为空');
     }
-    return this.saveTempFile(file, TEMP_IMAGE_EXPIRE_SECONDS, 'N');
+    return this.saveTempFile(file, TEMP_IMAGE_EXPIRE_SECONDS, 'N', userId);
   }
 
   /**
    * 落临时区公共逻辑：保存物理文件路径到 file_temp 并返回临时访问信息
    * @param expireSeconds 有效期秒数（普通文件 2h，临时图片 1h）
+   * @param userId 上传者 user.id
    */
   private async saveTempFile(
     file: Express.Multer.File,
     expireSeconds: number,
     permanentIntent: string,
+    userId?: string,
   ): Promise<{
     tempId: string;
     tempUrl: string;
@@ -136,6 +146,7 @@ export class FileService {
       mimeType: file.mimetype,
       size: file.size,
       permanentIntent,
+      userId: userId || null,
       expireAt: now + expireSeconds,
       createTime: now,
       updateTime: now,
@@ -160,7 +171,10 @@ export class FileService {
    * 手动转永久：无论 permanentIntent 是 Y 还是 N 都允许调用
    * 移动物理文件到 permanent 区 + 创建 file_record + 删 file_temp
    */
-  async confirm(dto: ConfirmDto): Promise<{
+  async confirm(
+    dto: ConfirmDto,
+    userId?: string,
+  ): Promise<{
     fileId: string;
     permanentUrl: string;
     accessCount: number;
@@ -168,6 +182,10 @@ export class FileService {
     const temp = await this.fileRepository.findTempById(dto.tempId);
     if (!temp) {
       throw new NotFoundException('临时文件不存在或已处理');
+    }
+    // 只能确认自己上传的临时文件（历史数据 userId 为空，不做限制）
+    if (temp.userId && userId && temp.userId !== userId) {
+      throw new ForbiddenException('无权操作该临时文件');
     }
 
     const now = getTimeInt();
@@ -201,6 +219,7 @@ export class FileService {
       storagePath: newRelPath,
       mimeType: temp.mimeType,
       size: temp.size,
+      userId: temp.userId ?? userId ?? null,
       accessCount: 0,
       createTime: now,
       updateTime: now,
@@ -543,9 +562,13 @@ export class FileService {
   // ============================ 列表查询 ============================
 
   /** 永久文件分页列表 */
-  async findList(query: QueryFileDto) {
+  /**
+   * 永久文件分页列表
+   * @param userId 传入时只返回该用户上传的文件（「我的文件」选择器用）
+   */
+  async findList(query: QueryFileDto, userId?: string) {
     const { page = 1, pageSize = 10 } = query;
-    const { list, total } = await this.fileRepository.findList(query);
+    const { list, total } = await this.fileRepository.findList(query, userId);
     return { list, total, page, pageSize };
   }
 

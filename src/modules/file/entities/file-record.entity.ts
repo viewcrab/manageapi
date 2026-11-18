@@ -30,6 +30,10 @@ export class FileRecord {
   @Column({ name: 'mime_type', length: 100 })
   mimeType: string;
 
+  /** 上传者 user.id（历史数据为 NULL；「我的文件」列表按此过滤） */
+  @Column({ name: 'user_id', type: 'varchar', length: 255, nullable: true })
+  userId: string | null;
+
   /** 文件大小（字节） */
   @Column({ type: 'int', unsigned: true })
   size: number;

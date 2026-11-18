@@ -11,6 +11,7 @@ import {
   UploadedFile,
   BadRequestException,
   GoneException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -29,6 +30,7 @@ import { nanoid } from 'nanoid';
 import type { Response } from 'express';
 import { FileService, MAX_FILE_SIZE } from './file.service';
 import { Public } from '@app/common/decorators/public.decorator';
+import { CurrentUserId } from '@app/common/decorators/current-user.decorator';
 import {
   ConfirmDto,
   QueryFileDto,
@@ -102,11 +104,12 @@ export class FileController {
   async upload(
     @UploadedFile() file: Express.Multer.File,
     @Body('permanentIntent') permanentIntent: string = 'N',
+    @CurrentUserId() userId: string,
   ) {
     if (!file) {
       throw new BadRequestException('文件不能为空');
     }
-    return this.fileService.upload(file, permanentIntent);
+    return this.fileService.upload(file, permanentIntent, userId);
   }
 
   /**
@@ -138,19 +141,22 @@ export class FileController {
       },
     }),
   )
-  async uploadTempImage(@UploadedFile() file: Express.Multer.File) {
+  async uploadTempImage(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUserId() userId: string,
+  ) {
     if (!file) {
       throw new BadRequestException('文件不能为空');
     }
-    return this.fileService.uploadTempImage(file);
+    return this.fileService.uploadTempImage(file, userId);
   }
 
   /** 转永久（确认入库 / 手动变永久）*/
   @Post('/confirm')
   @ApiOperation({ summary: '手动转永久（确认入库）' })
   @ApiBody({ type: ConfirmDto, description: '确认入库请求体' })
-  async confirm(@Body() dto: ConfirmDto) {
-    return this.fileService.confirm(dto);
+  async confirm(@Body() dto: ConfirmDto, @CurrentUserId() userId: string) {
+    return this.fileService.confirm(dto, userId);
   }
 
   /**
@@ -358,6 +364,53 @@ export class FileController {
   })
   async list(@Query() query: QueryFileDto) {
     return this.fileService.findList(query);
+  }
+
+  /**
+   * 我的文件分页列表（需登录）：只返回当前用户上传的永久文件。
+   * 供写文章页「从我的文件选择」使用，每条附带稳定访问地址 url。
+   */
+  @Get('/my-list')
+  @ApiOperation({ summary: '我的文件列表（仅当前用户上传）' })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, example: 20 })
+  @ApiQuery({
+    name: 'originalName',
+    required: false,
+    type: String,
+    description: '原始文件名（模糊搜索）',
+  })
+  @ApiQuery({
+    name: 'mimeType',
+    required: false,
+    type: String,
+    description: 'MIME 类型（模糊匹配，如 image/）',
+  })
+  async myList(
+    @Query() query: QueryFileDto,
+    @CurrentUserId() userId: string,
+  ) {
+    // 兜底：拿不到登录身份时不能退化成「全部文件」
+    if (!userId) {
+      throw new UnauthorizedException('请先登录');
+    }
+    const { list, total, page, pageSize } = await this.fileService.findList(
+      query,
+      userId,
+    );
+    return {
+      list: list.map((f) => ({
+        id: f.id,
+        originalName: f.originalName,
+        mimeType: f.mimeType,
+        size: f.size,
+        createTime: f.createTime,
+        url: `/api/file/perm-stream/${f.id}`,
+      })),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   /** 临时文件分页列表（默认只返回未过期）*/

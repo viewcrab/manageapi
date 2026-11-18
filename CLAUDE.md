@@ -131,6 +131,11 @@ text
 - **永久地址**：`/api/file/perm-stream/:id`（无时限）
 - **批量生成**：支持一次生成多个文件的访问地址
 
+**归属（user_id）：** 上传接口取 `@CurrentUserId()` 写入 `file_temp.user_id`，
+confirm 转永久时带到 `file_record.user_id`；`GET /api/file/my-list` 只返回当前用户
+上传的永久文件（`file/list` 仍是全量，管理端用）。历史数据 user_id 为 NULL，不在
+「我的文件」中出现。建列脚本：`sql/file-user-id.sql`。
+
 **定时清理：** 每小时清理过期临时文件和访问令牌
 
 ------
