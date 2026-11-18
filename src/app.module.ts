@@ -53,6 +53,7 @@ import { MetricsModule } from '@app/common/metrics/metrics.module';
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
           synchronize: false,
           logging: process.env.NODE_ENV === 'development',
+          charset: 'utf8mb4',
         };
       },
     }),
