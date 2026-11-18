@@ -11,6 +11,7 @@ import {
   Post,
   Res,
   UseGuards,
+  Logger
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -24,6 +25,7 @@ import { ChatDto } from './ai.dto';
 @Controller('/api/ai')
 @UseGuards(AiRateLimitGuard)
 export class AiController {
+  private readonly logger = new Logger(AiController.name)
   constructor(private readonly aiService: AiService) {}
 
   @Post('/chat')
@@ -46,13 +48,23 @@ export class AiController {
       res.end();
       return;
     }
-
     res.flushHeaders?.();
-    await this.aiService.streamChatAuto(
-      messages,
-      (token) => res.write(token),
-      user,
-    );
-    res.end();
+    try {
+        await this.aiService.streamChatAuto(
+        messages,
+        (token) => res.write(token),
+        user,
+        );
+    } catch (err: any) {
+        // 响应头已发出，不能再走过滤器。把错误写进流里，然后正常结束。
+        this.logger.error('AI stream failed', err?.stack || err);
+        if (!res.writableEnded) {
+        res.write(`\n[AI 服务异常] ${err?.message || '请稍后重试'}`);
+        }
+    } finally {
+        if (!res.writableEnded) {
+        res.end();
+        }
+    }
   }
 }

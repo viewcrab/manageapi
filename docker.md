@@ -309,7 +309,18 @@ docker load < ./nestjs-api.tar.gz   加载镜像文件
 # 确认镜像在
 docker images | grep nestjs-api
 
+docker stop nest-api
+docker rm nest-api
+docker rmi nest-api:latest
 
+docker run -d \
+  --name nest-api \
+  -p 3000:3000 \
+  --add-host host.docker.internal:host-gateway \
+  -v /var/www/uploads:/api/uploads \
+  -v /var/www/.env:/api/.env:ro \
+  --restart unless-stopped \
+  nest-api:latest
 
 ```
 

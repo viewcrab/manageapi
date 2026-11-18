@@ -36,9 +36,8 @@ export class AiService {
     onToken: (token: string) => void,
     user: ForwardedUser,
   ): Promise<void> {
-    const base = this.config.get<string>('AI_API_URL', 'http://localhost:8000');
+    const base = this.config.get<string>('AI_API_URL', 'http://host.docker.internal:8000');
     const internalKey = this.config.get<string>('AI_INTERNAL_KEY', '');
-
     // 查 enabled（'Y'/'N'；查不到视为禁用，aiapi 会 403）
     let enabled = 'N';
     if (user.id) {
@@ -50,7 +49,7 @@ export class AiService {
       }
     }
 
-    const resp = await fetch(`${base}/api/ai/chat`, {
+    const resp = await fetch(`${base}/aiapi/ai/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',

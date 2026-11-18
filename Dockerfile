@@ -21,7 +21,6 @@ COPY ./dist ./dist
 
 # pm2 配置（在项目根，从 builder 拷到 /api）
 COPY  ./ecosystem.config.js ./ecosystem.config.js
-COPY ./.env.production ./.env.production
 
 VOLUME ["/api/uploads"]
 EXPOSE 3000
