@@ -1,6 +1,10 @@
 /**
  * AI 代理控制器 —— 前端只访问 nestjs:3000，由本控制器鉴权后转发给 aiapi:8000。
  * 用 @Res() 直写，绕过全局 TransformInterceptor（否则流式响应会被包一层 JSON）。
+ *
+ * /chat 与 /billing 走同一条 aiapi 链路：
+ * aiapi 的路由会命中 queryBillingStats 工具，统计逻辑全在 Python 侧；
+ * 这里只负责鉴权、限流与转发，不复制任何统计代码。
  */
 import {
   Body,
@@ -66,5 +70,27 @@ export class AiController {
         res.end();
         }
     }
+  }
+
+  /**
+   * 账单统计（weiapp 的 AI 统计助手走这里）。
+   * 与 /chat 完全相同，只是语义上专用于账单统计：aiapi 命中 queryBillingStats 工具，
+   * 把 replyText（文字 + <<<chart>>> 图表标记）以纯文本流返回。
+   */
+  @Post('/billing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'AI 账单统计（SSE 文本流，aiapi 统计工具）' })
+  @ApiBody({
+    type: ChatDto,
+    description: '账单统计对话消息列表（兼容 v4 parts / v3 content 格式）',
+  })
+  @Header('Content-Type', 'text/plain; charset=utf-8')
+  @Header('Cache-Control', 'no-cache, no-transform')
+  billing(
+    @Body() body: ChatDto,
+    @Res() res: Response,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    return this.chat(body, res, user);
   }
 }
