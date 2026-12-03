@@ -33,7 +33,7 @@ export class AuditNodeInstance {
   strategy: NodeStrategy;
 
   @Column({ type: 'tinyint', default: 0 })
-  status: number; // 0-待审核, 1-审核中, 2-已完成
+  status: number; // 0-待审核/未开始（START 提交即置 2，END 在上一节点完成后置 2）, 1-审核中, 2-已完成
 
   @Column({ name: 'entered_at', type: 'int', unsigned: true, nullable: true })
   enteredAt: number;

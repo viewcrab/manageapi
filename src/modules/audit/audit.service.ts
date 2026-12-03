@@ -9,6 +9,7 @@ import {
 import { AuditFlow } from './entities/audit-flow.entity';
 import { AuditNodeTemplate } from './entities/audit-node-template.entity';
 import { AuditInstance } from './entities/audit-instance.entity';
+import { AuditNodeInstance } from './entities/audit-node-instance.entity';
 import {
   CreateFlowDto,
   UpdateFlowDto,
@@ -237,15 +238,21 @@ export class AuditService {
       }
     }
 
+    const submittedAt = getTimeInt();
+
     return this.auditRepository.transaction(async (manager) => {
       // 更新实例状态
       instance.status = AuditStatus.PENDING;
-      instance.submittedAt = getTimeInt();
-      instance.updateTime = getTimeInt();
+      instance.submittedAt = submittedAt;
+      instance.updateTime = submittedAt;
       await this.auditRepository.saveEntityByManager(manager, instance);
 
       // 创建节点实例
+      let startNodeInstance: AuditNodeInstance | null = null;
+      let endNodeInstance: AuditNodeInstance | null = null;
       for (const nodeTemplate of nodeTemplates) {
+        // 开始节点不参与审核：提交即视为已进入并完成
+        const isStart = nodeTemplate.nodeType === NodeType.START;
         const nodeInstance = this.auditRepository.createNodeInstanceByManager(
           manager,
           {
@@ -255,12 +262,24 @@ export class AuditService {
             nodeOrder: nodeTemplate.nodeOrder,
             nodeType: nodeTemplate.nodeType,
             strategy: nodeTemplate.strategy,
-            status: 0,
-            createTime: getTimeInt(),
-            updateTime: getTimeInt(),
+            status: isStart ? 2 : 0,
+            enteredAt: isStart ? submittedAt : undefined,
+            completedAt: isStart ? submittedAt : undefined,
+            createTime: submittedAt,
+            updateTime: submittedAt,
           },
         );
-        await this.auditRepository.saveEntityByManager(manager, nodeInstance);
+        const savedNodeInstance =
+          await this.auditRepository.saveEntityByManager(
+            manager,
+            nodeInstance,
+          );
+
+        if (nodeTemplate.nodeType === NodeType.START) {
+          startNodeInstance = savedNodeInstance;
+        } else if (nodeTemplate.nodeType === NodeType.END) {
+          endNodeInstance = savedNodeInstance;
+        }
 
         // 如果是审核节点，创建审核人记录
         if (nodeTemplate.nodeType === NodeType.APPROVE) {
@@ -272,7 +291,7 @@ export class AuditService {
               const approver = this.auditRepository.createApproverByManager(
                 manager,
                 {
-                  nodeInstanceId: nodeInstance.id,
+                  nodeInstanceId: savedNodeInstance.id,
                   instanceId: instance.id,
                   userId: approverUserId,
                   selectedBy: instance.applicantId,
@@ -286,6 +305,15 @@ export class AuditService {
         }
       }
 
+      // 记录起止节点实例 ID（结束节点在上一节点完成后由 advanceToNextNode 补完成）
+      if (startNodeInstance) {
+        instance.startNodeId = startNodeInstance.id;
+      }
+      if (endNodeInstance) {
+        instance.endNodeId = endNodeInstance.id;
+      }
+      await this.auditRepository.saveEntityByManager(manager, instance);
+
       // 查找第一个审核节点（上面已校验 approveNodes 非空）
       const firstApproveNode = approveNodes[0];
       const firstNodeInstance =
@@ -298,7 +326,6 @@ export class AuditService {
       if (firstNodeInstance) {
         instance.currentNodeId = firstNodeInstance.id;
         instance.currentNodeOrder = firstNodeInstance.nodeOrder;
-        instance.startNodeId = firstNodeInstance.id;
         await this.auditRepository.saveEntityByManager(manager, instance);
 
         // 进入第一个审核节点
@@ -326,6 +353,12 @@ export class AuditService {
       instanceId,
     );
     if (!instance) throw new NotFoundException('审核实例不存在');
+
+    // 结束节点不参与审核：上一节点完成即流程结束，无需进入等待审核
+    if (nodeInstance.nodeType === NodeType.END) {
+      await this.completeInstance(instance, nodeInstance, manager);
+      return;
+    }
 
     // 更新节点状态为审核中
     nodeInstance.status = 1;
@@ -433,24 +466,45 @@ export class AuditService {
     // 查找下一个节点
     const nextNode = allNodes.find((n) => n.nodeOrder > currentNode.nodeOrder);
     if (!nextNode) {
-      // 没有下一个节点 → 审核完成
-      instance.status = AuditStatus.APPROVED;
-      instance.updateTime = getTimeInt();
-      await this.auditRepository.saveEntityByManager(manager, instance);
-
-      // 通知发起人
-      await this.notificationService.sendNotification({
-        receiverId: instance.applicantId,
-        type: NotificationType.FINISHED,
-        title: '审核完成',
-        content: `您发起的"${instance.title}"已全部通过`,
-        instanceId: instance.id,
-      });
+      // 没有下一个节点（模板无结束节点）→ 审核完成
+      await this.completeInstance(instance, null, manager);
       return;
     }
 
-    // 进入下一个节点
+    // 进入下一个节点（结束节点会在 enterNode 中直接完成整个流程）
     await this.enterNode(instanceId, nextNode.id, manager);
+  }
+
+  // 5.1 流程完成：结束节点直接置为已完成（不等待审核），实例置为已通过
+  private async completeInstance(
+    instance: AuditInstance,
+    endNodeInstance: AuditNodeInstance | null,
+    manager: any,
+  ): Promise<void> {
+    const now = getTimeInt();
+
+    if (endNodeInstance) {
+      endNodeInstance.status = 2;
+      endNodeInstance.enteredAt = now;
+      endNodeInstance.completedAt = now;
+      await this.auditRepository.saveEntityByManager(manager, endNodeInstance);
+      instance.currentNodeId = endNodeInstance.id;
+      instance.currentNodeOrder = endNodeInstance.nodeOrder;
+      instance.endNodeId = endNodeInstance.id;
+    }
+
+    instance.status = AuditStatus.APPROVED;
+    instance.updateTime = now;
+    await this.auditRepository.saveEntityByManager(manager, instance);
+
+    // 通知发起人
+    await this.notificationService.sendNotification({
+      receiverId: instance.applicantId,
+      type: NotificationType.FINISHED,
+      title: '审核完成',
+      content: `您发起的"${instance.title}"已全部通过`,
+      instanceId: instance.id,
+    });
   }
 
   // 6. 审核操作
@@ -694,6 +748,7 @@ export class AuditService {
       }
 
       // 创建新实例（版本号+1），标题/内容/附件/备注支持重新编辑
+      const submittedAt = getTimeInt();
       const newInstance = this.auditRepository.createInstanceByManager(
         manager,
         {
@@ -707,9 +762,9 @@ export class AuditService {
           applicantId: userId,
           status: AuditStatus.PENDING,
           isLatest: 'Y',
-          submittedAt: getTimeInt(),
-          createTime: getTimeInt(),
-          updateTime: getTimeInt(),
+          submittedAt,
+          createTime: submittedAt,
+          updateTime: submittedAt,
         },
       );
       const savedInstance = await this.auditRepository.saveEntityByManager(
@@ -718,7 +773,11 @@ export class AuditService {
       );
 
       // 按模板重建节点实例（与发起提交一致）；审核人优先用重新选择的，否则沿用旧版
+      let startNodeInstance: AuditNodeInstance | null = null;
+      let endNodeInstance: AuditNodeInstance | null = null;
       for (const nodeTemplate of nodeTemplates) {
+        // 开始节点不参与审核：提交即视为已进入并完成
+        const isStart = nodeTemplate.nodeType === NodeType.START;
         const newNode = this.auditRepository.createNodeInstanceByManager(
           manager,
           {
@@ -728,12 +787,23 @@ export class AuditService {
             nodeOrder: nodeTemplate.nodeOrder,
             nodeType: nodeTemplate.nodeType,
             strategy: nodeTemplate.strategy,
-            status: 0,
-            createTime: getTimeInt(),
-            updateTime: getTimeInt(),
+            status: isStart ? 2 : 0,
+            enteredAt: isStart ? submittedAt : undefined,
+            completedAt: isStart ? submittedAt : undefined,
+            createTime: submittedAt,
+            updateTime: submittedAt,
           },
         );
-        await this.auditRepository.saveEntityByManager(manager, newNode);
+        const savedNode = await this.auditRepository.saveEntityByManager(
+          manager,
+          newNode,
+        );
+
+        if (nodeTemplate.nodeType === NodeType.START) {
+          startNodeInstance = savedNode;
+        } else if (nodeTemplate.nodeType === NodeType.END) {
+          endNodeInstance = savedNode;
+        }
 
         if (nodeTemplate.nodeType === NodeType.APPROVE) {
           const approverUserIds = dto?.nodeApprovers
@@ -745,7 +815,7 @@ export class AuditService {
             const newApprover = this.auditRepository.createApproverByManager(
               manager,
               {
-                nodeInstanceId: newNode.id,
+                nodeInstanceId: savedNode.id,
                 instanceId: savedInstance.id,
                 userId: approverUserId,
                 selectedBy: userId,
@@ -760,6 +830,15 @@ export class AuditService {
           }
         }
       }
+
+      // 记录起止节点实例 ID（结束节点在上一节点完成后由 advanceToNextNode 补完成）
+      if (startNodeInstance) {
+        savedInstance.startNodeId = startNodeInstance.id;
+      }
+      if (endNodeInstance) {
+        savedInstance.endNodeId = endNodeInstance.id;
+      }
+      await this.auditRepository.saveEntityByManager(manager, savedInstance);
 
       // 更新撤回历史
       await this.auditRepository.updateWithdrawHistoryByManager(
@@ -788,7 +867,6 @@ export class AuditService {
       if (firstNode) {
         savedInstance.currentNodeId = firstNode.id;
         savedInstance.currentNodeOrder = firstNode.nodeOrder;
-        savedInstance.startNodeId = firstNode.id;
         await this.auditRepository.saveEntityByManager(manager, savedInstance);
         await this.enterNode(savedInstance.id, firstNode.id, manager);
       }
